@@ -179,16 +179,24 @@ function saveKeysToCsv(cleanDb: any) {
 const OWNER_KEY = process.env.OWNER_KEY || "admin-mingfu";
 const BASE_URL = "https://carx-id-prod.carx-online.com/api/auth";
 const GAME_BASE_URL = "https://street-prod.carx-online.com/str/v1/client";
+const API_BASE_URL = "https://street-prod.carx-online.com";
+const STORE_REGISTER_URL = "https://carx-store.com/api/auth/register";
+
+// ── Python 1.24.0 (data_version 76) sync & schema constants ──────────────────
+const PLAYER_DATA_VERSION = parseInt(process.env.PLAYER_DATA_VERSION || "76", 10);
+const GAME_VERSION = process.env.GAME_VERSION || "1.24.0.1005";
+const V76_NITRO_MAX = parseInt(process.env.V76_NITRO_MAX || "999999999", 10);
+const V76_AWARD_INDEX = parseInt(process.env.V76_AWARD_INDEX || "48", 10);
+const V76_EVENT_NAME = "halloween_2026";
+const V76_CLUB_RACE_LIMIT = parseInt(process.env.V76_CLUB_RACE_LIMIT || "0", 10);
+const RESOURCE_INT32_SAFE_MAX = 999999999;
 
 const DEFAULT_HEADERS = {
   "Content-Type": "application/json",
-  "User-Agent": "CarXStreet/1.20.0 (Android; 13)",
   "Accept": "application/json",
-  "X-Unity-Version": "2021.3.16f1",
-  "X-App-Version": "1.20.0",
-  "Connection": "Keep-Alive",
-  "X-Project-Id": "4",
-  "X-Identity-Project-Id": "4"
+  "X-DEVICE-MODEL": "SM-S928B",
+  "X-OS-VERSION": "34",
+  "X-GAME-VERSION": GAME_VERSION
 };
 
 const STREETPASS_BODY = JSON.stringify({
@@ -656,21 +664,44 @@ export function unwrapProfilePayload(profile: any): any {
   return current;
 }
 
+export function findCompressed(obj: any, depth = 0): { decompressed: Buffer; header: Buffer | null } | null {
+  if (depth > 8 || obj === null || obj === undefined) return null;
+  if (typeof obj === "string" && obj.length > 50) {
+    try {
+      const raw = Buffer.from(obj, "base64");
+      if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
+        return { decompressed: zlib.gunzipSync(raw), header: null };
+      }
+      if (raw.length > 4) {
+        return { decompressed: zlib.gunzipSync(raw.subarray(4)), header: raw.subarray(0, 4) };
+      }
+    } catch {}
+    return null;
+  }
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      const found = findCompressed(item, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof obj === "object") {
+    for (const k of Object.keys(obj)) {
+      const found = findCompressed(obj[k], depth + 1);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
 export function decompressProfileIfCompressed(profile: any): any {
   if (!profile || typeof profile !== "object") return profile;
-  const compressedData = profile.compressed_data || (profile.data && profile.data.compressed_data) || (profile.d && profile.d.compressed_data) || (profile.result && profile.result.compressed_data);
-  if (compressedData) {
+  const compressedFound = findCompressed(profile);
+  if (compressedFound) {
     try {
-      const decoded = Buffer.from(compressedData, "base64");
-      let decompressed: Buffer;
-      try {
-        decompressed = zlib.gunzipSync(decoded.subarray(4));
-      } catch {
-        decompressed = zlib.gunzipSync(decoded);
-      }
-      return JSON.parse(decompressed.toString("utf-8"));
+      return JSON.parse(compressedFound.decompressed.toString("utf-8"));
     } catch (err: any) {
-      console.warn("[DECOMPRESS ERROR] Failed to decompress profile data:", err?.message || err);
+      console.warn("[DECOMPRESS ERROR] Failed to parse found compressed payload:", err?.message || err);
     }
   }
   const unwrapped = unwrapProfilePayload(profile);
@@ -681,12 +712,1073 @@ export function decompressProfileIfCompressed(profile: any): any {
 }
 
 export function compressProfileToBinaryBase64(profile: any): string {
+  // Exact Python _upload framing: compact UTF-8 JSON (ensure_ascii=False parity) + gzip + [int32 LE true JSON length]
   const raw = Buffer.from(JSON.stringify(profile), "utf-8");
   const gz = zlib.gzipSync(raw);
   const lenBuf = Buffer.alloc(4);
   lenBuf.writeUInt32LE(raw.length, 0);
   const combined = Buffer.concat([lenBuf, gz]);
   return combined.toString("base64");
+}
+
+// ── Python 1.24.0 (data_version 76) Crash Guards & Schema Normalisers ────────
+export const V76_CLUBS = new Set<string>([
+  "club_21_tribe", "club_arctic_outlaws", "club_black_lotus",
+  "club_burnout_rangers", "club_chimeras", "club_drift_united",
+  "club_emeralds", "club_falcons_outlaws", "club_grip_masters",
+  "club_hyper_sonic", "club_pitons", "club_pythons", "club_road_runner",
+  "club_savage", "club_speedline_syndicate", "club_speedstar_energy",
+  "club_spitfire", "club_streethunters", "club_western_sierra",
+  "club_white_tigers"
+]);
+
+export const V76_CLUB_STAT_KEYS = [
+  "statistic_club_drift_races_compeleted",
+  "statistic_club_elite_races_compeleted",
+  "statistic_club_free_drift_races_compeleted",
+  "statistic_club_gymkhana_races_compeleted",
+  "statistic_club_ring_races_compeleted",
+  "statistic_club_sprint_races_compeleted"
+];
+
+export const KNOWN_QUESTS_V76 = [
+  "car_choice_intro",
+  "move_to_apartment_intro_quest",
+  "move_to_gasstation_intro_quest",
+  "move_to_tuning_intro_quest",
+  "move_to_club_intro_quest"
+];
+
+export function authHint(err?: string): string {
+  const m = (err || "").trim();
+  const low = m.toLowerCase();
+  if (!m) return "CarX returned an empty login response - try again in a minute.";
+  const authFailWords = ["unauthor", "invalid", "incorrect", "wrong", "not found", "does not exist", "denied"];
+  if (authFailWords.some(k => low.includes(k))) {
+    return `WRONG EMAIL OR PASSWORD - not a ban. CarX said: "${m}". Check the address and the password, then try again.`;
+  }
+  if (low.includes("offline-guard")) {
+    return "Account is busy (online guard) - try again in a minute.";
+  }
+  return `CarX login error: ${m}`;
+}
+
+export function isBanBody(statusCode: number, text?: string, d?: any): boolean {
+  const t = (text || "").toLowerCase();
+  if (t.includes("have ban")) return true;
+  if (d && typeof d === "object") {
+    const e = d.e;
+    if (e && typeof e === "object") {
+      if (parseInt(String(e.status || 0), 10) === 703) return true;
+      if (String(e.message || "").toLowerCase().includes("have ban")) return true;
+    }
+  }
+  return Boolean(statusCode === 403 && t.includes("703"));
+}
+
+function getBannedCarsV76(): Set<string> {
+  const base = (process.env.BANNED_CARS ?? "nissansilvias14")
+    .split(",")
+    .map(c => c.trim())
+    .filter(Boolean);
+  const extra = (process.env.BANNED_CARS_EXTRA || "")
+    .split(",")
+    .map(c => c.trim())
+    .filter(Boolean);
+  return new Set([...base, ...extra]);
+}
+
+export function dropBannedCarsV76(profile: any): number {
+  const items = profile?.cars?.items;
+  if (!items || typeof items !== "object") return 0;
+  const banned = getBannedCarsV76();
+  const dropped: Array<[string, string]> = [];
+  for (const k of Object.keys(items)) {
+    const c = items[k];
+    const desc = c && typeof c === "object" ? String(c.__desc_id || "") : "";
+    if (desc && banned.has(desc)) {
+      dropped.push([k, desc]);
+      delete items[k];
+    }
+  }
+  if (dropped.length === 0) return 0;
+  const remainingKeys = Object.keys(items);
+  if (profile.current_car_id !== undefined && profile.current_car_id !== null) {
+    if (!remainingKeys.includes(String(profile.current_car_id)) && remainingKeys.length > 0) {
+      profile.current_car_id = String(remainingKeys[0]);
+    }
+  }
+  console.log(`[v76] dropped banned car(s): ${dropped.map(([k, d]) => `${d}(slot ${k})`).join(", ")}`);
+  return dropped.length;
+}
+
+const ESCAPED_U_REGEX = /\\u([0-9A-Fa-f]{4})/g;
+const MANGLED_U_REGEX = /_u([0-9A-Fa-f]{4})(?![0-9A-Za-z])/g;
+
+function unmangleId(s: string): string {
+  if (typeof s !== "string" || (!s.includes("\\u") && !s.includes("_u"))) return s;
+  let out = s.replace(ESCAPED_U_REGEX, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  out = out.replace(MANGLED_U_REGEX, (_, hex) => "_" + String.fromCharCode(parseInt(hex, 16)));
+  return out;
+}
+
+export function repairEscapedIdsV76(profile: any): number {
+  if (!profile || typeof profile !== "object") return 0;
+  const fixed: Array<[string, string]> = [];
+
+  const walk = (o: any) => {
+    if (Array.isArray(o)) {
+      for (let i = 0; i < o.length; i++) {
+        const v = o[i];
+        if (typeof v === "string") {
+          const nv = unmangleId(v);
+          if (nv !== v) {
+            o[i] = nv;
+            fixed.push([v, nv]);
+          }
+        } else if (v && typeof v === "object") {
+          walk(v);
+        }
+      }
+    } else if (o && typeof o === "object") {
+      for (const k of Object.keys(o)) {
+        let curKey = k;
+        let v = o[k];
+        const nk = unmangleId(k);
+        if (nk !== k) {
+          delete o[k];
+          o[nk] = v;
+          fixed.push([k, nk]);
+          curKey = nk;
+        }
+        if (v && typeof v === "object") {
+          walk(v);
+        } else if (typeof v === "string") {
+          const nv = unmangleId(v);
+          if (nv !== v) {
+            o[curKey] = nv;
+            fixed.push([v, nv]);
+          }
+        }
+      }
+    }
+  };
+
+  walk(profile);
+  if (fixed.length > 0) {
+    console.log(`[v76] repaired ${fixed.length} escaped id(s)`);
+  }
+  return fixed.length;
+}
+
+let cachedPartIds124: Set<string> | null = null;
+function loadPartIdsV76(): Set<string> {
+  if (cachedPartIds124 !== null) return cachedPartIds124;
+  cachedPartIds124 = new Set<string>();
+  try {
+    const p = path.join(process.cwd(), "ids_124.json");
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+      if (Array.isArray(parsed?.ids)) {
+        cachedPartIds124 = new Set<string>(parsed.ids);
+        console.log(`[v76] part catalog: ${cachedPartIds124.size} ids (1.24.0)`);
+      }
+    }
+  } catch (ex: any) {
+    console.log(`[v76] part catalog NOT loaded (${ex?.message || ex}) - part guard disabled`);
+  }
+  return cachedPartIds124;
+}
+
+export function dropUnknownPartsV76(profile: any): number {
+  const ids = loadPartIdsV76();
+  if (ids.size === 0 || !profile || typeof profile !== "object") return 0;
+  const items = profile?.cars?.items;
+  if (!items || typeof items !== "object") return 0;
+  let droppedCount = 0;
+  for (const car of Object.values(items) as any[]) {
+    if (!car || typeof car !== "object") continue;
+    const keys = car?.body_part_set?.keys;
+    if (!Array.isArray(keys)) continue;
+    const keep = keys.filter((k: any) => typeof k === "string" && ids.has(k));
+    if (keep.length !== keys.length) {
+      droppedCount += keys.length - keep.length;
+      car.body_part_set.keys = keep;
+    }
+  }
+  if (droppedCount > 0) {
+    console.log(`[v76] dropped ${droppedCount} part id(s) unknown to 1.24`);
+  }
+  return droppedCount;
+}
+
+export function syncCarModelsV76(profile: any): any {
+  try {
+    const items = profile?.cars?.items || {};
+    if (!profile.car_models || typeof profile.car_models !== "object") {
+      profile.car_models = {};
+    }
+    const counts = new Map<string, number>();
+    const order: string[] = [];
+    const sortedKeys = Object.keys(items).sort((a, b) => {
+      const aNum = /^\d+$/.test(a);
+      const bNum = /^\d+$/.test(b);
+      if (aNum && bNum) return parseInt(a, 10) - parseInt(b, 10);
+      if (aNum) return -1;
+      if (bNum) return 1;
+      return a.localeCompare(b);
+    });
+    for (const key of sortedKeys) {
+      const c = items[key];
+      if (c && typeof c === "object" && c.__desc_id) {
+        const did = String(c.__desc_id);
+        counts.set(did, (counts.get(did) || 0) + 1);
+        if (!order.includes(did)) order.push(did);
+      }
+    }
+    profile.car_models.keys = order;
+    profile.car_models.values = order.map(k => counts.get(k) || 1);
+  } catch {}
+  return profile;
+}
+
+export function toV76Car(car: any): any {
+  if (!car || typeof car !== "object") return car;
+  delete car.nitro_id;
+  delete car.customized;
+  if ("gasoline_id" in car && (car.gasoline_id === null || car.gasoline_id === "")) {
+    delete car.gasoline_id;
+  }
+  const cr = car.consumed_resources;
+  if (cr && typeof cr === "object") {
+    const n = cr.nitro;
+    if (n && typeof n === "object") {
+      let amt = parseInt(String(n.amount || 0), 10);
+      let mx = parseInt(String(n.max_amount || 0), 10);
+      if (isNaN(amt)) amt = 0;
+      if (isNaN(mx)) mx = 0;
+      if (mx > V76_NITRO_MAX) mx = V76_NITRO_MAX;
+      if (amt > V76_NITRO_MAX) amt = V76_NITRO_MAX;
+      if (mx <= 0 && amt > 0) mx = amt;
+      if (amt < 0) amt = 0;
+      n.max_amount = mx;
+      n.amount = amt;
+    }
+    const g = cr.gasoline;
+    if (g && typeof g === "object") {
+      for (const k of ["amount", "max_amount"]) {
+        const v = parseInt(String(g[k] || 0), 10);
+        if (!isNaN(v) && v > RESOURCE_INT32_SAFE_MAX) {
+          g[k] = RESOURCE_INT32_SAFE_MAX;
+        }
+      }
+    }
+  }
+  return car;
+}
+
+export function toV76Clubs(profile: any): void {
+  const clubs = profile?.clubs;
+  if (!clubs || typeof clubs !== "object") {
+    profile.clubs = {};
+    return;
+  }
+  for (const name of Object.keys(clubs)) {
+    if (!V76_CLUBS.has(name)) delete clubs[name];
+  }
+  for (const name of V76_CLUBS) {
+    if (!clubs[name] || typeof clubs[name] !== "object") {
+      clubs[name] = {};
+    }
+  }
+  const items = (profile?.cars && typeof profile.cars === "object" ? profile.cars.items : null) || {};
+  const owned = new Set(Object.keys(items).map(k => String(k)));
+  const validClubKeys = new Set(["cars", "available_races", "complete_races", "car_statistics"]);
+  for (const name of Object.keys(clubs)) {
+    let c = clubs[name];
+    if (!c || typeof c !== "object") {
+      c = {};
+      clubs[name] = c;
+    }
+    for (const k of Object.keys(c)) {
+      if (!validClubKeys.has(k)) delete c[k];
+    }
+    for (const k of validClubKeys) {
+      if (!c[k] || typeof c[k] !== "object") c[k] = {};
+    }
+    for (const k of ["available_races", "complete_races"]) {
+      const box = c[k];
+      const rawKeys = Array.isArray(box.keys) ? box.keys.filter((r: any) => typeof r === "string") : [];
+      if (V76_CLUB_RACE_LIMIT <= 0 || rawKeys.length === 0) {
+        c[k] = {};
+      } else {
+        c[k] = { keys: rawKeys.slice(0, V76_CLUB_RACE_LIMIT) };
+      }
+    }
+    if (Array.isArray(c.cars?.keys)) {
+      const ckeys = c.cars.keys.filter((x: any) => owned.has(String(x)));
+      c.cars = ckeys.length > 0 ? { keys: ckeys } : {};
+    }
+    if (Array.isArray(c.car_statistics?.keys)) {
+      const ck = c.car_statistics.keys.filter((x: any) => owned.has(String(x)));
+      let cv = c.car_statistics.values;
+      if (!Array.isArray(cv) || cv.length !== ck.length) {
+        cv = Array(ck.length).fill(1);
+      }
+      c.car_statistics = ck.length > 0 ? { keys: ck, values: cv } : {};
+    }
+  }
+  const c2c = profile.car_to_club;
+  if (c2c && typeof c2c === "object" && Array.isArray(c2c.keys) && Array.isArray(c2c.values)) {
+    const pairs: Array<[any, any]> = [];
+    const len = Math.min(c2c.keys.length, c2c.values.length);
+    for (let i = 0; i < len; i++) {
+      if (V76_CLUBS.has(c2c.values[i])) {
+        pairs.push([c2c.keys[i], c2c.values[i]]);
+      }
+    }
+    profile.car_to_club = pairs.length > 0
+      ? { keys: pairs.map(p => p[0]), values: pairs.map(p => p[1]) }
+      : {};
+  }
+}
+
+export function toV76(profile: any): any {
+  if (!profile || typeof profile !== "object" || PLAYER_DATA_VERSION < 76) return profile;
+  delete profile.playerDataVersion;
+  for (const k of ["ad_reward_views", "character_customization_set", "profile_customization_set"]) {
+    if (!profile[k] || typeof profile[k] !== "object") {
+      profile[k] = {};
+    }
+  }
+  if (typeof profile.first_entry_date !== "number" || !Number.isInteger(profile.first_entry_date)) {
+    profile.first_entry_date = 0;
+  }
+  const ces = profile.car_to_real_estate_slot;
+  if (!ces || (typeof ces === "object" && ("keys" in ces || "values" in ces))) {
+    profile.car_to_real_estate_slot = {};
+  }
+  const cars = profile.cars;
+  if (cars && typeof cars === "object") {
+    cars.external = false;
+    if (cars.items && typeof cars.items === "object") {
+      for (const k of Object.keys(cars.items)) {
+        cars.items[k] = toV76Car(cars.items[k]);
+      }
+    }
+  }
+  const res = profile.resources;
+  if (res && typeof res === "object") {
+    const xp = res.experience;
+    if (xp && typeof xp === "object" && (typeof xp.award_index !== "number" || !Number.isInteger(xp.award_index))) {
+      xp.award_index = V76_AWARD_INDEX;
+    }
+    for (const k of ["total_loot_count", "total_loot_soft_amount"]) {
+      const box = res[k];
+      if (box && typeof box === "object" && (typeof box.amount !== "number" || !Number.isInteger(box.amount))) {
+        box.amount = 0;
+      }
+    }
+  }
+  const ce = profile.collectables_events;
+  if (ce && typeof ce === "object") {
+    if (!ce.items || typeof ce.items !== "object") ce.items = {};
+    const names = new Set(
+      Object.values(ce.items)
+        .filter((v: any) => v && typeof v === "object")
+        .map((v: any) => v.event_name)
+    );
+    if (!names.has(V76_EVENT_NAME)) {
+      ce.items[String(Object.keys(ce.items).length)] = {
+        __desc_id: "default",
+        event_name: V76_EVENT_NAME,
+        collected_objects_set: {}
+      };
+    }
+    const seedNum = parseInt(String(ce.seed || 0), 10) || 0;
+    ce.seed = Math.max(seedNum, Object.keys(ce.items).length);
+  }
+  const gwp = profile.game_world_parts;
+  if (gwp && typeof gwp === "object") {
+    for (const v of Object.values(gwp) as any[]) {
+      if (v && typeof v === "object") v.unlocked = true;
+    }
+  }
+  try {
+    toV76Clubs(profile);
+  } catch {}
+  if (typeof profile.date_time !== "string") {
+    const epoch = typeof profile.date_time === "number" ? profile.date_time * 1000 : Date.now();
+    const d = new Date(isNaN(epoch) ? Date.now() : epoch);
+    profile.date_time = d.toISOString().replace("T", " ").slice(0, 19);
+  }
+  if (typeof profile.current_car_id === "number") {
+    profile.current_car_id = String(profile.current_car_id);
+  }
+  if (profile.battle_pass_event_rewards && typeof profile.battle_pass_event_rewards === "object") {
+    delete profile.battle_pass_event_rewards.values;
+  }
+  if (profile.statistics && typeof profile.statistics === "object") {
+    for (const k of V76_CLUB_STAT_KEYS) {
+      profile.statistics[k] = {};
+    }
+  }
+  return profile;
+}
+
+export function ensureProfileV76(profile: any): any {
+  if (!profile || typeof profile !== "object") return profile;
+  for (const k of ["data_version", "playerDataVersion"]) {
+    if (profile[k] !== PLAYER_DATA_VERSION) profile[k] = PLAYER_DATA_VERSION;
+  }
+  if (profile.profile && typeof profile.profile === "object") {
+    if ((profile.profile.playerDataVersion ?? PLAYER_DATA_VERSION) !== PLAYER_DATA_VERSION) {
+      profile.profile.playerDataVersion = PLAYER_DATA_VERSION;
+    }
+  }
+  const cars = profile?.cars?.items || {};
+  const carKeys = Object.keys(cars);
+  if (!profile.current_car_id) {
+    if (carKeys.length > 0) profile.current_car_id = parseInt(carKeys[0], 10) || carKeys[0];
+  } else if (!carKeys.includes(String(profile.current_car_id)) && carKeys.length > 0) {
+    profile.current_car_id = parseInt(carKeys[0], 10) || carKeys[0];
+  }
+  if (!profile.resources || typeof profile.resources !== "object") {
+    profile.resources = {};
+  }
+  syncCarModelsV76(profile);
+  return profile;
+}
+
+const FRESH_TEMPLATE_B64 =
+  "eyJkYXRlX3RpbWUiOjE3ODgxODk3NzIsImRhdGFfdmVyc2lvbiI6NzUsIm1vZGVsX3VwZ3JhZGVfdmVyc2lvbiI6MSwi" +
+  "bWVzc2FnaW5nX3ZlcnNpb24iOjEzLCJpc19hY3R1YWxfY2x1YnNfc2VuZCI6dHJ1ZSwiZGlkX3JlY2VpdmVfY3VycmVu" +
+  "Y3lfZmlyc3RfcHVyY2hhc2VfYm9udXMiOmZhbHNlLCJnYW1lX3dvcmxkX3BhcnRzIjp7ImluZHVzdHJpYWwiOnsidW5s" +
+  "b2NrZWQiOnRydWV9LCJtaWR0b3duIjp7InVubG9ja2VkIjp0cnVlfSwic3VidXJiIjp7InVubG9ja2VkIjp0cnVlfSwi" +
+  "cG9ydCI6eyJ1bmxvY2tlZCI6dHJ1ZX0sIm1vdW50YWluIjp7fSwic3Vuc2V0Ijp7fX0sImN1cnJlbnRfY2FyX2lkIjox" +
+  "MDAwLCJzdHlsaW5nX2N1c3RvbV9wYWludHNfcHJlc2V0cyI6eyJzZWVkIjowLCJpdGVtcyI6e319LCJjb25zdW1hYmxl" +
+  "X3doZWVsX3RpcmVzIjp7InNlZWQiOjAsIml0ZW1zIjp7IndoZWVsX3RpcmVzX3NldF9zdG9jayI6eyJfX2Rlc2NfaWQi" +
+  "OiJ3aGVlbF90aXJlc19zZXRfc3RvY2siLCJjb3VudCI6NX19fSwibG9jYXRpb25zIjp7ImRlZmF1bHQiOnsibG9jYXRp" +
+  "b25fb2JqZWN0c19zZXQiOnsia2V5cyI6WyJzdHlsaW5nXzAxIiwic3R5bGluZ18wMiIsInN0eWxpbmdfMDMiLCJzdHls" +
+  "aW5nXzA0Iiwic3R5bGluZ18wNSIsInR1bmluZ18wMSIsInR1bmluZ18wMiIsInR1bmluZ18wMyIsInR1bmluZ18wNCIs" +
+  "InR1bmluZ18wNSIsInR1bmluZ18wNiIsImdhc19zdGF0aW9uXzAiLCJnYXNfc3RhdGlvbl8xIiwiZ2FzX3N0YXRpb25f" +
+  "MiIsImdhc19zdGF0aW9uXzMiLCJnYXNfc3RhdGlvbl80IiwiZ2FzX3N0YXRpb25fNSIsImdhc19zdGF0aW9uXzYiLCJn" +
+  "YXNfc3RhdGlvbl83IiwiZ2FzX3N0YXRpb25fOCIsImdhc19zdGF0aW9uXzkiLCJnYXNfc3RhdGlvbl8xMCIsImdhc19z" +
+  "dGF0aW9uXzExIiwiZ2FzX3N0YXRpb25fMTIiLCJnYXNfc3RhdGlvbl8xMyIsImdhc19zdGF0aW9uXzE0IiwiZ2FzX3N0" +
+  "YXRpb25fMTUiLCJnYXNfc3RhdGlvbl8xNiIsImdhc19zdGF0aW9uXzE3IiwiZ2FzX3N0YXRpb25fMTgiLCJnYXNfc3Rh" +
+  "dGlvbl8zOCIsImdhc19zdGF0aW9uXzM5IiwiYXBhcnRtZW50XzAxIiwiYXBhcnRtZW50XzUxIiwiYXBhcnRtZW50Xzk1" +
+  "IiwiYXBhcnRtZW50X2luZHVzdHJpYWxfU1AiLCJhcGFydG1lbnRfbWlkdG93bl9TUCIsImFwYXJ0bWVudF9taWR0b3du" +
+  "Ml9TUCIsImFwYXJ0bWVudF9taWR0b3duM19TUCIsImNsdWJfd2hpdGVfdGlnZXJzIiwiY2x1Yl9jaGltZXJhcyIsImNs" +
+  "dWJfcGl0b25zIiwiY2x1Yl9kcmlmdF91bml0ZWQiLCJjbHViX2J1cm5vdXRfcmFuZ2VycyIsImNsdWJfcHl0aG9ucyIs" +
+  "ImNsdWJfc3BlZWRsaW5lX3N5bmRpY2F0ZSIsImNsdWJfc3RyZWV0aHVudGVycyIsImNsdWJfZmFsY29uc19vdXRsYXdz" +
+  "IiwiY2x1Yl9zYXZhZ2UiLCJjbHViX2h5cGVyX3NvbmljIiwiY2x1Yl9hcmN0aWNfb3V0bGF3cyIsImNsdWJfZW1lcmFs" +
+  "ZHMiLCJJbmR1c3RyaWFsX2FwYXJ0bWVudF8xIiwiSW5kdXN0cmlhbF9hcGFydG1lbnRfMiIsIkluZHVzdHJpYWxfYXBh" +
+  "cnRtZW50XzMiLCJJbmR1c3RyaWFsX2FwYXJ0bWVudF82IiwiTWlkdG93bl9hcGFydG1lbnRfMSIsIk1pZHRvd25fYXBh" +
+  "cnRtZW50XzMiLCJNaWR0b3duX2FwYXJ0bWVudF80IiwiTWlkdG93bl9hcGFydG1lbnRfNyIsIk1pZHRvd25fYXBhcnRt" +
+  "ZW50XzgiLCJNaWR0b3duX2FwYXJ0bWVudF85IiwiTWlkdG93bl9hcGFydG1lbnRfMTAiLCJNaWR0b3duX2FwYXJ0bWVu" +
+  "dF8xMSIsIk1pZHRvd25fYXBhcnRtZW50XzEyIiwiUHJpZ29yb2RfYXBhcnRtZW50XzEiLCJQcmlnb3JvZF9hcGFydG1l" +
+  "bnRfMiIsIlByaWdvcm9kX2FwYXJ0bWVudF8zIiwiUHJpZ29yb2RfYXBhcnRtZW50XzQiLCJQcmlnb3JvZF9hcGFydG1l" +
+  "bnRfNSIsIlByaWdvcm9kX2FwYXJ0bWVudF83IiwiY2FyX3Nob3dyb29tXzAiLCJjYXJfc2hvd3Jvb21fMSIsImNhcl9z" +
+  "aG93cm9vbV8yIiwiY2FyX21hcmtldF8wIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wM19uZXRfZHVlbCIs" +
+  "Im1pZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50X0RNMDZfbmV0X2R1ZWwiLCJtaWR0b3duX3JhY2Vfc2ltcGxlX3Nwcmlu" +
+  "dF9ETTA4X25ldF9kdWVsIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wMjNfbmV0X2R1ZWwiLCJtaWR0b3du" +
+  "X3JhY2Vfc2ltcGxlX3NwcmludF9ETTAyN19uZXRfZHVlbCIsIm1pZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50X0RNMDQz" +
+  "X25ldF9kdWVsIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wNDRfbmV0X2R1ZWwiLCJtaWR0b3duX3JhY2Vf" +
+  "c2ltcGxlX3NwcmludF9ETTA0NV9uZXRfZHVlbCIsIm1pZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50X0RNMDQ2X25ldF9k" +
+  "dWVsIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wNjBfbmV0X2R1ZWwiLCJwb3J0X3JhY2Vfc2ltcGxlX3Nw" +
+  "cmludF9ETTAxX25ldF9kdWVsIiwicHJpZ29yb2RfcmFjZV9zaW1wbGVfcmluZ18wMVNUX25ldF9kdWVsIiwicHJpZ29y" +
+  "b2RfcmFjZV9zaW1wbGVfcmluZ18wNFNUX25ldF9kdWVsIiwicHJpZ29yb2RfcmFjZV9zaW1wbGVfcmluZ19TVDAwMV9u" +
+  "ZXRfZHVlbCIsInByaWdvcm9kX3JhY2Vfc2ltcGxlX3JpbmdfU1QwMDRfbmV0X2R1ZWwiLCJwcmlnb3JvZF9yYWNlX3Np" +
+  "bXBsZV9zcHJpbnRfU1QwMDFfbmV0X2R1ZWwiLCJoaWdod2F5X3JhY2Vfc2ltcGxlX3NwcmludF9ETTA0X25ldF9kdWVs" +
+  "IiwiaGlnaHdheV9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wNV9uZXRfZHVlbCIsImluZHVzdHJpYWxfcmFjZV9zaW1wbGVf" +
+  "cmluZ18wMWRpbWFfbmV0X2R1ZWwiLCJpbmR1c3RyaWFsX3JhY2Vfc2ltcGxlX3JpbmdfRE0wMTBfbmV0X2R1ZWwiLCJt" +
+  "aWR0b3duX3JhY2Vfc2ltcGxlX3JpbmdfRE0wMjBfbmV0X2R1ZWwiLCJtaWR0b3duX3JhY2Vfc2ltcGxlX3NwcmludF82" +
+  "c3Rhc19uZXRfZHVlbCIsIm1pZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50XzIzc3Rhc19uZXRfZHVlbCIsIm1pZHRvd25f" +
+  "cmFjZV9zaW1wbGVfc3ByaW50X0RNMDJfbmV0X2R1ZWwiLCJtaWR0b3duX3JhY2Vfc2ltcGxlX3JpbmdfRE0wNV9uZXRf" +
+  "ZHVlbCIsIm1pZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50X0RNMTBfbmV0X2R1ZWwiLCJwcmlnb3JvZF9yYWNlX3NpbXBs" +
+  "ZV9yaW5nXzAzU1RfbmV0X2R1ZWwiLCJwcmlnb3JvZF9yYWNlX3NpbXBsZV9yaW5nXzAyU1RfbmV0X2R1ZWwiLCJwcmln" +
+  "b3JvZF9yYWNlX3NpbXBsZV9zcHJpbnRfMDJTVF9uZXRfZHVlbCIsImluZHVzdHJpYWxfcmFjZV9zaW1wbGVfc3ByaW50" +
+  "X0RNMDEwX25ldF9kdWVsIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wM19zcGVlZF9sZWFndWUiLCJtaWR0" +
+  "b3duX3JhY2Vfc2ltcGxlX3NwcmludF9ETTA2X3NwZWVkX2xlYWd1ZSIsIm1pZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50" +
+  "X0RNMDhfc3BlZWRfbGVhZ3VlIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wMjNfc3BlZWRfbGVhZ3VlIiwi" +
+  "bWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wMjdfc3BlZWRfbGVhZ3VlIiwibWlkdG93bl9yYWNlX3NpbXBsZV9z" +
+  "cHJpbnRfRE0wNDNfc3BlZWRfbGVhZ3VlIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wNDRfc3BlZWRfbGVh" +
+  "Z3VlIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wNDVfc3BlZWRfbGVhZ3VlIiwibWlkdG93bl9yYWNlX3Np" +
+  "bXBsZV9zcHJpbnRfRE0wNDZfc3BlZWRfbGVhZ3VlIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wNjBfc3Bl" +
+  "ZWRfbGVhZ3VlIiwicG9ydF9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wMV9zcGVlZF9sZWFndWUiLCJwcmlnb3JvZF9yYWNl" +
+  "X3NpbXBsZV9yaW5nXzAxU1Rfc3BlZWRfbGVhZ3VlIiwicHJpZ29yb2RfcmFjZV9zaW1wbGVfcmluZ18wNFNUX3NwZWVk" +
+  "X2xlYWd1ZSIsInByaWdvcm9kX3JhY2Vfc2ltcGxlX3JpbmdfU1QwMDFfc3BlZWRfbGVhZ3VlIiwicHJpZ29yb2RfcmFj" +
+  "ZV9zaW1wbGVfcmluZ19TVDAwNF9zcGVlZF9sZWFndWUiLCJwcmlnb3JvZF9yYWNlX3NpbXBsZV9zcHJpbnRfU1QwMDFf" +
+  "c3BlZWRfbGVhZ3VlIiwiaGlnaHdheV9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wNF9zcGVlZF9sZWFndWUiLCJoaWdod2F5" +
+  "X3JhY2Vfc2ltcGxlX3NwcmludF9ETTA1X3NwZWVkX2xlYWd1ZSIsImluZHVzdHJpYWxfcmFjZV9zaW1wbGVfcmluZ18w" +
+  "MWRpbWFfc3BlZWRfbGVhZ3VlIiwiaW5kdXN0cmlhbF9yYWNlX3NpbXBsZV9yaW5nX0RNMDEwX3NwZWVkX2xlYWd1ZSIs" +
+  "Im1pZHRvd25fcmFjZV9zaW1wbGVfcmluZ19ETTAyMF9zcGVlZF9sZWFndWUiLCJtaWR0b3duX3JhY2Vfc2ltcGxlX3Nw" +
+  "cmludF82c3Rhc19zcGVlZF9sZWFndWUiLCJtaWR0b3duX3JhY2Vfc2ltcGxlX3NwcmludF8yM3N0YXNfc3BlZWRfbGVh" +
+  "Z3VlIiwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wMl9zcGVlZF9sZWFndWUiLCJtaWR0b3duX3JhY2Vfc2lt" +
+  "cGxlX3JpbmdfRE0wNV9zcGVlZF9sZWFndWUiLCJtaWR0b3duX3JhY2Vfc2ltcGxlX3NwcmludF9ETTEwX3NwZWVkX2xl" +
+  "YWd1ZSIsInByaWdvcm9kX3JhY2Vfc2ltcGxlX3JpbmdfMDNTVF9zcGVlZF9sZWFndWUiLCJwcmlnb3JvZF9yYWNlX3Np" +
+  "bXBsZV9yaW5nXzAyU1Rfc3BlZWRfbGVhZ3VlIiwicHJpZ29yb2RfcmFjZV9zaW1wbGVfc3ByaW50XzAyU1Rfc3BlZWRf" +
+  "bGVhZ3VlIiwiaW5kdXN0cmlhbF9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wMTBfc3BlZWRfbGVhZ3VlIiwiY2FyX2RlbGl2" +
+  "ZXJ5X2J1c2luZXNzIiwiY2FyX2RlbGl2ZXJ5X2xvdyIsInBhcnRfZGVsaXZlcnlfYnVzaW5lc3MiLCJwYXJ0X2RlbGl2" +
+  "ZXJ5X2xvdyIsImF2ZXJhZ2Vfc3BlZWRfMSIsInJhZGFyXzEiLCJyYWRhcl8yIiwicmFkYXJfMyIsInJhZGFyXzQiLCJy" +
+  "YWRhcl81IiwicmFkYXJfNiIsInJhZGFyXzciLCJyYWRhcl84IiwicmFkYXJfOSIsInJhZGFyXzEwIiwicmFkYXJfMTEi" +
+  "LCJyYWRhcl8xMiIsInJhZGFyXzEzIiwicmFkYXJfMTQiLCJyYWRhcl8xNSIsInJhZGFyXzE2IiwicmFkYXJfMTciLCJy" +
+  "YWRhcl8xOCIsInJhZGFyXzE5IiwicmFkYXJfMjAiLCJyYWRhcl8yMSIsInJhZGFyXzIyIiwicmFkYXJfMjMiLCJyYWRh" +
+  "cl8yNCIsImRvbnV0XzEiLCJkb251dF8yIiwiZG9udXRfMyIsImRvbnV0XzQiLCJkb251dF81IiwiZG9udXRfNiIsImRv" +
+  "bnV0XzEwIiwiZG9udXRfMTkiLCJkb251dF8yMCIsImRvbnV0XzIxIiwiZG9udXRfMTMiLCJkb251dF8xMSIsImF2ZXJh" +
+  "Z2Vfc3BlZWRfMiIsImF2ZXJhZ2Vfc3BlZWRfMyIsImF2ZXJhZ2Vfc3BlZWRfNCIsImF2ZXJhZ2Vfc3BlZWRfOSIsImRy" +
+  "aWZ0XzEiLCJkcmlmdF8yIiwic3ByaW50XzQiLCJzcHJpbnRfNSIsInNwcmludF85IiwiZHJpZnRfMyIsImF2ZXJhZ2Vf" +
+  "c3BlZWRfMV9leGl0IiwiYXZlcmFnZV9zcGVlZF8yX2V4aXQiLCJhdmVyYWdlX3NwZWVkXzNfZXhpdCIsImF2ZXJhZ2Vf" +
+  "c3BlZWRfNF9leGl0IiwiYXZlcmFnZV9zcGVlZF85X2V4aXQiLCJkcmlmdF8xX2V4aXQiLCJkcmlmdF8yX2V4aXQiLCJz" +
+  "cHJpbnRfNF9leGl0Iiwic3ByaW50XzVfZXhpdCIsInNwcmludF85X2V4aXQiLCJkcmlmdF8zX2V4aXQiLCJwcmlnb3Jv" +
+  "ZF9yYWNlX2Zhcm1fc3ByaW50X0lWMDA2IiwiaW5kdXN0cmlhbF9yYWNlX2Zhcm1fc3ByaW50X2llcmcwMyIsIm1pZHRv" +
+  "d25fcmFjZV9mYXJtX3NwcmludF9JVjAwMiIsIm1pZHRvd25fcmFjZV9mYXJtX2RyaWZ0X0RNMjIiLCJtaWR0b3duX3Jh" +
+  "Y2VfZmFybV9kcmlmdF9ETTE1IiwicG9ydF9yYWNlX2Zhcm1fZnJlZV9kcmlmdF9BTzAxIiwibWlkdG93bl9yYWNlX2Zh" +
+  "cm1fZnJlZV9kcmlmdF9BTzAyIiwibWlkdG93bl9yYWNlX2Zhcm1fZHJpZnRfRE0wNyIsInByaWdvcm9kX3JhY2VfZmFy" +
+  "bV9mcmVlX2RyaWZ0X0FPMDEiLCJwb3J0X3JhY2VfZmFybV9neW1raGFuYV9pZTAwMSIsIm1pZHRvd25fcmFjZV9neW1r" +
+  "aGFuYV9hbzA0Il19fX0sInJlYWxfZXN0YXRlX3Nsb3RzIjp7ImFwYXJ0bWVudF8wMV9zbG90XzAiOnt9LCJhcGFydG1l" +
+  "bnRfMDFfc2xvdF8xIjp7fSwiYXBhcnRtZW50XzAxX3Nsb3RfMiI6e30sImFwYXJ0bWVudF81MV9zbG90XzAiOnt9LCJh" +
+  "cGFydG1lbnRfNTFfc2xvdF8xIjp7fSwiYXBhcnRtZW50XzUxX3Nsb3RfMiI6e30sImFwYXJ0bWVudF85NV9zbG90XzAi" +
+  "OnsiY2FyX2lkIjoiMTAwMCIsInVubG9ja2VkIjp0cnVlfSwiYXBhcnRtZW50Xzk1X3Nsb3RfMSI6e30sImFwYXJ0bWVu" +
+  "dF85NV9zbG90XzIiOnt9LCJhcGFydG1lbnRfaW5kdXN0cmlhbF9TUF9zbG90XzAiOnt9LCJhcGFydG1lbnRfbWlkdG93" +
+  "bl9TUF9zbG90XzAiOnt9LCJhcGFydG1lbnRfbWlkdG93bjJfU1Bfc2xvdF8wIjp7fSwiYXBhcnRtZW50X21pZHRvd24z" +
+  "X1NQX3Nsb3RfMCI6e30sIkluZHVzdHJpYWxfYXBhcnRtZW50XzFfc2xvdF8wIjp7fSwiSW5kdXN0cmlhbF9hcGFydG1l" +
+  "bnRfMV9zbG90XzEiOnt9LCJJbmR1c3RyaWFsX2FwYXJ0bWVudF8xX3Nsb3RfMiI6e30sIkluZHVzdHJpYWxfYXBhcnRt" +
+  "ZW50XzJfc2xvdF8wIjp7fSwiSW5kdXN0cmlhbF9hcGFydG1lbnRfMl9zbG90XzEiOnt9LCJJbmR1c3RyaWFsX2FwYXJ0" +
+  "bWVudF8yX3Nsb3RfMiI6e30sIkluZHVzdHJpYWxfYXBhcnRtZW50XzNfc2xvdF8wIjp7fSwiSW5kdXN0cmlhbF9hcGFy" +
+  "dG1lbnRfM19zbG90XzEiOnt9LCJJbmR1c3RyaWFsX2FwYXJ0bWVudF8zX3Nsb3RfMiI6e30sIkluZHVzdHJpYWxfYXBh" +
+  "cnRtZW50XzRfc2xvdF8wIjp7fSwiSW5kdXN0cmlhbF9hcGFydG1lbnRfNF9zbG90XzEiOnt9LCJJbmR1c3RyaWFsX2Fw" +
+  "YXJ0bWVudF80X3Nsb3RfMiI6e30sIkluZHVzdHJpYWxfYXBhcnRtZW50XzVfc2xvdF8wIjp7fSwiSW5kdXN0cmlhbF9h" +
+  "cGFydG1lbnRfNV9zbG90XzEiOnt9LCJJbmR1c3RyaWFsX2FwYXJ0bWVudF81X3Nsb3RfMiI6e30sIkluZHVzdHJpYWxf" +
+  "YXBhcnRtZW50XzZfc2xvdF8wIjp7fSwiSW5kdXN0cmlhbF9hcGFydG1lbnRfNl9zbG90XzEiOnt9LCJJbmR1c3RyaWFs" +
+  "X2FwYXJ0bWVudF82X3Nsb3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50XzFfc2xvdF8wIjp7fSwiTWlkdG93bl9hcGFy" +
+  "dG1lbnRfMV9zbG90XzEiOnt9LCJNaWR0b3duX2FwYXJ0bWVudF8xX3Nsb3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50" +
+  "XzJfc2xvdF8wIjp7fSwiTWlkdG93bl9hcGFydG1lbnRfMl9zbG90XzEiOnt9LCJNaWR0b3duX2FwYXJ0bWVudF8yX3Ns" +
+  "b3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50XzNfc2xvdF8wIjp7fSwiTWlkdG93bl9hcGFydG1lbnRfM19zbG90XzEi" +
+  "Ont9LCJNaWR0b3duX2FwYXJ0bWVudF8zX3Nsb3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50XzRfc2xvdF8wIjp7fSwi" +
+  "TWlkdG93bl9hcGFydG1lbnRfNF9zbG90XzEiOnt9LCJNaWR0b3duX2FwYXJ0bWVudF80X3Nsb3RfMiI6e30sIk1pZHRv" +
+  "d25fYXBhcnRtZW50XzVfc2xvdF8wIjp7fSwiTWlkdG93bl9hcGFydG1lbnRfNV9zbG90XzEiOnt9LCJNaWR0b3duX2Fw" +
+  "YXJ0bWVudF81X3Nsb3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50XzZfc2xvdF8wIjp7fSwiTWlkdG93bl9hcGFydG1l" +
+  "bnRfNl9zbG90XzEiOnt9LCJNaWR0b3duX2FwYXJ0bWVudF82X3Nsb3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50Xzdf" +
+  "c2xvdF8wIjp7fSwiTWlkdG93bl9hcGFydG1lbnRfN19zbG90XzEiOnt9LCJNaWR0b3duX2FwYXJ0bWVudF83X3Nsb3Rf" +
+  "MiI6e30sIk1pZHRvd25fYXBhcnRtZW50Xzhfc2xvdF8wIjp7fSwiTWlkdG93bl9hcGFydG1lbnRfOF9zbG90XzEiOnt9" +
+  "LCJNaWR0b3duX2FwYXJ0bWVudF84X3Nsb3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50Xzlfc2xvdF8wIjp7fSwiTWlk" +
+  "dG93bl9hcGFydG1lbnRfOV9zbG90XzEiOnt9LCJNaWR0b3duX2FwYXJ0bWVudF85X3Nsb3RfMiI6e30sIk1pZHRvd25f" +
+  "YXBhcnRtZW50XzEwX3Nsb3RfMCI6e30sIk1pZHRvd25fYXBhcnRtZW50XzEwX3Nsb3RfMSI6e30sIk1pZHRvd25fYXBh" +
+  "cnRtZW50XzEwX3Nsb3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50XzExX3Nsb3RfMCI6e30sIk1pZHRvd25fYXBhcnRt" +
+  "ZW50XzExX3Nsb3RfMSI6e30sIk1pZHRvd25fYXBhcnRtZW50XzExX3Nsb3RfMiI6e30sIk1pZHRvd25fYXBhcnRtZW50" +
+  "XzEyX3Nsb3RfMCI6e30sIk1pZHRvd25fYXBhcnRtZW50XzEyX3Nsb3RfMSI6e30sIk1pZHRvd25fYXBhcnRtZW50XzEy" +
+  "X3Nsb3RfMiI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xX3Nsb3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xX3Ns" +
+  "b3RfMSI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xX3Nsb3RfMiI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8yX3Nsb3Rf" +
+  "MCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8yX3Nsb3RfMSI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8yX3Nsb3RfMiI6" +
+  "e30sIk1vdW50YWluX2FwYXJ0bWVudF8zX3Nsb3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8zX3Nsb3RfMSI6e30s" +
+  "Ik1vdW50YWluX2FwYXJ0bWVudF8zX3Nsb3RfMiI6e30sIk1vdW50YWluX2FwYXJ0bWVudF80X3Nsb3RfMCI6e30sIk1v" +
+  "dW50YWluX2FwYXJ0bWVudF80X3Nsb3RfMSI6e30sIk1vdW50YWluX2FwYXJ0bWVudF80X3Nsb3RfMiI6e30sIk1vdW50" +
+  "YWluX2FwYXJ0bWVudF81X3Nsb3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF81X3Nsb3RfMSI6e30sIk1vdW50YWlu" +
+  "X2FwYXJ0bWVudF81X3Nsb3RfMiI6e30sIk1vdW50YWluX2FwYXJ0bWVudF82X3Nsb3RfMCI6e30sIk1vdW50YWluX2Fw" +
+  "YXJ0bWVudF82X3Nsb3RfMSI6e30sIk1vdW50YWluX2FwYXJ0bWVudF82X3Nsb3RfMiI6e30sIk1vdW50YWluX2FwYXJ0" +
+  "bWVudF83X3Nsb3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF83X3Nsb3RfMSI6e30sIk1vdW50YWluX2FwYXJ0bWVu" +
+  "dF83X3Nsb3RfMiI6e30sIk1vdW50YWluX2FwYXJ0bWVudF84X3Nsb3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF84" +
+  "X3Nsb3RfMSI6e30sIk1vdW50YWluX2FwYXJ0bWVudF84X3Nsb3RfMiI6e30sIk1vdW50YWluX2FwYXJ0bWVudF85X3Ns" +
+  "b3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF85X3Nsb3RfMSI6e30sIk1vdW50YWluX2FwYXJ0bWVudF85X3Nsb3Rf" +
+  "MiI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xMV9zbG90XzAiOnt9LCJNb3VudGFpbl9hcGFydG1lbnRfMTFfc2xvdF8x" +
+  "Ijp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzEzX3Nsb3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xM19zbG90XzEi" +
+  "Ont9LCJNb3VudGFpbl9hcGFydG1lbnRfMTNfc2xvdF8yIjp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzE0X3Nsb3RfMCI6" +
+  "e30sIk1vdW50YWluX2FwYXJ0bWVudF8xNF9zbG90XzEiOnt9LCJNb3VudGFpbl9hcGFydG1lbnRfMTRfc2xvdF8yIjp7" +
+  "fSwiTW91bnRhaW5fYXBhcnRtZW50XzE1X3Nsb3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xNV9zbG90XzEiOnt9" +
+  "LCJNb3VudGFpbl9hcGFydG1lbnRfMTVfc2xvdF8yIjp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzE2X3Nsb3RfMCI6e30s" +
+  "Ik1vdW50YWluX2FwYXJ0bWVudF8xNl9zbG90XzEiOnt9LCJNb3VudGFpbl9hcGFydG1lbnRfMTdfc2xvdF8wIjp7fSwi" +
+  "UHJpZ29yb2RfYXBhcnRtZW50XzFfc2xvdF8wIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzFfc2xvdF8xIjp7fSwiUHJp" +
+  "Z29yb2RfYXBhcnRtZW50XzFfc2xvdF8yIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzJfc2xvdF8wIjp7fSwiUHJpZ29y" +
+  "b2RfYXBhcnRtZW50XzJfc2xvdF8xIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzJfc2xvdF8yIjp7fSwiUHJpZ29yb2Rf" +
+  "YXBhcnRtZW50XzNfc2xvdF8wIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzNfc2xvdF8xIjp7fSwiUHJpZ29yb2RfYXBh" +
+  "cnRtZW50XzNfc2xvdF8yIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzRfc2xvdF8wIjp7fSwiUHJpZ29yb2RfYXBhcnRt" +
+  "ZW50XzRfc2xvdF8xIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzRfc2xvdF8yIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50" +
+  "XzVfc2xvdF8wIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzVfc2xvdF8xIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzVf" +
+  "c2xvdF8yIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzZfc2xvdF8wIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzZfc2xv" +
+  "dF8xIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzZfc2xvdF8yIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50Xzdfc2xvdF8w" +
+  "Ijp7fSwiUHJpZ29yb2RfYXBhcnRtZW50Xzdfc2xvdF8xIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50Xzdfc2xvdF8yIjp7" +
+  "fSwiTW91bnRhaW5fYXBhcnRtZW50XzE4X3Nsb3RfMCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xOF9zbG90XzEiOnt9" +
+  "LCJNb3VudGFpbl9hcGFydG1lbnRfMThfc2xvdF8yIjp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzE5X3Nsb3RfMCI6e30s" +
+  "Ik1vdW50YWluX2FwYXJ0bWVudF8xOV9zbG90XzEiOnt9LCJNb3VudGFpbl9hcGFydG1lbnRfMTlfc2xvdF8yIjp7fSwi" +
+  "U3BlZWR3YXlfYXBhcnRtZW50XzFfc2xvdF8wIjp7fSwiU3BlZWR3YXlfYXBhcnRtZW50XzFfc2xvdF8xIjp7fSwiU3Bl" +
+  "ZWR3YXlfYXBhcnRtZW50XzFfc2xvdF8yIjp7fSwiU3BlZWR3YXlfYXBhcnRtZW50XzJfc2xvdF8wIjp7fSwiU3BlZWR3" +
+  "YXlfYXBhcnRtZW50XzJfc2xvdF8xIjp7fSwiU3BlZWR3YXlfYXBhcnRtZW50XzJfc2xvdF8yIjp7fSwiU3BlZWR3YXlf" +
+  "YXBhcnRtZW50XzNfc2xvdF8wIjp7fSwiU3BlZWR3YXlfYXBhcnRtZW50XzNfc2xvdF8xIjp7fSwiU3BlZWR3YXlfYXBh" +
+  "cnRtZW50XzNfc2xvdF8yIjp7fX0sInJlYWxfZXN0YXRlcyI6eyJhcGFydG1lbnRfMDEiOnt9LCJhcGFydG1lbnRfNTEi" +
+  "Ont9LCJhcGFydG1lbnRfOTUiOnsiaXNfYm91Z2h0Ijp0cnVlfSwiYXBhcnRtZW50X2luZHVzdHJpYWxfU1AiOnt9LCJh" +
+  "cGFydG1lbnRfbWlkdG93bl9TUCI6e30sImFwYXJ0bWVudF9taWR0b3duMl9TUCI6e30sImFwYXJ0bWVudF9taWR0b3du" +
+  "M19TUCI6e30sIkluZHVzdHJpYWxfYXBhcnRtZW50XzEiOnt9LCJJbmR1c3RyaWFsX2FwYXJ0bWVudF8yIjp7fSwiSW5k" +
+  "dXN0cmlhbF9hcGFydG1lbnRfMyI6e30sIkluZHVzdHJpYWxfYXBhcnRtZW50XzQiOnt9LCJJbmR1c3RyaWFsX2FwYXJ0" +
+  "bWVudF81Ijp7fSwiSW5kdXN0cmlhbF9hcGFydG1lbnRfNiI6e30sIk1pZHRvd25fYXBhcnRtZW50XzEiOnt9LCJNaWR0" +
+  "b3duX2FwYXJ0bWVudF8yIjp7fSwiTWlkdG93bl9hcGFydG1lbnRfMyI6e30sIk1pZHRvd25fYXBhcnRtZW50XzQiOnt9" +
+  "LCJNaWR0b3duX2FwYXJ0bWVudF81Ijp7fSwiTWlkdG93bl9hcGFydG1lbnRfNiI6e30sIk1pZHRvd25fYXBhcnRtZW50" +
+  "XzciOnt9LCJNaWR0b3duX2FwYXJ0bWVudF84Ijp7fSwiTWlkdG93bl9hcGFydG1lbnRfOSI6e30sIk1pZHRvd25fYXBh" +
+  "cnRtZW50XzEwIjp7fSwiTWlkdG93bl9hcGFydG1lbnRfMTEiOnt9LCJNaWR0b3duX2FwYXJ0bWVudF8xMiI6e30sIk1v" +
+  "dW50YWluX2FwYXJ0bWVudF8xIjp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzIiOnt9LCJNb3VudGFpbl9hcGFydG1lbnRf" +
+  "MyI6e30sIk1vdW50YWluX2FwYXJ0bWVudF80Ijp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzUiOnt9LCJNb3VudGFpbl9h" +
+  "cGFydG1lbnRfNiI6e30sIk1vdW50YWluX2FwYXJ0bWVudF83Ijp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzgiOnt9LCJN" +
+  "b3VudGFpbl9hcGFydG1lbnRfOSI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xMSI6e30sIk1vdW50YWluX2FwYXJ0bWVu" +
+  "dF8xMyI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xNCI6e30sIk1vdW50YWluX2FwYXJ0bWVudF8xNSI6e30sIlByaWdv" +
+  "cm9kX2FwYXJ0bWVudF8xIjp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzIiOnt9LCJQcmlnb3JvZF9hcGFydG1lbnRfMyI6" +
+  "e30sIlByaWdvcm9kX2FwYXJ0bWVudF80Ijp7fSwiUHJpZ29yb2RfYXBhcnRtZW50XzUiOnt9LCJQcmlnb3JvZF9hcGFy" +
+  "dG1lbnRfNiI6e30sIlByaWdvcm9kX2FwYXJ0bWVudF83Ijp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzE2Ijp7fSwiTW91" +
+  "bnRhaW5fYXBhcnRtZW50XzE3Ijp7fSwiTW91bnRhaW5fYXBhcnRtZW50XzE4Ijp7fSwiTW91bnRhaW5fYXBhcnRtZW50" +
+  "XzE5Ijp7fSwiU3BlZWR3YXlfYXBhcnRtZW50XzEiOnt9LCJTcGVlZHdheV9hcGFydG1lbnRfMiI6e30sIlNwZWVkd2F5" +
+  "X2FwYXJ0bWVudF8zIjp7fX0sImNhcl9tb2RlbHMiOnsia2V5cyI6WyJ0b3lvdGFzdXByYTIwMjAiLCJkYXRzdW42MjAi" +
+  "LCJibXdtNWUzOV92YWdvbiIsIm1hemRhbXg1XzkwIiwiYWU4NiIsInRveW90YWdyODYiLCJ0b3lvdGFndDg2IiwidG95" +
+  "b3Rhc3VwcmFhNzAiLCJ0b3lvdGFzdXByYXJ6IiwidG95b3RhbWFyazJfMTAwIiwidG95b3RheWFyaXNncjIwMjAiLCJs" +
+  "ZXh1c2xmYSIsImxleHVzcmNmIiwibmlzc2FuejMxIiwibmlzc2FuMzAwengiLCJuaXNzYW4zMDB6eF9jYWJyaW8iLCJu" +
+  "aXNzYW4zNTB6Iiwibmlzc2FuNDAweiIsIm5pc3NhbjE4MHN4Iiwibmlzc2Fuc2lsdmlhczEzIiwic2lsdmlhczE1Iiwi" +
+  "c2t5bGluZXIzMiIsIm5pc3NhbnNreWxpbmVyMzN2c3BlYyIsInNreWxpbmVyMzQiLCJza3lsaW5lcjM1IiwiaW5maW5p" +
+  "dHlfcTYwIiwibWF6ZGFyeDciLCJtYXpkYXJ4N19mYyIsIm1hemRhcng4IiwibWF6ZGFteDVjYWJyaW9fOTAiLCJjaXZp" +
+  "YyIsImNpdmljZWs5IiwiaG9uZGFzMjAwMCIsImxvdHVzZWxpc2UiLCJtaXRzdWJpc2hpZXZvNiIsIm1pdHN1YmlzaGll" +
+  "dm85IiwibWl0c3ViaXNoaWV2b3giLCJtaXRzdWJpc2hpZWNsaXBzZTk5Iiwic3ViYXJ1d3J4c3RpIiwic3ViYXJ1d3Jj" +
+  "MjAwOCIsImJtd2UzMG0zIiwiYm13X20zX2UzNiIsImJtd2U0Nm0zIiwiYm13X20zX2U5Ml9jYWJyaW8iLCJibXdtNCIs" +
+  "ImJtd200ZzgyIiwiYm13bTJnODciLCJibXdtM2c4MV90b3VyaW5nIiwiYm13bTVlMzQiLCJibXdtNWU2MCIsImJtd201" +
+  "ZjkwIiwiYm13bTV4NSIsImJtd202ZTI0IiwiYm13X2k4IiwiYm13X3o0X2U4NiIsImJtd2UzMSIsIm1lcmNlZGVzYmVu" +
+  "ejE5MGV2bzIiLCJtZXJjZWRlc2JlbnphbWdndDIwMTkiLCJtYmdlbGFuZGV3YWdlbnc0NjMiLCJhdWRpcjgiLCJhdWRp" +
+  "cnM2YXZhbnRjNyIsImF1ZGlyczciLCJwb3JzY2hlOTExIiwicG9yc2NoZTkxMWd0MyIsInBvcnNjaGVzaW5nZXIiLCJm" +
+  "ZXJyYXJpZjQwIiwibGFtYm9yZ2hpbmlhdmVudGFkb3JzIiwibGFtYm9yZ2hpbmlkaWFibG8iLCJsYW1ib3JnaGluaWV2" +
+  "byIsIm1jbGFyZW43MjBzIiwibWNsYXJlbmYxIiwibXVzdGFuZzM1MCIsIm11c3Rhbmc2NTAiLCJtdXN0YW5nX2hvb25p" +
+  "Z2FuIiwibXVzdGFuZ3J0eCIsImNoYXJnZXIiLCJkb2RnZWNoYWxsZW5nZXJydCIsImRvZGdlY2hhcmdlcjIwMjAiLCJj" +
+  "aGV2eWNhbWFybzcwIiwiY2hldnJvbGV0Y2hldmVsbGVzczE5NzAiLCJjb3J2ZXR0ZWMzIiwiY29ydmV0dGVjNiIsImNv" +
+  "cnZldHRlYzciLCJidWlja2dueCIsInZpcGVyIiwidmlwZXJzcnQxMCIsImhvdHJvZCIsImdvbGZndGkiLCJmb3JkZm9j" +
+  "dXNzdDIwMTkiLCJmb3JkZ3RfbWsyIiwiamFndWFyX2Z0eXBlIiwidmFudGFnZSIsIm1hbG9vcjgyMDE1IiwidGVzbGFf" +
+  "c19wbGFpZCIsInZhbiIsImFsZmFyb21lb2dpdWxpYWd0YW0iLCJtdXN0YW5nczE5NyIsInNreWxpbmVyMzEiXSwidmFs" +
+  "dWVzIjpbMCwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwx" +
+  "LDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEs" +
+  "MSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxLDEsMSwxXX0sImNs" +
+  "dWJzIjp7ImNsdWJfYnVybm91dF9yYW5nZXJzIjp7ImNhcnMiOnt9LCJhdmFpbGFibGVfcmFjZXMiOnt9LCJjb21wbGV0" +
+  "ZV9yYWNlcyI6e30sImNhcl9zdGF0aXN0aWNzIjp7fX0sImNsdWJfYmxhY2tfbG90dXMiOnsiY2FycyI6e30sImF2YWls" +
+  "YWJsZV9yYWNlcyI6e30sImNvbXBsZXRlX3JhY2VzIjp7fSwiY2FyX3N0YXRpc3RpY3MiOnt9fSwiY2x1Yl9hcmN0aWNf" +
+  "b3V0bGF3cyI6eyJjYXJzIjp7fSwiYXZhaWxhYmxlX3JhY2VzIjp7fSwiY29tcGxldGVfcmFjZXMiOnt9LCJjYXJfc3Rh" +
+  "dGlzdGljcyI6e319LCJjbHViX3NwZWVkc3Rhcl9lbmVyZ3kiOnsiY2FycyI6e30sImF2YWlsYWJsZV9yYWNlcyI6e30s" +
+  "ImNvbXBsZXRlX3JhY2VzIjp7fSwiY2FyX3N0YXRpc3RpY3MiOnt9fSwiY2x1Yl9ncmlwX21hc3RlcnMiOnsiY2FycyI6" +
+  "e30sImF2YWlsYWJsZV9yYWNlcyI6e30sImNvbXBsZXRlX3JhY2VzIjp7fSwiY2FyX3N0YXRpc3RpY3MiOnt9fSwiY2x1" +
+  "Yl9jaGltZXJhcyI6eyJjYXJzIjp7fSwiYXZhaWxhYmxlX3JhY2VzIjp7fSwiY29tcGxldGVfcmFjZXMiOnt9LCJjYXJf" +
+  "c3RhdGlzdGljcyI6e319LCJjbHViX3NhdmFnZSI6eyJjYXJzIjp7fSwiYXZhaWxhYmxlX3JhY2VzIjp7fSwiY29tcGxl" +
+  "dGVfcmFjZXMiOnt9LCJjYXJfc3RhdGlzdGljcyI6e319LCJjbHViX2VtZXJhbGRzIjp7ImNhcnMiOnt9LCJhdmFpbGFi" +
+  "bGVfcmFjZXMiOnt9LCJjb21wbGV0ZV9yYWNlcyI6e30sImNhcl9zdGF0aXN0aWNzIjp7fX0sImNsdWJfaHlwZXJfc29u" +
+  "aWMiOnsiY2FycyI6e30sImF2YWlsYWJsZV9yYWNlcyI6e30sImNvbXBsZXRlX3JhY2VzIjp7fSwiY2FyX3N0YXRpc3Rp" +
+  "Y3MiOnt9fSwiY2x1Yl9zcGl0ZmlyZSI6eyJjYXJzIjp7fSwiYXZhaWxhYmxlX3JhY2VzIjp7fSwiY29tcGxldGVfcmFj" +
+  "ZXMiOnt9LCJjYXJfc3RhdGlzdGljcyI6e319LCJjbHViX2RyaWZ0X3VuaXRlZCI6eyJjYXJzIjp7fSwiYXZhaWxhYmxl" +
+  "X3JhY2VzIjp7fSwiY29tcGxldGVfcmFjZXMiOnt9LCJjYXJfc3RhdGlzdGljcyI6e319LCJjbHViX2ZhbGNvbnNfb3V0" +
+  "bGF3cyI6eyJjYXJzIjp7fSwiYXZhaWxhYmxlX3JhY2VzIjp7fSwiY29tcGxldGVfcmFjZXMiOnt9LCJjYXJfc3RhdGlz" +
+  "dGljcyI6e319LCJjbHViX3BpdG9ucyI6eyJjYXJzIjp7fSwiYXZhaWxhYmxlX3JhY2VzIjp7fSwiY29tcGxldGVfcmFj" +
+  "ZXMiOnt9LCJjYXJfc3RhdGlzdGljcyI6e319LCJjbHViX3B5dGhvbnMiOnsiY2FycyI6e30sImF2YWlsYWJsZV9yYWNl" +
+  "cyI6e30sImNvbXBsZXRlX3JhY2VzIjp7fSwiY2FyX3N0YXRpc3RpY3MiOnt9fSwiY2x1Yl9zcGVlZGxpbmVfc3luZGlj" +
+  "YXRlIjp7ImNhcnMiOnt9LCJhdmFpbGFibGVfcmFjZXMiOnt9LCJjb21wbGV0ZV9yYWNlcyI6e30sImNhcl9zdGF0aXN0" +
+  "aWNzIjp7fX0sImNsdWJfc3RyZWV0aHVudGVycyI6eyJjYXJzIjp7fSwiYXZhaWxhYmxlX3JhY2VzIjp7fSwiY29tcGxl" +
+  "dGVfcmFjZXMiOnt9LCJjYXJfc3RhdGlzdGljcyI6e319LCJjbHViX3doaXRlX3RpZ2VycyI6eyJjYXJzIjp7ImtleXMi" +
+  "OlsiMTAwMCJdfSwiYXZhaWxhYmxlX3JhY2VzIjp7ImtleXMiOlsibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfZGlt" +
+  "YTAyIl19LCJjb21wbGV0ZV9yYWNlcyI6e30sImNhcl9zdGF0aXN0aWNzIjp7ImtleXMiOlsiMTAwMCJdLCJ2YWx1ZXMi" +
+  "OlsxXX19LCJjbHViXzIxX3RyaWJlIjp7ImNhcnMiOnt9LCJhdmFpbGFibGVfcmFjZXMiOnt9LCJjb21wbGV0ZV9yYWNl" +
+  "cyI6e30sImNhcl9zdGF0aXN0aWNzIjp7fX0sImNsdWJfcm9hZF9ydW5uZXIiOnsiY2FycyI6e30sImF2YWlsYWJsZV9y" +
+  "YWNlcyI6e30sImNvbXBsZXRlX3JhY2VzIjp7fSwiY2FyX3N0YXRpc3RpY3MiOnt9fSwiY2x1Yl93ZXN0ZXJuX3NpZXJy" +
+  "YSI6eyJjYXJzIjp7fSwiYXZhaWxhYmxlX3JhY2VzIjp7fSwiY29tcGxldGVfcmFjZXMiOnt9LCJjYXJfc3RhdGlzdGlj" +
+  "cyI6e319fSwicmVzb3VyY2VzIjp7InNvZnQiOnsiYW1vdW50Ijo1MDAwMH0sImhhcmQiOnsiYW1vdW50IjoyMDB9LCJl" +
+  "eHBlcmllbmNlIjp7ImFtb3VudCI6MH0sInRvdGFsX2NsdWJfcmFjZV9jb21wbGV0ZWQiOnt9LCJ0b3RhbF9mYXJtX3Jh" +
+  "Y2VfY29tcGxldGVkIjp7fSwidG90YWxfZ2FzX3N0YXRpb25fZW50ZXIiOnt9LCJ0b3RhbF9sb290X2NvdW50Ijp7fSwi" +
+  "dG90YWxfbG9vdF9zb2Z0X2Ftb3VudCI6e30sIm1pZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50XzIyc3Rhc19lbGl0ZV9n" +
+  "ZW5fdHJpZ2dlciI6e30sInByaWdvcm9kX3JhY2Vfc2ltcGxlX2d5bWtoYW5hX2FvMDFfZWxpdGVfZ2VuX3RyaWdnZXIi" +
+  "Ont9LCJtb3VudGFpbl9yYWNlX3NpbXBsZV9neW1raGFuYV9hbzAxX2VsaXRlX2dlbl90cmlnZ2VyIjp7fSwiaW5kdXN0" +
+  "cmlhbF9yYWNlX3NpbXBsZV9zcHJpbnRfMDJkaW1hX2VsaXRlX2dlbl90cmlnZ2VyIjp7fSwicG9ydF9yYWNlX2ZyZWVf" +
+  "ZHJpZnRfQU8wMV9lbGl0ZV9nZW5fdHJpZ2dlciI6e30sIm1vdW50YWluX3JhY2Vfc2ltcGxlX3NwcmludF9ETTEyX2Vs" +
+  "aXRlX2dlbl90cmlnZ2VyIjp7fSwicHJpZ29yb2RfcmFjZV9zaW1wbGVfc3ByaW50X01LMDFfZWxpdGVfZ2VuX3RyaWdn" +
+  "ZXIiOnt9LCJtaWR0b3duX3JhY2Vfc2ltcGxlX3NwcmludF9ETTAwMl9lbGl0ZV9nZW5fdHJpZ2dlciI6e30sIm1pZHRv" +
+  "d25fcmFjZV9zaW1wbGVfZHJpZnRfRE0wMl9lbGl0ZV9nZW5fdHJpZ2dlciI6e30sIm1pZHRvd25fcmFjZV9zaW1wbGVf" +
+  "c3ByaW50X0RNMDhfZWxpdGVfZ2VuX3RyaWdnZXIiOnt9LCJtaWR0b3duX3JhY2Vfc2ltcGxlX3NwcmludF9TVDAwMV9l" +
+  "bGl0ZV9nZW5fdHJpZ2dlciI6e30sIm1pZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50X0RNMDEwX2VsaXRlX2dlbl90cmln" +
+  "Z2VyIjp7fSwibWlkdG93bl9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wMjVfZWxpdGVfZ2VuX3RyaWdnZXIiOnt9LCJpbmR1" +
+  "c3RyaWFsX3JhY2Vfc2ltcGxlX3JpbmdfRE0wMTBfZWxpdGVfZ2VuX3RyaWdnZXIiOnt9LCJtb3VudGFpbl9yYWNlX3Np" +
+  "bXBsZV9kcmlmdF9ETTAxX2VsaXRlX2dlbl90cmlnZ2VyIjp7fSwibW91bnRhaW5fcmFjZV9zaW1wbGVfcmluZ19ETTAx" +
+  "X2VsaXRlX2dlbl90cmlnZ2VyIjp7fSwibW91bnRhaW5fcmFjZV9zaW1wbGVfc3ByaW50X0RNMjJfZWxpdGVfZ2VuX3Ry" +
+  "aWdnZXIiOnt9LCJzcGVlZHdheV9yYWNlX3NpbXBsZV9zcHJpbnRfRE0wMV9lbGl0ZV9nZW5fdHJpZ2dlciI6e30sIm1p" +
+  "ZHRvd25fcmFjZV9zaW1wbGVfc3ByaW50X0RNMDczX2VsaXRlX2dlbl90cmlnZ2VyIjp7fSwic3BlZWR3YXlfcmFjZV9z" +
+  "aW1wbGVfc3ByaW50X0RNMDExX2VsaXRlX2dlbl90cmlnZ2VyIjp7fSwibmlja25hbWVfY2hhbmdlX2NvdW50Ijp7fX0s" +
+  "InN0YXRpc3RpY3MiOnsic3RhdGlzdGljX3RvdGFsX2NvbXBsZXRlZF9mcmVlcmlkZV9hY3Rpdml0eSI6e30sImFjaGll" +
+  "dmVtZW50X2xlYWRlcmJvYXJkX3JhbmdfMTAiOnt9LCJhY2hpZXZlbWVudF9sZWFkZXJib2FyZF9yYW5nXzUwIjp7fSwi" +
+  "YWNoaWV2ZW1lbnRfbGVhZGVyYm9hcmRfcmFuZ18xMDAiOnt9LCJhY2hpZXZlbWVudF9sZWFkZXJib2FyZF9yYW5nXzI1" +
+  "MCI6e30sImFjaGlldmVtZW50X2xlYWRlcmJvYXJkX3JhbmdfNTAwIjp7fSwic3RhdGlzdGljX2Nhcl9wdWJsaXNoZWQi" +
+  "Ont9LCJzdGF0aXN0aWNfbGl2ZXJ5X3B1Ymxpc2hlZCI6e30sInN0YXRpc3RpY19jYXJfZGVsaXZlcmllc19jb21wbGV0" +
+  "ZWQiOnt9LCJzdGF0aXN0aWNfcGFydF9kZWxpdmVyaWVzX2NvbXBsZXRlZCI6e30sInN0YXRpc3RpY19kdWVsX3dvbiI6" +
+  "e30sInN0YXRpc3RpY190b3RhbF9kaXN0YW5jZSI6eyJhbW91bnQiOjB9LCJzdGF0aXN0aWNfYXBwX2xhdW5jaGVzIjp7" +
+  "ImFtb3VudCI6MH0sInN0YXRpc3RpY19wbGF5aW5nX3RpbWUiOnsiYW1vdW50IjowfSwic3RhdGlzdGljX21heF9zcGVl" +
+  "ZCI6eyJhbW91bnQiOjB9LCJzdGF0aXN0aWNfdG90YWxfaGFyZCI6eyJhbW91bnQiOjB9LCJzdGF0aXN0aWNfdG90YWxf" +
+  "c29mdCI6eyJhbW91bnQiOjB9LCJzdGF0aXN0aWNfc2ltcGxlX2dhc29saW5lX2NvbnN1bWVkIjp7ImFtb3VudCI6MH0s" +
+  "InN0YXRpc3RpY19zcG9ydHNfZ2Fzb2xpbmVfY29uc3VtZWQiOnt9LCJzdGF0aXN0aWNfdHVuaW5nX25vZGVzX2luc3Rh" +
+  "bGxlZCI6e30sInN0YXRpc3RpY190dW5pbmdfcGFydHNfaW5zdGFsbGVkIjp7fSwic3RhdGlzdGljX2NsdWJfc3ByaW50" +
+  "X3JhY2VzX2NvbXBlbGV0ZWQiOnt9LCJzdGF0aXN0aWNfY2x1Yl9yaW5nX3JhY2VzX2NvbXBlbGV0ZWQiOnt9LCJzdGF0" +
+  "aXN0aWNfY2x1Yl9kcmlmdF9yYWNlc19jb21wZWxldGVkIjp7fSwic3RhdGlzdGljX2NsdWJfZWxpdGVfcmFjZXNfY29t" +
+  "cGVsZXRlZCI6e30sInN0YXRpc3RpY19mYXJtX3RpbWVfcmFjZXNfd29uIjp7fSwic3RhdGlzdGljX2Zhcm1fZHJpZnRf" +
+  "cmFjZXNfd29uIjp7fSwic3RhdGlzdGljX2Zhcm1fZHJpZnRfcmFjZXNfZmluaXNoZWQiOnt9LCJzdGF0aXN0aWNfZmFy" +
+  "bV90aW1lX3JhY2VzX2ZpbmlzaGVkIjp7fSwic3RhdGlzdGljX2NsdWJfZnJlZV9kcmlmdF9yYWNlc19jb21wZWxldGVk" +
+  "Ijp7fSwic3RhdGlzdGljX2Zhcm1fZnJlZV9kcmlmdF9yYWNlc193b24iOnt9LCJzdGF0aXN0aWNfZmFybV9mcmVlX2Ry" +
+  "cmFjZXNfZmluaXNoZWQiOnt9LCJzdGF0aXN0aWNfY2x1Yl9neW1raGFuYV9yYWNlc19jb21wZWxldGVkIjp7fSwic3Rh" +
+  "dGlzdGljX2Zhcm1fZ3lta2hhbmFfcmFjZXNfd29uIjp7fSwic3RhdGlzdGljX2Zhcm1fZ3lta2hhbmFfcmFjZXNfZmlu" +
+  "aXNoZWQiOnt9LCJzdGF0aXN0aWNfZ2FtZV93b3JsZF9wYXJ0X21vdW50YWluX3VubG9ja2VkIjp7fX0sImNhcl90b19y" +
+  "ZWFsX2VzdGF0ZV9zbG90Ijp7ImtleXMiOltdLCJ2YWx1ZXMiOltdfSwiY2FyX3RvX2NsdWIiOnsia2V5cyI6WyIxMDAw" +
+  "Il0sInZhbHVlcyI6WyJjbHViX3doaXRlX3RpZ2VycyJdfSwicmFjZV9nZW5lcmF0b3JzIjp7ImZhcm1fcmFjZXMiOnsi" +
+  "cmFjZXNfY291bnRlciI6eyJrZXlzIjpbImluZHVzdHJpYWxfcmFjZV9mYXJtX3NwcmludF9zdDA2IiwibWlkdG93bl9y" +
+  "YWNlX2Zhcm1fc3ByaW50X0RNMDMiLCJtaWR0b3duX3JhY2VfZmFybV9zcHJpbnRfRE0xMiIsIm1pZHRvd25fcmFjZV9m" +
+  "YXJtX2RyaWZ0X0RNMDEiLCJtaWR0b3duX3JhY2VfZmFybV9kcmlmdF9ETTE1IiwibWlkdG93bl9yYWNlX2Zhcm1fZHJp" +
+  "ZnRfRE0wNyIsInBvcnRfcmFjZV9mYXJtX2ZyZWVfZHJpZnRfQU8wMSIsIm1pZHRvd25fcmFjZV9mYXJtX2ZyZWVfZHJp" +
+  "ZnRfQU8wMSIsInByaWdvcm9kX3JhY2VfZmFybV9mcmVlX2RyaWZ0X0FPMDEiLCJwb3J0X3JhY2VfZmFybV9neW1raGFu" +
+  "YV9pZTAwMSIsIm1pZHRvd25fcmFjZV9neW1raGFuYV9hbzA0IiwiaW5kdXN0cmlhbF9yYWNlX2Zhcm1fc3ByaW50X0lW" +
+  "MDAxIiwibWlkdG93bl9yYWNlX2Zhcm1fc3ByaW50X0RNMDEiLCJtaWR0b3duX3JhY2VfZmFybV9zcHJpbnRfRE0xNSIs" +
+  "Im1pZHRvd25fcmFjZV9mYXJtX2RyaWZ0X0RNMDQiLCJtaWR0b3duX3JhY2VfZmFybV9kcmlmdF9ETTE0IiwibWlkdG93" +
+  "bl9yYWNlX2Zhcm1fZHJpZnRfRE0wOCIsInBvcnRfcmFjZV9mYXJtX2ZyZWVfZHJpZnRfQU8wMiIsIm1pZHRvd25fcmFj" +
+  "ZV9mYXJtX2ZyZWVfZHJpZnRfQU8wMiIsInByaWdvcm9kX3JhY2VfZmFybV9mcmVlX2RyaWZ0X0FPMDIiLCJpbmR1c3Ry" +
+  "aWFsX3JhY2VfZ3lta2hhbmFfYW8wMSIsImluZHVzdHJpYWxfcmFjZV9mYXJtX3NwcmludF9JVjAwMiIsIm1pZHRvd25f" +
+  "cmFjZV9mYXJtX3NwcmludF9TVDAwMSIsIm1pZHRvd25fcmFjZV9mYXJtX3NwcmludF9ETTEzIiwibWlkdG93bl9yYWNl" +
+  "X2Zhcm1fZHJpZnRfRE0xMCIsIm1pZHRvd25fcmFjZV9mYXJtX2RyaWZ0X0RNMTYiLCJwb3J0X3JhY2VfZmFybV9mcmVl" +
+  "X2RyaWZ0X0FPMDMiLCJtaWR0b3duX3JhY2VfZmFybV9mcmVlX2RyaWZ0X0FPMDMiLCJtaWR0b3duX3JhY2VfZmFybV9z" +
+  "cHJpbnRfRE0wOSIsIm1pZHRvd25fcmFjZV9mYXJtX3NwcmludF9ETTA3IiwiaHVzYmFuZGFyeV9yYWNlX2Zhcm1fc3By" +
+  "aW50X2llcmcwMiIsIm1pZHRvd25fcmFjZV9mYXJtX2RyaWZ0X0RNMDkiLCJtaWR0b3duX3JhY2VfZmFybV9kcmlmdF9E" +
+  "TTA2IiwiaW5kdXN0cmlhbF9yYWNlX2Zhcm1fZnJlZV9kcmlmdF9BTzAxIiwiaW5kdXN0cmlhbF9yYWNlX2Zhcm1fc3By" +
+  "aW50X3N0MDQiLCJtaWR0b3duX3JhY2VfZmFybV9zcHJpbnRfaWVyZzAyIiwicHJpZ29yb2RfcmFjZV9mYXJtX3Nwcmlu" +
+  "dF9TVDAwMyIsIm1pZHRvd25fcmFjZV9mYXJtX2RyaWZ0X0RNMDMiLCJtaWR0b3duX3JhY2VfZmFybV9kcmlmdF9ETTA1" +
+  "IiwiaW5kdXN0cmlhbF9yYWNlX2Zhcm1fZnJlZV9kcmlmdF9BTzAyIiwiaW5kdXN0cmlhbF9yYWNlX2Zhcm1fc3ByaW50" +
+  "X3N0U3RhcnQiLCJwcmlnb3JvZF9yYWNlX2Zhcm1fc3ByaW50X0lWMDAxIiwibWlkdG93bl9yYWNlX2Zhcm1fc3ByaW50" +
+  "X0RNMDIiLCJtaWR0b3duX3JhY2VfZmFybV9kcmlmdF9ETTE5IiwibWlkdG93bl9yYWNlX2Zhcm1fc3ByaW50X0RNMTEi" +
+  "LCJwcmlnb3JvZF9yYWNlX2Zhcm1fc3ByaW50X0lWMDAyIiwibWlkdG93bl9yYWNlX2Zhcm1fc3ByaW50X0RNMDYiLCJt" +
+  "aWR0b3duX3JhY2VfZmFybV9kcmlmdF9ETTAyIiwiaW5kdXN0cmlhbF9yYWNlX2Zhcm1fc3ByaW50X2llcmcwMiIsInBy" +
+  "aWdvcm9kX3JhY2VfZmFybV9zcHJpbnRfSVYwMDMiLCJwcmlnb3JvZF9yYWNlX2Zhcm1fc3ByaW50X1NUMDAyIiwibWlk" +
+  "dG93bl9yYWNlX2Zhcm1fZHJpZnRfRE0xMyIsImluZHVzdHJpYWxfcmFjZV9mYXJtX3NwcmludF9zdDAzIiwicHJpZ29y" +
+  "b2RfcmFjZV9mYXJtX3NwcmludF9JVjAwNCIsIm1pZHRvd25fcmFjZV9mYXJtX3NwcmludF9TVDAwMiIsIm1pZHRvd25f" +
+  "cmFjZV9mYXJtX2RyaWZ0X0RNMTciLCJwcmlnb3JvZF9yYWNlX2Zhcm1fc3ByaW50X0lWMDA1IiwiaW5kdXN0cmlhbF9y" +
+  "YWNlX2Zhcm1fc3ByaW50X3N0MDEiLCJtaWR0b3duX3JhY2VfZmFybV9zcHJpbnRfSVYwMDEiLCJtaWR0b3duX3JhY2Vf" +
+  "ZmFybV9kcmlmdF9ETTIxIl0sInZhbHVlcyI6WzEsMiwzLDQsNjAsOTYsNjEsMTA2LDk3LDk4LDExMCwxMiwxMywxNCwx" +
+  "NSw3MSwxMDcsNzIsODQsMTA4LDEwOSwyMywyNCwyNSw4MiwyNyw4Myw5NSwzNCwzNSwzNiwzNyw5Myw5NCw0NSw0Niw0" +
+  "Nyw0OCwxMDQsMTA1LDU2LDU3LDU4LDU5LDY3LDY4LDY5LDcwLDc4LDc5LDgwLDgxLDg5LDkwLDkxLDkyLDEwMCwxMDEs" +
+  "MTAyLDEwM119LCJyYWNlc19zZXQiOnsia2V5cyI6WyJwcmlnb3JvZF9yYWNlX2Zhcm1fc3ByaW50X0lWMDA2IiwiaW5k" +
+  "dXN0cmlhbF9yYWNlX2Zhcm1fc3ByaW50X2llcmcwMyIsIm1pZHRvd25fcmFjZV9mYXJtX3NwcmludF9JVjAwMiIsIm1p" +
+  "ZHRvd25fcmFjZV9mYXJtX2RyaWZ0X0RNMjIiLCJtaWR0b3duX3JhY2VfZmFybV9kcmlmdF9ETTE1IiwicG9ydF9yYWNl" +
+  "X2Zhcm1fZnJlZV9kcmlmdF9BTzAxIiwibWlkdG93bl9yYWNlX2Zhcm1fZnJlZV9kcmlmdF9BTzAyIiwibWlkdG93bl9y" +
+  "YWNlX2Zhcm1fZHJpZnRfRE0wNyIsInByaWdvcm9kX3JhY2VfZmFybV9mcmVlX2RyaWZ0X0FPMDEiLCJwb3J0X3JhY2Vf" +
+  "ZmFybV9neW1raGFuYV9pZTAwMSIsIm1pZHRvd25fcmFjZV9neW1raGFuYV9hbzA0Il19fSwiZ2FtZV93b3JsZF9tb3Vu" +
+  "dGFpbl9mYXJtX3JhY2VzIjp7InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNlc19zZXQiOnt9fSwiZ2FtZV93b3JsZF9zdW5z" +
+  "ZXRfZmFybV9yYWNlcyI6eyJyYWNlc19jb3VudGVyIjp7fSwicmFjZXNfc2V0Ijp7fX0sImNsdWJfd2hpdGVfdGlnZXJz" +
+  "X2VsaXRlIjp7InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNlc19zZXQiOnt9fSwiY2x1Yl9zYXZhZ2VfZWxpdGUiOnsicmFj" +
+  "ZXNfY291bnRlciI6e30sInJhY2VzX3NldCI6e319LCJjbHViX2NoaW1lcmFzX2VsaXRlIjp7InJhY2VzX2NvdW50ZXIi" +
+  "Ont9LCJyYWNlc19zZXQiOnt9fSwiY2x1Yl9waXRvbnNfZWxpdGUiOnsicmFjZXNfY291bnRlciI6e30sInJhY2VzX3Nl" +
+  "dCI6e319LCJjbHViX2RyaWZ0X3VuaXRlZF9lbGl0ZSI6eyJyYWNlc19jb3VudGVyIjp7fSwicmFjZXNfc2V0Ijp7fX0s" +
+  "ImNsdWJfYnVybm91dF9yYW5nZXJzX2VsaXRlIjp7InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNlc19zZXQiOnt9fSwiY2x1" +
+  "Yl9zdHJlZXRodW50ZXJzX2VsaXRlIjp7InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNlc19zZXQiOnt9fSwiY2x1Yl9ibGFj" +
+  "a19sb3R1c19lbGl0ZSI6eyJyYWNlc19jb3VudGVyIjp7fSwicmFjZXNfc2V0Ijp7fX0sImNsdWJfcHl0aG9uc19lbGl0" +
+  "ZSI6eyJyYWNlc19jb3VudGVyIjp7fSwicmFjZXNfc2V0Ijp7fX0sImNsdWJfc3BlZWRsaW5lX3N5bmRpY2F0ZV9lbGl0" +
+  "ZSI6eyJyYWNlc19jb3VudGVyIjp7fSwicmFjZXNfc2V0Ijp7fX0sImNsdWJfZmFsY29uc19vdXRsYXdzX2VsaXRlIjp7" +
+  "InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNlc19zZXQiOnt9fSwiY2x1Yl8yMV90cmliZV9lbGl0ZSI6eyJyYWNlc19jb3Vu" +
+  "dGVyIjp7fSwicmFjZXNfc2V0Ijp7fX0sImNsdWJfcm9hZF9ydW5uZXJfZWxpdGUiOnsicmFjZXNfY291bnRlciI6e30s" +
+  "InJhY2VzX3NldCI6e319LCJjbHViX3dlc3Rlcm5fc2llcnJhX2VsaXRlIjp7InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNl" +
+  "c19zZXQiOnt9fSwiY2x1Yl9zcGVlZHN0YXJfZW5lcmd5X2VsaXRlIjp7InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNlc19z" +
+  "ZXQiOnt9fSwiY2x1Yl9hcmN0aWNfb3V0bGF3c19lbGl0ZSI6eyJyYWNlc19jb3VudGVyIjp7fSwicmFjZXNfc2V0Ijp7" +
+  "fX0sImNsdWJfZ3JpcF9tYXN0ZXJzX2VsaXRlIjp7InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNlc19zZXQiOnt9fSwiY2x1" +
+  "Yl9zcGl0ZmlyZV9lbGl0ZSI6eyJyYWNlc19jb3VudGVyIjp7fSwicmFjZXNfc2V0Ijp7fX0sImNsdWJfaHlwZXJfc29u" +
+  "bmljX2VsaXRlIjp7InJhY2VzX2NvdW50ZXIiOnt9LCJyYWNlc19zZXQiOnt9fSwiY2x1Yl9lbWVyYWxkc19lbGl0ZSI6" +
+  "eyJyYWNlc19jb3VudGVyIjp7fSwicmFjZXNfc2V0Ijp7fX19LCJidXNpbmVzc19jb3VudGVyIjp7ImtleXMiOlsiY2Fy" +
+  "X2RlbGl2ZXJ5X2xvdyIsImNhcl9kZWxpdmVyeV9taWRkbGUiLCJjYXJfZGVsaXZlcnlfaGlnaCIsInBhcnRfZGVsaXZl" +
+  "cnlfbG93IiwicGFydF9kZWxpdmVyeV9taWRkbGUiLCJwYXJ0X2RlbGl2ZXJ5X2hpZ2giXSwidmFsdWVzIjpbMTc4ODEw" +
+  "MTEyMywxNzg4MTAyMTIzLDE3ODgxMDMxMjMsMTc4ODEwMTEyMywxNzg4MTAyMTIzLDE3ODgxMDMxMjNdfSwicmFjZXNf" +
+  "dHMiOnsia2V5cyI6WyJtaWR0b3duX3JhY2Vfc2ltcGxlX3NwcmludF9kaW1hMDIiLCJwcmlnb3JvZF9yYWNlX2Zhcm1f" +
+  "c3ByaW50X0lWMDA2IiwiaW5kdXN0cmlhbF9yYWNlX2Zhcm1fc3ByaW50X2llcmcwMyIsIm1pZHRvd25fcmFjZV9mYXJt" +
+  "X3NwcmludF9JVjAwMiIsIm1pZHRvd25fcmFjZV9mYXJtX2RyaWZ0X0RNMjIiLCJtaWR0b3duX3JhY2VfZmFybV9kcmlm" +
+  "dF9ETTE1IiwicG9ydF9yYWNlX2Zhcm1fZnJlZV9kcmlmdF9BTzAxIiwibWlkdG93bl9yYWNlX2Zhcm1fZnJlZV9kcmlm" +
+  "dF9BTzAyIiwibWlkdG93bl9yYWNlX2Zhcm1fZHJpZnRfRE0wNyIsInByaWdvcm9kX3JhY2VfZmFybV9mcmVlX2RyaWZ0" +
+  "X0FPMDEiLCJwb3J0X3JhY2VfZmFybV9neW1raGFuYV9pZTAwMSIsIm1pZHRvd25fcmFjZV9neW1raGFuYV9hbzA0Il0s" +
+  "InZhbHVlcyI6WzE3ODgxMDEyNjIsMTc4ODExNzk3MCwxNzg4MTE3OTcwLDE3ODgxMTc5NzAsMTc4ODExNzk3MCwxNzg4" +
+  "MTE3OTcwLDE3ODgxMTc5NzAsMTc4ODExNzk3MCwxNzg4MTE3OTcwLDE3ODgxMTc5NzAsMTc4ODExNzk3MCwxNzg4MTE3" +
+  "OTcwXX0sImFkX3Jld2FyZF90cyI6e30sInJhY2VfY291bnRlciI6e30sInBvc3Rwcm9ncmVzc2lvbl9jb3VudGVyIjp7" +
+  "fSwib3duZWRfc3R5bGluZ192aW55bHNfY2F0ZWdvcmllcyI6e30sInNob3Bfb3duZWRfcGFja3MiOnsia2V5cyI6WyJz" +
+  "cGVjaWFsXzE3Iiwic3BlY2lhbF8yNSIsInNwZWNpYWxfNDYiLCJzcGVjaWFsXzU1Iiwic3BlY2lhbF80MyIsInNwZWNp" +
+  "YWxfODQiLCJzcGVjaWFsXzU0Iiwic3BlY2lhbF81NiIsInNwZWNpYWxfNTMiLCJzcGVjaWFsXzg3Il19LCJ0cmFuc2Fj" +
+  "dGlvbnMiOnt9LCJxdWVzdHMiOnsiY2FyX2Nob2ljZV9pbnRybyI6eyJ0cmlnZ2VyIjp7fSwiY29tcGxldGVkIjp0cnVl" +
+  "LCJyZXdhcmRlZCI6dHJ1ZX0sIm1vdmVfdG9fYXBhcnRtZW50X2ludHJvX3F1ZXN0Ijp7InRyaWdnZXIiOnt9LCJjb21w" +
+  "bGV0ZWQiOnRydWUsInJld2FyZGVkIjp0cnVlfSwibW92ZV90b19nYXNzdGF0aW9uX2ludHJvX3F1ZXN0Ijp7InRyaWdn" +
+  "ZXIiOnt9LCJjb21wbGV0ZWQiOnRydWUsInJld2FyZGVkIjp0cnVlfSwibW92ZV90b190dW5pbmdfaW50cm9fcXVlc3Qi" +
+  "OnsidHJpZ2dlciI6e30sImNvbXBsZXRlZCI6dHJ1ZSwicmV3YXJkZWQiOnRydWV9LCJtb3ZlX3RvX2NsdWJfaW50cm9f" +
+  "cXVlc3QiOnsidHJpZ2dlciI6e30sImNvbXBsZXRlZCI6dHJ1ZSwicmV3YXJkZWQiOnRydWV9fSwibG9jYXRpb25fb2Jq" +
+  "ZWN0X2VudGVyIjp7fSwiY29sbGVjdGVkX2dpZnRfYm94ZXMiOnt9LCJjb2xsZWN0YWJsZXNfZXZlbnRzIjp7InNlZWQi" +
+  "OjEsIml0ZW1zIjp7IjAiOnsiX19kZXNjX2lkIjoiZGVmYXVsdCIsImV2ZW50X25hbWUiOiJmaXJzdF9ldmVudCIsImNv" +
+  "bGxlY3RlZF9vYmplY3RzX3NldCI6e319fX0sImZyZWVyaWRlX2FjdGl2aXR5Ijp7InJhZGFyX3Byb2dyZXNzIjp7Imlu" +
+  "c3RhbmNlIjp7ImtleXMiOlsicmFkYXJfNzowIiwicmFkYXJfNzpjZDoxNzg4MTAxNDE3IiwicmFkYXJfMjA6MCIsInJh" +
+  "ZGFyXzIwOmNkOjE3ODgxMDE0NzMiXX0sInJlY29yZHMiOnsia2V5cyI6WyJyYWRhcl8yfDk5fGRhdHN1bjYyMCIsInJh" +
+  "ZGFyXzd8MTQ1fGRhdHN1bjYyMCIsInJhZGFyXzIwfDE1M3xkYXRzdW42MjAiXX19LCJkb251dF96b25lX3Byb2dyZXNz" +
+  "Ijp7Imluc3RhbmNlIjp7fSwicmVjb3JkcyI6e319LCJhdmVyYWdlX3NwZWVkX3Byb2dyZXNzIjp7Imluc3RhbmNlIjp7" +
+  "fSwicmVjb3JkcyI6e319LCJzcHJpbnRfcHJvZ3Jlc3MiOnsiaW5zdGFuY2UiOnt9LCJyZWNvcmRzIjp7fX0sImRyaWZ0" +
+  "X3Byb2dyZXNzIjp7Imluc3RhbmNlIjp7fSwicmVjb3JkcyI6e319fSwicGxheWVyX2ludmVudG9yeSI6eyJzdHlsaW5n" +
+  "X3BhcnRzX2NvbGxlY3Rpb24iOnsic2VlZCI6MCwiaXRlbXMiOnt9fSwic3R5bGluZ19ib2R5a2l0c19jb2xsZWN0aW9u" +
+  "Ijp7InNlZWQiOjAsIml0ZW1zIjp7fX0sImJ1aWxkZWRfdHVuaW5nX25vZGVfY29sbGVjdGlvbiI6eyJjZWxscyI6eyJl" +
+  "bmdpbmVfMCI6eyJzdGFjayI6e319LCJlbmdpbmVfMSI6eyJzdGFjayI6e319LCJlbmdpbmVfMiI6eyJzdGFjayI6e319" +
+  "LCJlbmdpbmVfMyI6eyJzdGFjayI6e319LCJlbmdpbmVfNCI6eyJzdGFjayI6e319LCJ0cmFuc21pc3Npb25fMCI6eyJz" +
+  "dGFjayI6e319LCJ0cmFuc21pc3Npb25fMSI6eyJzdGFjayI6e319LCJ0cmFuc21pc3Npb25fMiI6eyJzdGFjayI6e319" +
+  "LCJ0cmFuc21pc3Npb25fMyI6eyJzdGFjayI6e319LCJ0cmFuc21pc3Npb25fNCI6eyJzdGFjayI6e319fX0sInR1bmlu" +
+  "Z19wYXJ0c19jb2xsZWN0aW9uIjp7InNlZWQiOjAsIml0ZW1zIjp7fX19LCJiYXR0bGVfcGFzc19ldmVudF9yZXdhcmRz" +
+  "Ijp7ImtleXMiOlsidW5sb2NrX2xpdmVyeV9sdW5hcl9jYXJuaXZhbF9wYWNrXzEiLCJ1bmxvY2tfbnVtYmVycGxhdGVf" +
+  "bHVuYXJjYXJuaXZhbF9nb2xkIiwidW5sb2NrX251bWJlcnBsYXRlX2x1bmFyY2Fybml2YWxfd2hpdGUiLCJ1bmxvY2tf" +
+  "bnVtYmVycGxhdGVfY29uZnJvbnRhdGlvbl9za3VsbCIsInVubG9ja19udW1iZXJwbGF0ZV9jb25mcm9udGF0aW9uX2Zs" +
+  "YW1lIiwidW5sb2NrX251bWJlcl9wbGF0ZV9zdW5zZXRfY2l0eV9ibGFjayIsInVubG9ja19udW1iZXJfcGxhdGVfc3Ry" +
+  "ZWV0XzUwMF9ibGFjayIsInVubG9ja19udW1iZXJfcGxhdGVfYWt1bWFfZ29sZCIsInVubG9ja19udW1iZXJfcGxhdGVf" +
+  "cm9jayIsInVubG9ja19udW1iZXJfcGxhdGVfc3RvY2siLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX3VmbyIsInVubG9ja19u" +
+  "dW1iZXJfcGxhdGVfb25pX2dvbGQiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2d5bWtoYW5hX2Zlc3RfMV9sb2dvIiwidW5s" +
+  "b2NrX251bWJlcl9wbGF0ZV9neW1raGFuYV9mZXN0XzJfc3RlZWxwYWNlIiwidW5sb2NrX251bWJlcl9wbGF0ZV9neW1r" +
+  "aGFuYV9mZXN0XzFfbnVtYmVyXzIiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2d5bWtoYW5hX2Zlc3RfMV9udW1iZXJfMSIs" +
+  "InVubG9ja19udW1iZXJfcGxhdGVfZXRlcm5hbF9ibGFjayIsInVubG9ja19udW1iZXJfcGxhdGVfYWt1bWFfYmxhY2si" +
+  "LCJ1bmxvY2tfbnVtYmVyX3BsYXRlX3N0cmVldF81MDBfd2hpdGUiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2d5bWtoYW5h" +
+  "X2Zlc3RfMl8xM3JhY2luZyIsInVubG9ja19udW1iZXJfcGxhdGVfZ3lta2hhbmFfZmVzdF8yX3Nob3ciLCJ1bmxvY2tf" +
+  "bnVtYmVyX3BsYXRlXzJmYXN0NHUiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2RyLWZ0IiwidW5sb2NrX251bWJlcl9wbGF0" +
+  "ZV9oYWxsb3dlZW5fMl96bWJpZSIsInVubG9ja19udW1iZXJfcGxhdGVfaGFsbG93ZWVuXzJfdzF0Y2giLCJ1bmxvY2tf" +
+  "bnVtYmVyX3BsYXRlX2hhbGxvd2Vlbl8yX2gzbGxjYXIiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX3Axeno0IiwidW5sb2Nr" +
+  "X251bWJlcl9wbGF0ZV9ubzFzZSIsInVubG9ja19udW1iZXJfcGxhdGVfaDA3ZG9nIiwidW5sb2NrX251bWJlcl9wbGF0" +
+  "ZV9ncjRuZzMiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2RvbnV0IiwidW5sb2NrX251bWJlcl9wbGF0ZV9jbGE1NWljIiwi" +
+  "dW5sb2NrX251bWJlcl9wbGF0ZV9ibGFua2NhdCIsInVubG9ja19udW1iZXJfcGxhdGVfNXU1aDEiLCJ1bmxvY2tfbnVt" +
+  "YmVyX3BsYXRlX3VwZ3JhZDMiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX3RvcC10MTNyIiwidW5sb2NrX251bWJlcl9wbGF0" +
+  "ZV90M2FtMTMiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX3MxbXBsMyIsInVubG9ja19udW1iZXJfcGxhdGVfcGF0cm9sX2Rl" +
+  "cCIsInVubG9ja19udW1iZXJfcGxhdGVfb3duM2QiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX25wYyIsInVubG9ja19udW1i" +
+  "ZXJfcGxhdGVfbTR5NCIsInVubG9ja19udW1iZXJfcGxhdGVfZXQ4MnVmbyIsInVubG9ja19udW1iZXJfcGxhdGVfZXQ4" +
+  "MmNpdHkiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2ItMDA1dCIsInVubG9ja19udW1iZXJfcGxhdGVfYWwxM24iLCJ1bmxv" +
+  "Y2tfbnVtYmVyX3BsYXRlXzY2NjY2NiIsInVubG9ja19udW1iZXJfcGxhdGVfNDU2ODk3IiwidW5sb2NrX251bWJlcl9w" +
+  "bGF0ZV81MDBocCIsInVubG9ja19udW1iZXJfcGxhdGVfNXRvY2siLCJ1bmxvY2tfbnVtYmVyX3BsYXRlXzR6dDNjIiwi" +
+  "dW5sb2NrX251bWJlcl9wbGF0ZV9icm5ydWJyIiwidW5sb2NrX251bWJlcl9wbGF0ZV9rYXdhMTEiLCJ1bmxvY2tfbnVt" +
+  "YmVyX3BsYXRlX2VtcHR5IiwidW5sb2NrX251bWJlcl9wbGF0ZV9vbmlfZ3JhZmZpdGkiLCJ1bmxvY2tfbnVtYmVyX3Bs" +
+  "YXRlX3Nub3dmZXN0X3dpbnRlciIsInVubG9ja19udW1iZXJfcGxhdGVfc25vd2Zlc3RfbnkyNiIsInVubG9ja19udW1i" +
+  "ZXJfcGxhdGVfc25vd2Zlc3RfZ2lmdDI2IiwidW5sb2NrX251bWJlcl9wbGF0ZV9ub19ub2lzZV9qdXN0X3BhY2VfdGVh" +
+  "bSIsInVubG9ja19udW1iZXJfcGxhdGVfaV9kb250IiwidW5sb2NrX251bWJlcl9wbGF0ZV8wMDAwIiwidW5sb2NrX251" +
+  "bWJlcl9wbGF0ZV9zZXJhZmltX3hwbHByIiwidW5sb2NrX251bWJlcl9wbGF0ZV9zZXJhZmltX2wxZmV4cCIsInVubG9j" +
+  "a19udW1iZXJfcGxhdGVfc2VyYWZpbV9nNG0zciIsInVubG9ja19udW1iZXJfcGxhdGVfZmluYWxfY2hhcmdlX2ZsYW1l" +
+  "IiwidW5sb2NrX251bWJlcl9wbGF0ZV9maW5hbF9jaGFyZ2VfZmlyZTI2IiwidW5sb2NrX251bWJlcl9wbGF0ZV9maW5h" +
+  "bF9jaGFyZ2VfYmxlc3MiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX3N0NzU2IiwidW5sb2NrX251bWJlcl9wbGF0ZV9ydW4i" +
+  "LCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2NoYW1waW9uc2hpcF9mczIwMjYiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2NoYW1w" +
+  "aW9uc2hpcF9yZWRjcmQiLCJ1bmxvY2tfbnVtYmVyX3BsYXRlX2NoYW1waW9uc2hpcF9nb2FsNyIsInVubG9ja19hdmF0" +
+  "YXJfMSIsInVubG9ja19hdmF0YXJfMiIsInVubG9ja19hdmF0YXJfMyIsInVubG9ja19hdmF0YXJfNCIsInVubG9ja19h" +
+  "dmF0YXJfNSIsInVubG9ja19hdmF0YXJfNiIsInVubG9ja19hdmF0YXJfNyIsInVubG9ja19hdmF0YXJfOCIsInVubG9j" +
+  "a19hdmF0YXJfOSIsInVubG9ja19hdmF0YXJfMTAiLCJ1bmxvY2tfYXZhdGFyXzExIiwidW5sb2NrX2F2YXRhcl8xMiIs" +
+  "InVubG9ja19hdmF0YXJfMTMiLCJ1bmxvY2tfYXZhdGFyXzE0IiwidW5sb2NrX2F2YXRhcl8xNSIsInVubG9ja19hdmF0" +
+  "YXJfMTYiLCJ1bmxvY2tfYXZhdGFyXzE3IiwidW5sb2NrX2F2YXRhcl8xOCIsInVubG9ja19iYW5uZXJfMSIsInVubG9j" +
+  "a19iYW5uZXJfMiIsInVubG9ja19iYW5uZXJfMyIsInVubG9ja19iYW5uZXJfNCIsInVubG9ja19iYW5uZXJfNSIsInVu" +
+  "bG9ja19iYW5uZXJfNiIsInVubG9ja19iYW5uZXJfNyIsInVubG9ja19iYW5uZXJfOCIsInVubG9ja19iYW5uZXJfOSIs" +
+  "InVubG9ja19iYW5uZXJfMTAiLCJ1bmxvY2tfYmFubmVyXzExIiwidW5sb2NrX2Jhbm5lcl8xMiIsInVubG9ja19iYW5u" +
+  "ZXJfMTMiLCJ1bmxvY2tfYmFubmVyXzE0IiwidW5sb2NrX2Jhbm5lcl8xNSIsInVubG9ja19iYW5uZXJfMTYiLCJ1bmxv" +
+  "Y2tfYmFubmVyXzE3IiwidW5sb2NrX2Jhbm5lcl8xOCIsInVubG9ja19mcmFtZV8xIiwidW5sb2NrX2ZyYW1lXzIiLCJ1" +
+  "bmxvY2tfZnJhbWVfMyIsInVubG9ja19mcmFtZV80IiwidW5sb2NrX2ZyYW1lXzUiLCJ1bmxvY2tfZnJhbWVfNiIsInVu" +
+  "bG9ja19mcmFtZV83IiwidW5sb2NrX2ZyYW1lXzgiLCJ1bmxvY2tfZnJhbWVfOSIsInVubG9ja19mcmFtZV8xMCIsInVu" +
+  "bG9ja19mcmFtZV8xMSIsInVubG9ja19mcmFtZV8xMiIsInVubG9ja19mcmFtZV8xMyIsInVubG9ja19mcmFtZV8xNCIs" +
+  "InVubG9ja19mcmFtZV8xNSIsInVubG9ja19mcmFtZV8xNiIsInVubG9ja19mcmFtZV8xNyIsInVubG9ja19mcmFtZV8x" +
+  "OCIsInVubG9ja19zdHJlZXRfcGFzc19lbW9qaV9lbGxpc18zIl19LCJzb2NpYWxfbWVkaWFfcmV3YXJkcyI6e30sImNh" +
+  "cl9zaGFyaW5nX3Nsb3RzX2tleSI6eyJrZXlzIjpbImNhcl9zaGFyaW5nX3Nsb3RfMSIsImNhcl9zaGFyaW5nX3Nsb3Rf" +
+  "MiJdfSwicHJvZmlsZSI6eyJuaWNrbmFtZSI6Ik5leHVzWCIsImF2YXRhciI6ImF2YXRhcl9kZWZhdWx0IiwiYmFubmVy" +
+  "IjoiYmFubmVyX2RlZmF1bHQiLCJmcmFtZSI6ImZyYW1lX2RlZmF1bHQiLCJmYXZvcml0ZV9hY2hpZXZlbnRzIjp7fX0s" +
+  "InByb2ZpbGVfY3VzdG9taXphdGlvbl9zZXQiOnt9LCJlbW9qaSI6eyJrZXlzIjpbIjAiLCIxIiwiMiIsIjMiXSwidmFs" +
+  "dWVzIjpbImVtb2ppXzQiLCJlbW9qaV8xIiwiZW1vamlfMiIsImVtb2ppXzMiXX0sImNhcnMiOnsic2VlZCI6MTAxMiwi" +
+  "aXRlbXMiOnsiMTAwMCI6eyJfX2Rlc2NfaWQiOiJkYXRzdW42MjAiLCJ0dW5pbmciOnsiY2VsbHMiOnsiMCI6eyJzdGFj" +
+  "ayI6eyJpZCI6ImVuZ2luZV9kYXRzdW42MjAiLCJfbHYiOnsidmFsdWUiOnsicGFydHNfY29sbGVjdGlvbiI6eyJzZWVk" +
+  "IjowLCJpdGVtcyI6e319LCJyZXNvdXJjZXMiOnsicmVzb3VyY2UiOnt9LCJyZXBhaXJfbGltaXQiOnt9LCJ0aHJvdHRs" +
+  "ZV9saW1pdCI6e319LCJjZWxscyI6eyIwIjp7InN0YWNrIjp7ImlkIjoiZW5naW5lX2Jsb2NrX3N0b2NrIiwiX2x2Ijp7" +
+  "InZhbHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fSwiMSI6eyJzdGFjayI6eyJpZCI6ImVuZ2luZV9jYW1zaGFmdF9zdG9j" +
+  "ayIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjIiOnsic3RhY2siOnsiaWQiOiJlbmdpbmVfY29v" +
+  "bGluZ19zdG9jayIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjMiOnsic3RhY2siOnsiaWQiOiJl" +
+  "bmdpbmVfY3lsaW5kZXJfaGVhZF9zdG9jayIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjQiOnsic" +
+  "3RhY2siOnsiaWQiOiJlbmdpbmVfZWN1X3N0b2NrIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fSwi" +
+  "NSI6eyJzdGFjayI6eyJpZCI6ImVuZ2luZV9leGhhdXN0X21hbmlmb2xkX3N0b2NrIiwiX2x2Ijp7InZhbHVlIjp7InN0" +
+  "YXRfdHVuZXMiOnt9fX19fSwiNiI6eyJzdGFjayI6eyJpZCI6ImVuZ2luZV9leGhhdXN0X3N0b2NrIiwiX2x2Ijp7InZh" +
+  "bHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fSwiNyI6eyJzdGFjayI6eyJpZCI6ImVuZ2luZV9mdWVsX3N5c3RlbV9zdG9j" +
+  "ayIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjgiOnsic3RhY2siOnsiaWQiOiJlbmdpbmVfaW50" +
+  "YWtlX21hbmlmb2xkX3N0b2NrIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fSwiOSI6eyJzdGFjayI6" +
+  "eyJpZCI6ImVuZ2luZV90dXJiaW5lX3N0b2NrMSIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjEw" +
+  "Ijp7InN0YWNrIjp7ImlkIjoiZW5naW5lX25pdHJvXzAiLCJfbHYiOnsidmFsdWUiOnsic3RhdF90dW5lcyI6e319fX19" +
+  "fX19fX0sIjEiOnsic3RhY2siOnsiaWQiOiJib2R5X2RhdHN1bjYyMCIsIl9sdiI6eyJ2YWx1ZSI6eyJwYXJ0c19jb2xs" +
+  "ZWN0aW9uIjp7InNlZWQiOjAsIml0ZW1zIjp7fX0sInJlc291cmNlcyI6eyJyZXNvdXJjZSI6e30sInJlcGFpcl9saW1p" +
+  "dCI6e319LCJjZWxscyI6eyIwIjp7InN0YWNrIjp7ImlkIjoiYm9keV93ZWlnaHRfcmVkdWN0aW9uXzAiLCJfbHYiOnsi" +
+  "dmFsdWUiOnsic3RhdF90dW5lcyI6e319fX19LCIxIjp7InN0YWNrIjp7ImlkIjoiYm9keV9mcm9udF9hZXJvXzAiLCJf" +
+  "bHYiOnsidmFsdWUiOnsic3RhdF90dW5lcyI6e319fX19LCIyIjp7InN0YWNrIjp7ImlkIjoiYm9keV9yZWFyX2Flcm9f" +
+  "MCIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjMiOnsic3RhY2siOnsiaWQiOiJib2R5X2Z1ZWxf" +
+  "dGFua18wIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fSwiNCI6eyJzdGFjayI6eyJpZCI6ImJvZHlf" +
+  "c3RyZW5ndGhlbmluZ18wIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fX19fX19LCIyIjp7InN0YWNr" +
+  "Ijp7ImlkIjoidHJhbnNtaXNzaW9uX2RhdHN1bjYyMCIsIl9sdiI6eyJ2YWx1ZSI6eyJwYXJ0c19jb2xsZWN0aW9uIjp7" +
+  "InNlZWQiOjAsIml0ZW1zIjp7fX0sInJlc291cmNlcyI6eyJyZXNvdXJjZSI6e30sInJlcGFpcl9saW1pdCI6e319LCJj" +
+  "ZWxscyI6eyIwIjp7InN0YWNrIjp7ImlkIjoidHJhbnNtaXNzaW9uX2dlYXJib3hfc3RvY2siLCJfbHYiOnsidmFsdWUi" +
+  "Onsic3RhdF90dW5lcyI6e319fX19LCIxIjp7InN0YWNrIjp7ImlkIjoidHJhbnNtaXNzaW9uX2NsdXRjaF9zdG9jayIs" +
+  "Il9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjIiOnsic3RhY2siOnsiaWQiOiJ0cmFuc21pc3Npb25f" +
+  "ZGlmZmVyZW50aWFsX3Zpc2NvdXNfMl8xIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fSwiMyI6eyJz" +
+  "dGFjayI6eyJpZCI6InRyYW5zbWlzc2lvbl9nZWFyX2RyaXZlX3J3ZF9zdG9jayIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0" +
+  "X3R1bmVzIjp7fX19fX19fX19fSwiMyI6eyJzdGFjayI6eyJpZCI6InN1c3BlbnNpb25fZGF0c3VuNjIwIiwiX2x2Ijp7" +
+  "InZhbHVlIjp7InBhcnRzX2NvbGxlY3Rpb24iOnsic2VlZCI6MCwiaXRlbXMiOnt9fSwicmVzb3VyY2VzIjp7InJlc291" +
+  "cmNlIjp7fSwicmVwYWlyX2xpbWl0Ijp7fX0sImNlbGxzIjp7IjAiOnsic3RhY2siOnsiaWQiOiJzdXNwZW5zaW9uX3Nw" +
+  "cmluZ3NfZnJvbnRfMSIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjEiOnsic3RhY2siOnsiaWQi" +
+  "OiJzdXNwZW5zaW9uX3NwcmluZ3NfcmVhcl8xIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fSwiMiI6" +
+  "eyJzdGFjayI6eyJpZCI6InN1c3BlbnNpb25fc2hvY2tzX2Zyb250X3N0b2NrIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRf" +
+  "dHVuZXMiOnt9fX19fSwiMyI6eyJzdGFjayI6eyJpZCI6InN1c3BlbnNpb25fc2hvY2tzX3JlYXJfc3RvY2siLCJfbHYi" +
+  "OnsidmFsdWUiOnsic3RhdF90dW5lcyI6e319fX19LCI0Ijp7InN0YWNrIjp7ImlkIjoic3VzcGVuc2lvbl9zdGFic19m" +
+  "cm9udF9zdG9jayIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjUiOnsic3RhY2siOnsiaWQiOiJz" +
+  "dXNwZW5zaW9uX3N0YWJzX3JlYXJfc3RvY2siLCJfbHYiOnsidmFsdWUiOnsic3RhdF90dW5lcyI6e319fX19LCI2Ijp7" +
+  "InN0YWNrIjp7ImlkIjoic3VzcGVuc2lvbl9hcm1zX2Zyb250X3N0b2NrIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRfdHVu" +
+  "ZXMiOnt9fX19fSwiNyI6eyJzdGFjayI6eyJpZCI6InN1c3BlbnNpb25fYXJtc19yZWFyX3N0b2NrIiwiX2x2Ijp7InZh" +
+  "bHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fSwiOCI6eyJzdGFjayI6eyJpZCI6InN1c3BlbnNpb25fYnJha2VzX3N0b2Nr" +
+  "IiwiX2x2Ijp7InZhbHVlIjp7InN0YXRfdHVuZXMiOnt9fX19fX19fX19LCI0Ijp7InN0YWNrIjp7ImlkIjoiZGVmYXVs" +
+  "dF93aGVlbHMiLCJfbHYiOnsidmFsdWUiOnsicGFydHNfY29sbGVjdGlvbiI6eyJzZWVkIjowLCJpdGVtcyI6e319LCJy" +
+  "ZXNvdXJjZXMiOnsicmVzb3VyY2UiOnt9LCJyZXBhaXJfbGltaXQiOnt9fSwiY2VsbHMiOnsiMCI6eyJzdGFjayI6eyJp" +
+  "ZCI6IndoZWVsX3JpbV9mcm9udF8yOSIsIl9sdiI6eyJ2YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX0sIjEiOnsic3Rh" +
+  "Y2siOnsiaWQiOiJ3aGVlbF90eXJlX2Zyb250XzIiLCJfbHYiOnsidmFsdWUiOnsic3RhdF90dW5lcyI6eyJ3aGVlbF9m" +
+  "cm9udF90eXJlX3ByZXNzdXJlIjp7fX19fX19LCIyIjp7InN0YWNrIjp7ImlkIjoid2hlZWxfcmltX3JlYXJfMjkiLCJf" +
+  "bHYiOnsidmFsdWUiOnsic3RhdF90dW5lcyI6e319fX19LCIzIjp7InN0YWNrIjp7ImlkIjoid2hlZWxfdHlyZV9yZWFy" +
+  "XzIiLCJfbHYiOnsidmFsdWUiOnsic3RhdF90dW5lcyI6eyJ3aGVlbF9yZWFyX3R5cmVfcHJlc3N1cmUiOnt9fX19fX0s" +
+  "IjQiOnsic3RhY2siOnsiaWQiOiJ3aGVlbF9zcGFjZXJzX2Zyb250X3N0b2NrIiwiX2x2Ijp7InZhbHVlIjp7InN0YXRf" +
+  "dHVuZXMiOnt9fX19fSwiNSI6eyJzdGFjayI6eyJpZCI6IndoZWVsX3NwYWNlcnNfcmVhcl9zdG9jayIsIl9sdiI6eyJ2" +
+  "YWx1ZSI6eyJzdGF0X3R1bmVzIjp7fX19fX19fX19fSwiNSI6eyJzdGFjayI6eyJpZCI6InN0eWxpbmdfc3RvY2siLCJf" +
+  "bHYiOnsidmFsdWUiOnsiaGVhZGxpZ2h0X3BhaW50Ijp7ImNvbG9yIjoiI0ZGRkZGRkZGIn0sImZyb250X2xpZ2h0X2ds" +
+  "YXNzX3BhaW50Ijp7ImNvbG9yIjoiI0ZGRkZGRkZGIiwibWF0ZXJpYWwiOjd9LCJmb2dfbGlnaHRfZ2xhc3NfcGFpbnQi" +
+  "OnsiY29sb3IiOiIjRkZGRkZGRkYiLCJtYXRlcmlhbCI6N30sInJlYXJfbGlnaHRfZ2xhc3NfcGFpbnQiOnsiY29sb3Ii" +
+  "OiIjRkZGRkZGRkYiLCJtYXRlcmlhbCI6N30sImdsYXNzX3BhaW50Ijp7ImNvbG9yIjoiI0ZGRkZGRkZGIiwibWF0ZXJp" +
+  "YWwiOjd9LCJzbW9rZV9wYWludCI6eyJjb2xvciI6IiNGRkZGRkZGRiJ9LCJjZWxscyI6eyJzdHlsaW5nX2Jvbm5ldCI6" +
+  "eyJzdGFjayI6eyJpZCI6ImRhdHN1bjYyMF9ibl9jd18xIiwiX2x2Ijp7InZhbHVlIjp7InBhaW50Ijp7ImNvbG9yIjoi" +
+  "IzJDODFENEZGIn0sInBhcnRfZGVmb3JtYXRpb24iOnt9fX19fSwic3R5bGluZ19zaGlmdGVyIjp7InN0YWNrIjp7Imlk" +
+  "IjoiZGF0c3VuNjIwX3NoX3NrXzcyIiwiX2x2Ijp7InZhbHVlIjp7InBhaW50cyI6eyJoYW5kbGUiOnsiY29sb3IiOiIj" +
+  "OUY5RjlGRkYifX19fX19LCJzdHlsaW5nX2hhbmRfYnJha2UiOnsic3RhY2siOnsiaWQiOiJkYXRzdW42MjBfaGJfc2tf" +
+  "NjYiLCJfbHYiOnsidmFsdWUiOnsicGFpbnRzIjp7ImhhbmRsZSI6eyJjb2xvciI6IiM5RjlGOUZGRiJ9fX19fX0sInN0" +
+  "eWxpbmdfc3RlZXJpbmdfd2hlZWwiOnsic3RhY2siOnsiaWQiOiJkYXRzdW42MjBfc3dfc2tfNjAiLCJfbHYiOnsidmFs" +
+  "dWUiOnsicGFpbnRzIjp7ImFsY2FudGFyIjp7ImNvbG9yIjoiIzJCMkIyQkZGIn0sInNwb2tlcyI6eyJjb2xvciI6IiM5" +
+  "RjlGOUZGRiJ9LCJzdHJpbmdzIjp7ImNvbG9yIjoiIzM3MzczN0ZGIn19fX19fSwic3R5bGluZ19zZWF0X3JpZ2h0Ijp7" +
+  "InN0YWNrIjp7ImlkIjoiZGF0c3VuNjIwX3NyX3NrXzUxIiwiX2x2Ijp7InZhbHVlIjp7InBhaW50cyI6eyJiYXNlIjp7" +
+  "ImNvbG9yIjoiIzM3MzczN0ZGIn0sImJvdHRvbSI6eyJjb2xvciI6IiMzNzM3MzdGRiJ9fX19fX0sInN0eWxpbmdfc2Vh" +
+  "dF9sZWZ0Ijp7InN0YWNrIjp7ImlkIjoiZGF0c3VuNjIwX3NsX3NrXzUwIiwiX2x2Ijp7InZhbHVlIjp7InBhaW50cyI6" +
+  "eyJiYXNlIjp7ImNvbG9yIjoiIzM3MzczN0ZGIn0sImJvdHRvbSI6eyJjb2xvciI6IiMzNzM3MzdGRiJ9fX19fX0sInN0" +
+  "eWxpbmdfdHJ1bmsiOnsic3RhY2siOnsiaWQiOiJkYXRzdW42MjBfdHJfc2tfMzQiLCJfbHYiOnsidmFsdWUiOnsicGFp" +
+  "bnQiOnsiY29sb3IiOiIjMkM4MUQ0RkYifSwicGFydF9kZWZvcm1hdGlvbiI6e319fX19LCJzdHlsaW5nX3Nwb2lsZXIi" +
+  "Onsic3RhY2siOnsiaWQiOiJkYXRzdW42MjBfc3BfY3dfNDIiLCJfbHYiOnsidmFsdWUiOnsicGFpbnQiOnsiY29sb3Ii" +
+  "OiIjMEQxMTE2RkYifSwicGFydF9kZWZvcm1hdGlvbiI6e319fX19LCJzdHlsaW5nX3NraXJ0cyI6eyJzdGFjayI6e319" +
+  "LCJzdHlsaW5nX21pcnJvcnMiOnsic3RhY2siOnsiaWQiOiJkYXRzdW42MjBfbXJfbWVfMzEiLCJfbHYiOnsidmFsdWUi" +
+  "OnsicGFpbnQiOnsiY29sb3IiOiIjMkM4MUQ0RkYifSwicGFydF9kZWZvcm1hdGlvbiI6e319fX19LCJzdHlsaW5nX2xp" +
+  "Z2h0c19yZWFyIjp7InN0YWNrIjp7ImlkIjoiZGF0c3VuNjIwX2xyX3NrXzI5IiwiX2x2Ijp7InZhbHVlIjp7InBhaW50" +
+  "Ijp7ImNvbG9yIjoiIzJDODFENEZGIn0sInBhcnRfZGVmb3JtYXRpb24iOnt9fX19fSwic3R5bGluZ19saWdodHNfZnJv" +
+  "bnQiOnsic3RhY2siOnsiaWQiOiJkYXRzdW42MjBfbGZfY3dfMjUiLCJfbHYiOnsidmFsdWUiOnsicGFpbnQiOnsiY29s" +
+  "b3IiOiIjMkM4MUQ0RkYifSwicGFydF9kZWZvcm1hdGlvbiI6e319fX19LCJzdHlsaW5nX2V4aGF1c3QiOnsic3RhY2si" +
+  "OnsiaWQiOiJkYXRzdW42MjBfZXhfbWVfMjMiLCJfbHYiOnsidmFsdWUiOnsicGFpbnQiOnsiY29sb3IiOiIjMkM4MUQ0" +
+  "RkYifSwicGFydF9kZWZvcm1hdGlvbiI6e319fX19LCJzdHlsaW5nX2Rvb3JzIjp7InN0YWNrIjp7ImlkIjoiZGF0c3Vu" +
+  "NjIwX2RyX3NrXzIxIiwiX2x2Ijp7InZhbHVlIjp7InBhaW50Ijp7ImNvbG9yIjoiIzJDODFENEZGIn0sInBhcnRfZGVm" +
+  "b3JtYXRpb24iOnt9fX19fSwic3R5bGluZ19jaGFzc2lzIjp7InN0YWNrIjp7ImlkIjoiZGF0c3VuNjIwX2NoX3NrXzIw" +
+  "IiwiX2x2Ijp7InZhbHVlIjp7InBhaW50Ijp7ImNvbG9yIjoiIzJDODFENEZGIn0sInBhcnRfZGVmb3JtYXRpb24iOnt9" +
+  "fX19fSwic3R5bGluZ19jYWdlIjp7InN0YWNrIjp7ImlkIjoiZGF0c3VuNjIwX2NnX3NrXzM3IiwiX2x2Ijp7InZhbHVl" +
+  "Ijp7InBhaW50Ijp7ImNvbG9yIjoiIzJDODFENEZGIn0sInBhcnRfZGVmb3JtYXRpb24iOnt9fX19fSwic3R5bGluZ19i" +
+  "dW1wZXJfcmVhciI6eyJzdGFjayI6eyJpZCI6ImRhdHN1bjYyMF9icl9za18zNSIsIl9sdiI6eyJ2YWx1ZSI6eyJwYWlu" +
+  "dCI6eyJjb2xvciI6IiMyQzgxRDRGRiJ9LCJwYXJ0X2RlZm9ybWF0aW9uIjp7fX19fX0sInN0eWxpbmdfYnVtcGVyX2Zy" +
+  "b250Ijp7InN0YWNrIjp7ImlkIjoiZGF0c3VuNjIwX2JmX2N3XzciLCJfbHYiOnsidmFsdWUiOnsicGFpbnQiOnsiY29s" +
+  "b3IiOiIjMEQxMTE2RkYifSwicGFydF9kZWZvcm1hdGlvbiI6e319fX19LCJzdHlsaW5nX3Jvb2YiOnsic3RhY2siOnt9" +
+  "fSwic3R5bGluZ19nZW5lcmFsX2ludGVyaW9yIjp7InN0YWNrIjp7ImlkIjoiZGF0c3VuNjIwX2lyX3NrXzk5IiwiX2x2" +
+  "Ijp7InZhbHVlIjp7fX19fSwic3R5bGluZ193aGVlbF9yaW1fZnJvbnQiOnsic3RhY2siOnsiaWQiOiJ3aGVlbF9yaW1f" +
+  "NDQiLCJfbHYiOnsidmFsdWUiOnsicmltX3BhaW50Ijp7ImNvbG9yIjoiI0MyQzRDNkZGIiwibWF0ZXJpYWwiOjF9LCJz" +
+  "cG9rZXNfcGFpbnQiOnsiY29sb3IiOiIjQzJDNEM2RkYiLCJtYXRlcmlhbCI6MX19fX19LCJzdHlsaW5nX3doZWVsX3Jp" +
+  "bV9yZWFyIjp7InN0YWNrIjp7ImlkIjoid2hlZWxfcmltXzQ0IiwiX2x2Ijp7InZhbHVlIjp7InJpbV9wYWludCI6eyJj" +
+  "b2xvciI6IiNDMkM0QzZGRiIsIm1hdGVyaWFsIjoxfSwic3Bva2VzX3BhaW50Ijp7ImNvbG9yIjoiI0MyQzRDNkZGIiwi" +
+  "bWF0ZXJpYWwiOjF9fX19fSwic3R5bGluZ190aXJlX3NpZGVfd2FsbF9mcm9udCI6eyJzdGFjayI6eyJpZCI6InRpcmVf" +
+  "c2lkZV93YWxsX2VtcHR5IiwiX2x2Ijp7InZhbHVlIjp7fX19fSwic3R5bGluZ190aXJlX3NpZGVfd2FsbF9yZWFyIjp7" +
+  "InN0YWNrIjp7ImlkIjoidGlyZV9zaWRlX3dhbGxfZW1wdHkiLCJfbHYiOnsidmFsdWUiOnt9fX19LCJzdHlsaW5nX2Jy" +
+  "YWtlX3JvdG9yIjp7InN0YWNrIjp7ImlkIjoiYnJha2Vfcm90b3JfMSIsIl9sdiI6eyJ2YWx1ZSI6e319fX0sInN0eWxp" +
+  "bmdfYnJha2VfY2FsaXBlciI6eyJzdGFjayI6eyJpZCI6ImJyYWtlX2NhbGlwZXJfMSIsIl9sdiI6eyJ2YWx1ZSI6eyJw" +
+  "YWludCI6eyJjb2xvciI6IiM1QzVDNUNGRiJ9fX19fSwic3R5bGluZ19zdXNwZW5zaW9uIjp7InN0YWNrIjp7ImlkIjoi" +
+  "c3VzcGVuc2lvbl9tYWNfcGhlcnNvbiIsIl9sdiI6eyJ2YWx1ZSI6eyJwYWludHMiOnsiU3VzcGVuc2lvbkFybSI6eyJj" +
+  "b2xvciI6IiM1QzVDNUNGRiJ9LCJTdXNwZW5zaW9uUmFjayI6eyJjb2xvciI6IiM1QzVDNUNGRiJ9LCJTdXNwZW5zaW9u" +
+  "U3ByaW5nIjp7ImNvbG9yIjoiIzVDNUM1Q0ZGIn19fX19fSwic3R5bGluZ19uZW9uX2Zyb250Ijp7InN0YWNrIjp7Imlk" +
+  "IjoibmVvbl9mcm9udF9lbXB0eSIsIl9sdiI6eyJ2YWx1ZSI6eyJwYWludHMiOnsibWFpbiI6eyJjb2xvciI6IiMwMDAw" +
+  "MDBGRiJ9LCJzZWNvbmRhcnkiOnsiY29sb3IiOiIjMDAwMDAwRkYifX19fX19LCJzdHlsaW5nX25lb25fc2lkZSI6eyJz" +
+  "dGFjayI6eyJpZCI6Im5lb25fc2lkZV9lbXB0eSIsIl9sdiI6eyJ2YWx1ZSI6eyJwYWludHMiOnsibWFpbiI6eyJjb2xv" +
+  "ciI6IiMwMDAwMDBGRiJ9LCJzZWNvbmRhcnkiOnsiY29sb3IiOiIjMDAwMDAwRkYifX19fX19LCJzdHlsaW5nX25lb25f" +
+  "cmVhciI6eyJzdGFjayI6eyJpZCI6Im5lb25fcmVhcl9lbXB0eSIsIl9sdiI6eyJ2YWx1ZSI6eyJwYWludHMiOnsibWFp" +
+  "biI6eyJjb2xvciI6IiMwMDAwMDBGRiJ9LCJzZWNvbmRhcnkiOnsiY29sb3IiOiIjMDAwMDAwRkYifX19fX19LCJzdHls" +
+  "aW5nX251bWJlcl9wbGF0ZSI6eyJzdGFjayI6eyJpZCI6Im51bWJlcl9wbGF0ZV9zdG9jayIsIl9sdiI6eyJ2YWx1ZSI6" +
+  "eyJwYWludCI6eyJjb2xvciI6IiNBQUFBQUFBQSJ9fX19fSwic3R5bGluZ19leGhhdXN0X2ZsYW1lX2JhY2tfZmlyZSI6" +
+  "eyJzdGFjayI6eyJpZCI6ImV4aGF1c3RfZmxhbWVfYmFja19maXJlXzEiLCJfbHYiOnsidmFsdWUiOnsicGFpbnQiOnsi" +
+  "Y29sb3IiOiIjRjhBOUE0RkYifX19fX0sInN0eWxpbmdfZXhoYXVzdF9mbGFtZV9uaXRybyI6eyJzdGFjayI6eyJpZCI6" +
+  "ImV4aGF1c3RfZmxhbWVfbml0cm9fMSIsIl9sdiI6eyJ2YWx1ZSI6eyJwYWludCI6eyJjb2xvciI6IiNGOEE5QTRGRiJ9" +
+  "fX19fX19fX19LCI2Ijp7InN0YWNrIjp7ImlkIjoid2hlZWxfdGlyZXNfc3RvY2siLCJfbHYiOnsidmFsdWUiOnsicGFy" +
+  "dHNfY29sbGVjdGlvbiI6eyJzZWVkIjowLCJpdGVtcyI6e319LCJjZWxscyI6eyIwIjp7InN0YWNrIjp7ImlkIjoid2hl" +
+  "ZWxfdGlyZXNfc2V0XzEiLCJfbHYiOnsidmFsdWUiOnsicmVzb3VyY2VzIjp7ImZyb250X2xlZnRfd2hlZWxfdGlyZSI6" +
+  "eyJhbW91bnQiOjk4LjYzNDgzfSwiZnJvbnRfcmlnaHRfd2hlZWxfdGlyZSI6eyJhbW91bnQiOjk4LjkzODg1fSwicmVh" +
+  "cl9sZWZ0X3doZWVsX3RpcmUiOnsiYW1vdW50Ijo5OC44OTQ1fSwicmVhcl9yaWdodF93aGVlbF90aXJlIjp7ImFtb3Vu" +
+  "dCI6OTkuMTc3NzR9fX19fX19fX19fSwiNyI6eyJzdGFjayI6eyJpZCI6InN0eWxpbmdfdmlueWxzX3N0b2NrIiwiX2x2" +
+  "Ijp7InZhbHVlIjp7ImNlbGxzIjp7IjAiOnsic3RhY2siOnt9fSwiMSI6eyJzdGFjayI6e319LCIyIjp7InN0YWNrIjp7" +
+  "fX0sIjMiOnsic3RhY2siOnt9fSwiNCI6eyJzdGFjayI6e319LCI1Ijp7InN0YWNrIjp7fX0sIjYiOnsic3RhY2siOnt9" +
+  "fSwiNyI6eyJzdGFjayI6e319LCI4Ijp7InN0YWNrIjp7fX0sIjkiOnsic3RhY2siOnt9fSwiMTAiOnsic3RhY2siOnt9" +
+  "fSwiMTEiOnsic3RhY2siOnt9fSwiMTIiOnsic3RhY2siOnt9fSwiMTMiOnsic3RhY2siOnt9fSwiMTQiOnsic3RhY2si" +
+  "Ont9fSwiMTUiOnsic3RhY2siOnt9fSwiMTYiOnsic3RhY2siOnt9fSwiMTciOnsic3RhY2siOnt9fSwiMTgiOnsic3Rh" +
+  "Y2siOnt9fSwiMTkiOnsic3RhY2siOnt9fSwiMjAiOnsic3RhY2siOnt9fSwiMjEiOnsic3RhY2siOnt9fSwiMjIiOnsi" +
+  "c3RhY2siOnt9fSwiMjMiOnsic3RhY2siOnt9fSwiMjQiOnsic3RhY2siOnt9fSwiMjUiOnsic3RhY2siOnt9fSwiMjYi" +
+  "Onsic3RhY2siOnt9fSwiMjciOnsic3RhY2siOnt9fSwiMjgiOnsic3RhY2siOnt9fSwiMjkiOnsic3RhY2siOnt9fSwi" +
+  "MzAiOnsic3RhY2siOnt9fSwiMzEiOnsic3RhY2siOnt9fSwiMzIiOnsic3RhY2siOnt9fSwiMzMiOnsic3RhY2siOnt9" +
+  "fSwiMzQiOnsic3RhY2siOnt9fSwiMzUiOnsic3RhY2siOnt9fSwiMzYiOnsic3RhY2siOnt9fSwiMzciOnsic3RhY2si" +
+  "Ont9fSwiMzgiOnsic3RhY2siOnt9fSwiMzkiOnsic3RhY2siOnt9fSwiNDAiOnsic3RhY2siOnt9fSwiNDEiOnsic3Rh" +
+  "Y2siOnt9fSwiNDIiOnsic3RhY2siOnt9fSwiNDMiOnsic3RhY2siOnt9fSwiNDQiOnsic3RhY2siOnt9fSwiNDUiOnsi" +
+  "c3RhY2siOnt9fSwiNDYiOnsic3RhY2siOnt9fSwiNDciOnsic3RhY2siOnt9fSwiNDgiOnsic3RhY2siOnt9fSwiNDki" +
+  "Onsic3RhY2siOnt9fSwiNTAiOnsic3RhY2siOnt9fSwiNTEiOnsic3RhY2siOnt9fSwiNTIiOnsic3RhY2siOnt9fSwi" +
+  "NTMiOnsic3RhY2siOnt9fSwiNTQiOnsic3RhY2siOnt9fSwiNTUiOnsic3RhY2siOnt9fSwiNTYiOnsic3RhY2siOnt9" +
+  "fSwiNTciOnsic3RhY2siOnt9fSwiNTgiOnsic3RhY2siOnt9fSwiNTkiOnsic3RhY2siOnt9fSwiNjAiOnsic3RhY2si" +
+  "Ont9fSwiNjEiOnsic3RhY2siOnt9fSwiNjIiOnsic3RhY2siOnt9fSwiNjMiOnsic3RhY2siOnt9fSwiNjQiOnsic3Rh" +
+  "Y2siOnt9fSwiNjUiOnsic3RhY2siOnt9fSwiNjYiOnsic3RhY2siOnt9fSwiNjciOnsic3RhY2siOnt9fSwiNjgiOnsi" +
+  "c3RhY2siOnt9fSwiNjkiOnsic3RhY2siOnt9fSwiNzAiOnsic3RhY2siOnt9fSwiNzEiOnsic3RhY2siOnt9fSwiNzIi" +
+  "Onsic3RhY2siOnt9fSwiNzMiOnsic3RhY2siOnt9fSwiNzQiOnsic3RhY2siOnt9fSwiNzUiOnsic3RhY2siOnt9fSwi" +
+  "NzYiOnsic3RhY2siOnt9fSwiNzciOnsic3RhY2siOnt9fSwiNzgiOnsic3RhY2siOnt9fSwiNzkiOnsic3RhY2siOnt9" +
+  "fSwiODAiOnsic3RhY2siOnt9fSwiODEiOnsic3RhY2siOnt9fSwiODIiOnsic3RhY2siOnt9fSwiODMiOnsic3RhY2si" +
+  "Ont9fSwiODQiOnsic3RhY2siOnt9fSwiODUiOnsic3RhY2siOnt9fSwiODYiOnsic3RhY2siOnt9fSwiODciOnsic3Rh" +
+  "Y2siOnt9fSwiODgiOnsic3RhY2siOnt9fSwiODkiOnsic3RhY2siOnt9fX19fX19fX0sInZpbnlsc19zbG90cyI6eyJz" +
+  "ZWVkIjowLCJpdGVtcyI6eyJ2aW55bHNfc2xvdF8wIjp7Il9fZGVzY19pZCI6InZpbnlsc19zbG90XzAiLCJ2aW55bHMi" +
+  "Onsic2VlZCI6MCwiaXRlbXMiOnt9fSwiaXNfcGxheWVyX2F1dGhvciI6dHJ1ZX19fSwiZGFtYWdlX2RlY2FscyI6e30s" +
+  "InJlc291cmNlcyI6eyJkYXRzdW42MjBfbWlzc2lsZV9ia2l0X3NhbGVfZmFjdG9yIjp7fSwiZGF0c3VuNjIwX3JudF9i" +
+  "a2l0X3NhbGVfZmFjdG9yIjp7fSwiZGF0c3VuNjIwX2Nid19ia2l0X3NhbGVfZmFjdG9yIjp7fSwiZGF0c3VuNjIwX3N0" +
+  "b2NrX2JraXRfc2FsZV9mYWN0b3IiOnt9fSwiY29uc3VtZWRfcmVzb3VyY2VzIjp7Im5pdHJvIjp7Im1heF9hbW91bnQi" +
+  "OjIwLCJhbW91bnQiOjIwfSwiZ2Fzb2xpbmUiOnsibWF4X2Ftb3VudCI6NDAsImFtb3VudCI6NDB9LCJzdGF0aXN0aWNf" +
+  "ZHJpdmVfdGltZSI6eyJhbW91bnQiOjB9LCJzdGF0aXN0aWNfdG90YWxfZGlzdGFuY2UiOnsiYW1vdW50IjowfX0sImJv" +
+  "ZHlfcGFydF9zZXQiOnsia2V5cyI6WyJkYXRzdW42MjBfY2hfc2tfMjAiLCJkYXRzdW42MjBfYmZfc2tfMTIiLCJkYXRz" +
+  "dW42MjBfYnJfc2tfMzUiLCJkYXRzdW42MjBfZHJfc2tfMjEiLCJkYXRzdW42MjBfbXJfc2tfMzMiLCJkYXRzdW42MjBf" +
+  "Ym5fc2tfNiIsImRhdHN1bjYyMF90cl9za18zNCIsImRhdHN1bjYyMF9sZl9za18yNyIsImRhdHN1bjYyMF9scl9za18y" +
+  "OSIsImRhdHN1bjYyMF9leF9za18yNCIsImRhdHN1bjYyMF9jZ19za18zNyIsImRhdHN1bjYyMF9zcF9za180MSIsImRh" +
+  "dHN1bjYyMF9zbF9za181MCIsImRhdHN1bjYyMF9zcl9za181MSIsImRhdHN1bjYyMF9zd19za182MCIsImRhdHN1bjYy" +
+  "MF9oYl9za182NiIsImRhdHN1bjYyMF9zaF9za183MiIsImRhdHN1bjYyMF9kYl9za184MSIsImRhdHN1bjYyMF9pcl9z" +
+  "a185OSIsImRhdHN1bjYyMF9ibl9jd18xIiwiZGF0c3VuNjIwX3NwX2N3XzQyIiwiZGF0c3VuNjIwX21yX21lXzMxIiwi" +
+  "ZGF0c3VuNjIwX2xmX2N3XzI1IiwiZGF0c3VuNjIwX2V4X21lXzIzIiwiZGF0c3VuNjIwX2JmX2N3XzciLCJ3aGVlbF9y" +
+  "aW1fNDQiLCJicmFrZV9yb3Rvcl8xIiwiYnJha2VfY2FsaXBlcl8xIiwic3VzcGVuc2lvbl9tYWNfcGhlcnNvbiIsIm5l" +
+  "b25fZnJvbnRfZW1wdHkiLCJuZW9uX3NpZGVfZW1wdHkiLCJuZW9uX3JlYXJfZW1wdHkiLCJudW1iZXJfcGxhdGVfc3Rv" +
+  "Y2siLCJleGhhdXN0X2ZsYW1lX2JhY2tfZmlyZV8xIiwiZXhoYXVzdF9mbGFtZV9uaXRyb18xIl19LCJib2R5X2tpdF9z" +
+  "ZXQiOnsia2V5cyI6WyJkYXRzdW42MjBfc3RvY2tfYmtpdCJdfSwidmlueWxfcGFja19zZXQiOnt9LCJib2R5X2tpdCI6" +
+  "ImRhdHN1bjYyMF9zdG9ja19ia2l0Iiwic2VsZWN0ZWRfdmlueWxzX3Nsb3QiOiJ2aW55bHNfc2xvdF8wIiwibml0cm9f" +
+  "aWQiOm51bGwsImdhc29saW5lX2lkIjpudWxsLCJjdXN0b21pemVkIjpmYWxzZX19fX0=";
+
+export function buildFreshProfile(nickname = "NexusX"): any {
+  const prof = JSON.parse(Buffer.from(FRESH_TEMPLATE_B64, "base64").toString("utf-8"));
+  prof.date_time = Math.floor(Date.now() / 1000);
+  if (prof.profile && typeof prof.profile === "object") {
+    prof.profile.nickname = nickname || "NexusX";
+  }
+  prof.current_car_id = 1000;
+  const carKeys = Object.keys(prof?.cars?.items || {});
+  if (!carKeys.includes("1000") && carKeys.length > 0) {
+    prof.current_car_id = parseInt(carKeys[0], 10) || carKeys[0];
+  }
+  prof.resources = prof.resources || {};
+  prof.resources.soft = { amount: 50000 };
+  prof.resources.hard = { amount: 200 };
+  prof.resources.experience = { amount: 0 };
+  if (prof.car_to_real_estate_slot && typeof prof.car_to_real_estate_slot === "object") {
+    prof.car_to_real_estate_slot.keys = [];
+    prof.car_to_real_estate_slot.values = [];
+  }
+  if (prof.real_estate_slots && typeof prof.real_estate_slots === "object") {
+    for (const s of Object.values(prof.real_estate_slots) as any[]) {
+      if (s && typeof s === "object") {
+        delete s.car_id;
+        delete s.unlocked;
+      }
+    }
+  }
+  if (prof.quests && typeof prof.quests === "object") {
+    for (const q of Object.values(prof.quests) as any[]) {
+      if (q && typeof q === "object") {
+        q.completed = true;
+        q.rewarded = true;
+      }
+    }
+  }
+  syncCarModelsV76(prof);
+  return prof;
 }
 
 export const ID_SELF_HEAL_MAP: Record<string, string> = {
@@ -1617,13 +2709,22 @@ export function injectLeaderboardAchievements(profile: any): any {
 
 export function injectQuestsComplete(profile: any): any {
   profile.quests = profile.quests || {};
-  const questList = [
-    "intro_quest_1", "intro_quest_2", "intro_quest_3", "intro_quest_4",
-    "career_quest_1", "career_quest_2", "career_quest_3", "prologue_done"
-  ];
-  questList.forEach(q => {
-    profile.quests[q] = { completed: true, rewarded: true, trigger: {} };
-  });
+  // Complete all known intro/tutorial quests from Python v2.0 + any existing quests on account
+  for (const qname of KNOWN_QUESTS_V76) {
+    const q = (profile.quests[qname] && typeof profile.quests[qname] === "object") ? profile.quests[qname] : {};
+    q.completed = true;
+    q.rewarded = true;
+    if (!q.trigger) q.trigger = {};
+    profile.quests[qname] = q;
+  }
+  for (const qname of Object.keys(profile.quests)) {
+    const q = profile.quests[qname];
+    if (q && typeof q === "object") {
+      q.completed = true;
+      q.rewarded = true;
+      if (!q.trigger) q.trigger = {};
+    }
+  }
   return profile;
 }
 
@@ -2280,15 +3381,120 @@ export function extractProfileStats(profile: any, debug = false) {
   };
 }
 
-// CarX API Requester Client
+// CarX API Requester Client (Synced 1:1 with Nexus-X Python v2.0 / 1.24.0 v76 engine)
 class CarXClient {
-  static getDeviceIds() {
-    const deviceId = crypto.randomBytes(8).toString("hex");
-    const uniqueId = crypto.randomBytes(16).toString("hex");
+  static sessionCache = new Map<string, { sid: string; deviceId: string; banHit: boolean }>();
+
+  static cleanToken(token: string): string {
+    return token.startsWith("Bearer ") ? token.slice(7).trim() : token.trim();
+  }
+
+  static deterministicDeviceIds(email: string) {
+    const dev = "android-" + crypto.createHash("md5").update(email, "utf-8").digest("hex").slice(0, 16);
+    const uniq = "unique-" + crypto.createHash("md5").update("carx:" + email, "utf-8").digest("hex");
+    return { deviceId: dev, uniqueId: uniq };
+  }
+
+  static getDeviceIds(email?: string) {
+    if (email) return CarXClient.deterministicDeviceIds(email);
+    const deviceId = "android-" + crypto.randomBytes(8).toString("hex");
+    const uniqueId = "unique-" + crypto.randomBytes(16).toString("hex");
     return { deviceId, uniqueId };
   }
 
-  // Fire-and-forget device registration — does not block callers
+  static popBanHit(token?: string): boolean {
+    if (!token) return false;
+    const key = CarXClient.cleanToken(token);
+    const entry = CarXClient.sessionCache.get(key);
+    if (!entry) return false;
+    const hit = Boolean(entry.banHit);
+    entry.banHit = false;
+    return hit;
+  }
+
+  static setBanHit(token: string, hit: boolean, deviceId?: string) {
+    const key = CarXClient.cleanToken(token);
+    const existing = CarXClient.sessionCache.get(key) || {
+      sid: "",
+      deviceId: deviceId || crypto.randomUUID(),
+      banHit: false
+    };
+    existing.banHit = hit;
+    if (deviceId) existing.deviceId = deviceId;
+    CarXClient.sessionCache.set(key, existing);
+  }
+
+  static async createSession(token: string, customDeviceId?: string, retries = 5): Promise<{ sid: string; banned: boolean; lastError?: string }> {
+    const clean = CarXClient.cleanToken(token);
+    const existing = CarXClient.sessionCache.get(clean);
+    const devId = customDeviceId || existing?.deviceId || crypto.randomUUID();
+    const h: Record<string, string> = {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${clean}`,
+      "X-DEVICE-MODEL": "SM-S928B",
+      "X-OS-VERSION": "34",
+      "X-GAME-VERSION": GAME_VERSION,
+      "X-DEVICE-ID": devId
+    };
+    let last = "";
+    for (let attempt = 0; attempt < retries; attempt++) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30000);
+        const r = await fetch(`${GAME_BASE_URL}/sessions`, {
+          method: "POST",
+          headers: h,
+          body: JSON.stringify({}),
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        const txt = await r.text().catch(() => "");
+        let d: any = null;
+        try { d = JSON.parse(txt); } catch {}
+        let sid = d?.d?.session ?? "";
+        if (sid && typeof sid === "object") {
+          sid = sid.id || "";
+        }
+        if (sid) {
+          CarXClient.sessionCache.set(clean, { sid: String(sid), deviceId: devId, banHit: false });
+          return { sid: String(sid), banned: false };
+        }
+        if (isBanBody(r.status, txt, d)) {
+          CarXClient.sessionCache.set(clean, { sid: "", deviceId: devId, banHit: true });
+          return { sid: "", banned: true, lastError: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+        }
+        last = txt || `HTTP ${r.status}`;
+      } catch (e: any) {
+        last = e?.message || String(e);
+        await new Promise(resolve => setTimeout(resolve, 3000));
+      }
+    }
+    CarXClient.sessionCache.set(clean, { sid: "", deviceId: devId, banHit: false });
+    return { sid: "", banned: false, lastError: last };
+  }
+
+  static async getSyncHeaders(token: string, customDeviceId?: string): Promise<Record<string, string>> {
+    const clean = CarXClient.cleanToken(token);
+    let entry = CarXClient.sessionCache.get(clean);
+    if (!entry || (!entry.sid && !entry.banHit)) {
+      await CarXClient.createSession(clean, customDeviceId);
+      entry = CarXClient.sessionCache.get(clean);
+    }
+    const devId = customDeviceId || entry?.deviceId || crypto.randomUUID();
+    const sid = entry?.sid || crypto.randomUUID();
+    return {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${clean}`,
+      "X-SESSION-ID": sid,
+      "X-CARX-TIME": String(Date.now()),
+      "X-DEVICE-MODEL": "SM-S928B",
+      "X-OS-VERSION": "34",
+      "X-GAME-VERSION": GAME_VERSION,
+      "X-DEVICE-ID": devId
+    };
+  }
+
+  // Fire-and-forget device registration — kept for non-sync endpoints
   static registerDevice(deviceId: string) {
     fetch(`${BASE_URL}/register_device`, {
       method: "POST",
@@ -2305,183 +3511,118 @@ class CarXClient {
       .catch(e => console.log("[CARX DEVICE REG ERROR] Skipped:", e));
   }
 
-  // 🤖 Exact registration flow from bot.py (2-step guest token exchange)
+  // Exact _register_new + _login + _session flow from Python Nexus-X v2.0
   static async register(email: string, pass: string, customDeviceId?: string, customUniqueId?: string) {
-    const deviceId = (customDeviceId || crypto.randomUUID().replace(/-/g, "")).slice(0, 32);
-    const uniqueId = (customUniqueId || deviceId).slice(0, 32);
-    const userAgent = "UnityPlayer/6000.0.64f1 (UnityWebRequest/1.0, libcurl/8.10.1-DEV)";
-
-    // Fire-and-forget device registration
-    CarXClient.registerDevice(deviceId);
-
+    const cleanEmail = (email || "").trim();
+    const { deviceId, uniqueId } = CarXClient.deterministicDeviceIds(cleanEmail);
     try {
-      // Step 1: Guest register to obtain guest token
-      const form1 = new URLSearchParams({
-        project: "STREET",
-        deviceId: deviceId,
-        deviceUniqueId: uniqueId
-      });
-
-      const controller1 = new AbortController();
-      const timeoutId1 = setTimeout(() => controller1.abort(), 20000);
-      const res1 = await fetch(`${BASE_URL}/register`, {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      const r = await fetch(STORE_REGISTER_URL, {
         method: "POST",
-        headers: {
-          "User-Agent": userAgent,
-          "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body: form1.toString(),
-        signal: controller1.signal
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: cleanEmail, password: pass }),
+        signal: controller.signal
       });
-      clearTimeout(timeoutId1);
-
-      if (res1.status !== 200 && res1.status !== 201) {
-        const errText = await res1.text().catch(() => "");
-        return { success: false, message: "Guest token failed: " + errText };
-      }
-
-      const j1 = await res1.json().catch(() => null);
-      const gt = (j1?.d || j1)?.token;
-      if (!gt) {
-        return { success: false, message: "No guest token received" };
-      }
-
-      // Step 2: Register user credentials with guest token authorization
-      const form2 = new URLSearchParams({
-        project: "STREET",
-        username: email,
-        password: pass,
-        deviceId: deviceId,
-        deviceUniqueId: uniqueId
-      });
-
-      const controller2 = new AbortController();
-      const timeoutId2 = setTimeout(() => controller2.abort(), 20000);
-      const res2 = await fetch(`${BASE_URL}/register`, {
-        method: "POST",
-        headers: {
-          "User-Agent": userAgent,
-          "Content-Type": "application/x-www-form-urlencoded",
-          "Authorization": `Bearer ${gt}`
-        },
-        body: form2.toString(),
-        signal: controller2.signal
-      });
-      clearTimeout(timeoutId2);
-
-      const j2 = await res2.json().catch(() => null);
-      if ((res2.status === 200 || res2.status === 201) && j2?.d?.token) {
-        const token = j2.d.token;
-        const userId = j2.d.carxId || j2.d.carx_id || j2.d.id || j2.d.userId;
+      clearTimeout(timeoutId);
+      const txt = await r.text().catch(() => "");
+      let d: any = {};
+      try { d = JSON.parse(txt); } catch {}
+      if (r.status === 200 && d?.token) {
+        // Immediately log in on carx-id-prod + create street-prod session
+        const loginRes = await CarXClient.authenticate("login", cleanEmail, pass, deviceId, uniqueId);
+        if (loginRes.success && loginRes.token) {
+          await CarXClient.createSession(loginRes.token, deviceId);
+          return {
+            success: true,
+            token: loginRes.token,
+            userId: loginRes.userId,
+            deviceId: loginRes.deviceId || deviceId,
+            uniqueId: loginRes.uniqueId || uniqueId,
+            unipId: loginRes.uniqueId || uniqueId,
+            storeToken: d.token,
+            data: loginRes.data
+          };
+        }
         return {
-          success: true,
-          token,
-          userId,
+          success: false,
+          message: `Registered on carx-store (${d.email || cleanEmail}) but login failed: ${loginRes.message}`,
           deviceId,
-          uniqueId,
-          unipId: uniqueId,
-          data: j2.d
+          uniqueId
         };
       }
-
-      let errMsg = "Registration failed";
-      if (j2) {
-        errMsg = j2.e?.message || j2.message || JSON.stringify(j2);
-      }
+      const errMsg = d?.message || d?.error || txt || `HTTP ${r.status}`;
       return { success: false, message: errMsg, deviceId, uniqueId };
     } catch (e: any) {
-      return { success: false, message: e.message || "Network Connection Error" };
+      return { success: false, message: e?.message || "Network Connection Error", deviceId, uniqueId };
     }
   }
 
-  // 🤖 Exact save_profile from bot.py with binary GZIP compression and retries
+  // Exact saveProfile mapped to Python _upload pipeline with retries
   static async saveProfile(token: string, profile: any, retries = 3) {
-    const userAgent = "UnityPlayer/6000.0.64f1 (UnityWebRequest/1.0, libcurl/8.10.1-DEV)";
-    let b64 = "";
-    try {
-      b64 = compressProfileToBinaryBase64(profile);
-    } catch (e: any) {
-      return { success: false, message: "Profile compression failed: " + e.message };
-    }
-
+    const clean = CarXClient.cleanToken(token);
     for (let attempt = 0; attempt < retries; attempt++) {
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 30000);
-        const res = await fetch(`${GAME_BASE_URL}/profiles`, {
-          method: "POST",
-          headers: {
-            "User-Agent": userAgent,
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "Authorization": fToken(token)
-          },
-          body: JSON.stringify({ compressed_data: b64 }),
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        if (res.status === 200 || res.status === 201 || res.status === 204) {
-          return { success: true };
-        }
-        await new Promise(r => setTimeout(r, 1500));
-      } catch {
-        await new Promise(r => setTimeout(r, 1500));
+      const up = await CarXClient.uploadProfile(clean, profile);
+      if (up.success) {
+        return { success: true };
       }
+      if (CarXClient.sessionCache.get(clean)?.banHit) {
+        return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+      }
+      await new Promise(r => setTimeout(r, 1500));
     }
     return { success: false, message: "Save profile failed after retries" };
   }
 
+  // Exact _login flow from Python Nexus-X v2.0
   static async authenticate(endpoint: "login" | "register", email: string, pass: string, customDeviceId?: string, customUniqueId?: string) {
     if (endpoint === "register") {
       return await CarXClient.register(email, pass, customDeviceId, customUniqueId);
     }
 
+    const cleanEmail = (email || "").trim();
+    const { deviceId: detDev, uniqueId: detUniq } = CarXClient.deterministicDeviceIds(cleanEmail);
+    const deviceId = detDev;
+    const uniqueId = detUniq;
+
     try {
-      const deviceId = customDeviceId || crypto.randomBytes(8).toString("hex");
-      const uniqueId = customUniqueId || crypto.randomUUID().replace(/-/g, "");
-
-      // Fire-and-forget — don't block authentication
-      CarXClient.registerDevice(deviceId);
-
-      const payload: any = {
-        username: email,
+      const fd = new URLSearchParams({
+        project: "carxstreet",
+        username: cleanEmail,
         password: pass,
         deviceId,
-        uniqueId,
-        unipId: uniqueId,
-        unip_id: uniqueId,
-        platform: "android",
-        project: 4
-      };
+        deviceUniqueId: uniqueId
+      });
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-      const response = await fetch(`${BASE_URL}/${endpoint}`, {
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      const response = await fetch(`${BASE_URL}/login`, {
         method: "POST",
-        headers: DEFAULT_HEADERS,
-        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: fd.toString(),
         signal: controller.signal
       });
       clearTimeout(timeoutId);
 
-      if (response.status === 200 || response.status === 201) {
-        const data = await response.json();
-        const d = data.d || data;
-        const token = d.token;
-        const userId = d.carxId || d.carx_id || d.id || d.userId || d.user_id || d.uid;
-        const unipId = d.unipId || d.unip_id || uniqueId;
-        return { success: true, token, userId, deviceId, uniqueId, unipId, data: d };
-      } else {
-        const errText = await response.text();
-        let errMsg = errText;
-        try {
-          const errJson = JSON.parse(errText);
-          errMsg = errJson.message || (errJson.e && errJson.e.message) || errText;
-        } catch {}
-        return { success: false, message: errMsg };
+      const d: any = await response.json().catch(() => null);
+      if (d && d.d) {
+        const token = d.d.token;
+        const userId = d.d.carxId || d.d.carx_id || d.d.id || d.d.userId || "Unknown";
+        if (token) {
+          CarXClient.sessionCache.set(CarXClient.cleanToken(token), {
+            sid: "",
+            deviceId,
+            banHit: false
+          });
+        }
+        return { success: true, token, userId, deviceId, uniqueId, unipId: uniqueId, data: d.d };
+      } else if (d && d.e) {
+        const rawErr = d.e.message || "Auth failed";
+        return { success: false, message: authHint(rawErr), rawError: rawErr };
       }
+      return { success: false, message: authHint("Unknown error") };
     } catch (e: any) {
-      return { success: false, message: e.message || "Network Connection Error" };
+      return { success: false, message: e?.message || "Network Connection Error" };
     }
   }
 
@@ -2552,140 +3693,57 @@ class CarXClient {
     }
   }
 
-  // Fetch profile - try both GET and POST, both with userId and without
+  // Exact _get_profile + _session + _find_compressed flow from Python Nexus-X v2.0
   static async getProfile(token: string, userId?: string, deviceId?: string, uniqueId?: string) {
-    const headers: Record<string, string> = { ...DEFAULT_HEADERS, "Authorization": fToken(token) };
-    if (deviceId) {
-      headers["Device-Id"] = deviceId;
-      headers["X-Device-Id"] = deviceId;
-    }
-    if (uniqueId) {
-      headers["Unique-Id"] = uniqueId;
-      headers["X-Unique-Id"] = uniqueId;
-      headers["Unip-Id"] = uniqueId;
-      headers["X-Unip-Id"] = uniqueId;
-      headers["UnipId"] = uniqueId;
-      headers["X-UnipId"] = uniqueId;
+    const clean = CarXClient.cleanToken(token);
+    const headers = await CarXClient.getSyncHeaders(clean, deviceId);
+    const devId = headers["X-DEVICE-ID"];
+
+    // If session already hit 703 ban wall, don't hammer the endpoint
+    if (CarXClient.sessionCache.get(clean)?.banHit) {
+      return { success: false, profile: null, response: null, isWrappedInD: true, isWrappedInData: false, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
     }
 
-    type ProfileResult = { profile: any; response: any; isWrappedInD: boolean; isWrappedInData: boolean };
-
-    // Deep-unwrap: recursively search for the actual profile object with resources
-    const deepUnwrap = (obj: any, depth = 0): any => {
-      if (!obj || typeof obj !== "object" || depth > 4) return null;
-      // If this object has resources with any content, it's the profile
-      if (obj.resources && typeof obj.resources === "object") {
-        const r = obj.resources;
-        const hasResourceKeys = Object.keys(r).some(k => r[k] !== undefined && r[k] !== null);
-        if (hasResourceKeys) return obj;
-      }
-      // If this object has cars/clubs/date_time, it's likely the profile
-      if (obj.cars || obj.clubs || obj.date_time || obj.car_models) return obj;
-      // Try common wrappers
-      for (const key of ["d", "data", "profile", "result", "body", "content"]) {
-        if (obj[key] && typeof obj[key] === "object") {
-          const found = deepUnwrap(obj[key], depth + 1);
-          if (found) return found;
-        }
-      }
-      return null;
-    };
-
-    const tryRequest = (url: string, method: string): Promise<ProfileResult | null> => {
+    try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 8000);
-      const body = method === "POST" ? JSON.stringify({}) : undefined;
-      return fetch(url, { headers, method, signal: controller.signal, body })
-        .then(async res => {
-          clearTimeout(timeoutId);
-          console.log(`[PROFILE FETCH] ${method} ${url} status=${res.status}`);
-          if (res.status !== 200 && res.status !== 201) {
-            const errText = await res.text().catch(() => "");
-            console.log(`[PROFILE FETCH] Error body: ${errText.substring(0, 500)}`);
-            return null;
-          }
-          const data = await res.json();
-          console.log(`[PROFILE FETCH] Raw keys:`, Object.keys(data));
-          if (data.d !== undefined) console.log(`[PROFILE FETCH] data.d keys:`, Object.keys(data.d || {}));
-          if (data.data !== undefined) console.log(`[PROFILE FETCH] data.data keys:`, Object.keys(data.data || {}));
-          let isWrappedInD = false;
-          let isWrappedInData = false;
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      const res = await fetch(`${GAME_BASE_URL}/profiles`, {
+        method: "GET",
+        headers,
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
 
-          // First try standard unwrapping
-          let inner = data;
-          if (data && data.d !== undefined) { inner = data.d; isWrappedInD = true; }
-          else if (data && data.data !== undefined) { inner = data.data; isWrappedInData = true; }
+      const text = await res.text().catch(() => "");
+      let jsonData: any = null;
+      try { jsonData = JSON.parse(text); } catch {}
 
-          // Accept any object as profile - decompress if compressed
-          if (inner && typeof inner === "object") {
-            const decompInner = decompressProfileIfCompressed(inner);
-            const target = decompInner || inner;
-            console.log(`[PROFILE FETCH] inner keys:`, Object.keys(target));
-            if (target.resources && typeof target.resources === "object" && Object.keys(target.resources).length > 0) {
-              return { profile: target, response: res, isWrappedInD, isWrappedInData };
-            }
-            const deepInner = deepUnwrap(target);
-            if (deepInner && deepInner.resources) {
-              const decompDeep = decompressProfileIfCompressed(deepInner);
-              console.log(`[PROFILE FETCH] Deep unwrap found resources in inner, keys:`, Object.keys(decompDeep || deepInner));
-              return { profile: decompDeep || deepInner, response: res, isWrappedInD, isWrappedInData };
-            }
-            return { profile: target, response: res, isWrappedInD, isWrappedInData };
-          }
-
-          // Standard unwrap didn't yield object — try deep unwrap from raw data
-          const deep = deepUnwrap(data);
-          if (deep) {
-            const decompDeep = decompressProfileIfCompressed(deep);
-            console.log(`[PROFILE FETCH] Deep unwrap found profile, keys:`, Object.keys(decompDeep || deep));
-            return { profile: decompDeep || deep, response: res, isWrappedInD: false, isWrappedInData: false };
-          }
-
-          console.log(`[PROFILE FETCH] No valid profile found in response`);
-          return null;
-        })
-        .catch(e => { clearTimeout(timeoutId); console.log(`[PROFILE FETCH] Error: ${e.message}`); return null; });
-    };
-
-    // Try the specific ID endpoints first (GET and POST)
-    if (userId) {
-      const numericId = typeof userId === "string" ? userId.replace(/\D/g, "") : String(userId);
-      const urlsToTry = [];
-      if (numericId && numericId !== userId) {
-        urlsToTry.push(`${GAME_BASE_URL}/profiles/${numericId}`);
-      }
-      urlsToTry.push(`${GAME_BASE_URL}/profiles/${userId}`);
-
-      for (const url of urlsToTry) {
-        const getRes = await tryRequest(url, "GET");
-        if (getRes) {
-          console.log(`[PROFILE FETCH] Successfully resolved profile from GET ${url}`);
-          return getRes;
+      if (res.status !== 200) {
+        if (isBanBody(res.status, text, jsonData)) {
+          CarXClient.setBanHit(clean, true, devId);
+          return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
         }
-        
-        const postRes = await tryRequest(url, "POST");
-        if (postRes) {
-          console.log(`[PROFILE FETCH] Successfully resolved profile from POST ${url}`);
-          return postRes;
-        }
+        return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, message: `HTTP ${res.status}` };
       }
-    }
 
-    // Fallback to generic /profiles endpoints
-    console.log(`[PROFILE FETCH] Specific profile endpoints failed or not provided. Trying generic fallback...`);
-    const getFallback = await tryRequest(`${GAME_BASE_URL}/profiles`, "GET");
-    if (getFallback) {
-      console.log(`[PROFILE FETCH] Successfully resolved generic profile from GET`);
-      return getFallback;
-    }
+      const found = findCompressed(jsonData);
+      if (!found) {
+        return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, message: "No profile found" };
+      }
 
-    const postFallback = await tryRequest(`${GAME_BASE_URL}/profiles`, "POST");
-    if (postFallback) {
-      console.log(`[PROFILE FETCH] Successfully resolved generic profile from POST`);
-      return postFallback;
+      const profile = JSON.parse(found.decompressed.toString("utf-8"));
+      return {
+        success: true,
+        profile,
+        header: found.header,
+        response: res,
+        isWrappedInD: Boolean(jsonData?.d !== undefined),
+        isWrappedInData: Boolean(jsonData?.data !== undefined)
+      };
+    } catch (e: any) {
+      console.log(`[PROFILE FETCH] Error: ${e?.message || e}`);
+      return { success: false, profile: null, response: null, isWrappedInD: true, isWrappedInData: false, message: e?.message || "Network error" };
     }
-
-    return { profile: null, response: null, isWrappedInD: true, isWrappedInData: false };
   }
 
   static async getAuthState(token: string) {
@@ -2745,12 +3803,15 @@ class CarXClient {
         }
       }
 
-      // 2. Probe Game Server Profiles Endpoint
-      const headers: Record<string, string> = {
-        "User-Agent": "UnityPlayer/6000.0.64f1 (UnityWebRequest/1.0, libcurl/8.10.1-DEV)",
-        "Accept": "application/json",
-        "Authorization": `Bearer ${cleanToken}`
-      };
+      // 2. Probe Game Server Profiles Endpoint using v76 session headers & 703 ban wall detection
+      const headers = await CarXClient.getSyncHeaders(cleanToken, deviceId);
+      if (CarXClient.sessionCache.get(cleanToken)?.banHit) {
+        return {
+          isBanned: true,
+          banReason: "Account Banned by CarX Anti-Cheat (HTTP 403 / status 703)",
+          statusText: "BANNED (703)"
+        };
+      }
 
       const profileRes = await fetch(`${GAME_BASE_URL}/profiles`, {
         method: "GET",
@@ -2758,12 +3819,13 @@ class CarXClient {
       }).catch(() => null);
 
       if (profileRes) {
-        // If HTTP 403 Forbidden: Game anti-cheat has blocked/banned this account!
-        if (profileRes.status === 403) {
-          const bodyText = await profileRes.text().catch(() => "");
-          let errJson: any = null;
-          try { errJson = JSON.parse(bodyText); } catch {}
-          const msg = errJson?.e?.message || errJson?.message || errJson?.error || (bodyText.length < 120 && bodyText.trim() ? bodyText.trim() : "Account Banned by CarX Anti-Cheat (403 Forbidden)");
+        const bodyText = await profileRes.text().catch(() => "");
+        let errJson: any = null;
+        try { errJson = JSON.parse(bodyText); } catch {}
+
+        if (isBanBody(profileRes.status, bodyText, errJson) || profileRes.status === 403) {
+          CarXClient.setBanHit(cleanToken, true, headers["X-DEVICE-ID"]);
+          const msg = errJson?.e?.message || errJson?.message || errJson?.error || (bodyText.length < 120 && bodyText.trim() ? bodyText.trim() : "Account Banned by CarX Anti-Cheat (403 Forbidden / 703)");
           return {
             isBanned: true,
             banReason: msg,
@@ -2773,9 +3835,6 @@ class CarXClient {
 
         // If HTTP 401 Unauthorized: Session revoked or account banned
         if (profileRes.status === 401) {
-          const bodyText = await profileRes.text().catch(() => "");
-          let errJson: any = null;
-          try { errJson = JSON.parse(bodyText); } catch {}
           const msg = errJson?.e?.message || errJson?.message || "Token Revoked / Banned by Anti-Cheat (401 Unauthorized)";
           return {
             isBanned: true,
@@ -2786,7 +3845,7 @@ class CarXClient {
 
         // If HTTP 200 OK: Decompress profile and inspect all anti-cheat flags deeply
         if (profileRes.status === 200) {
-          const json = await profileRes.json().catch(() => null);
+          const json = errJson;
           const decompressed = decompressProfileIfCompressed(json);
           const p = decompressed || {};
           const d = json?.d?.data || json?.d || json;
@@ -2898,7 +3957,7 @@ class CarXClient {
     }
   }
 
-  // Optimized: fire both upload URLs in parallel, return first success (with binary GZIP Base64 compression)
+  // Exact _upload flow from Python Nexus-X v2.0 (v76 crash guards + normalise + true LE len + playerDataVersion envelope)
   static async uploadProfile(
     token: string,
     profile: any,
@@ -2909,42 +3968,6 @@ class CarXClient {
     deviceId?: string,
     uniqueId?: string
   ) {
-    const headers: Record<string, string> = {
-      ...DEFAULT_HEADERS,
-      "Authorization": fToken(token)
-    };
-
-    if (deviceId) {
-      headers["Device-Id"] = deviceId;
-      headers["X-Device-Id"] = deviceId;
-    }
-    if (uniqueId) {
-      headers["Unique-Id"] = uniqueId;
-      headers["X-Unique-Id"] = uniqueId;
-      headers["Unip-Id"] = uniqueId;
-      headers["X-Unip-Id"] = uniqueId;
-      headers["UnipId"] = uniqueId;
-      headers["X-UnipId"] = uniqueId;
-    }
-
-    if (getResponse) {
-      let profileVer: string | null = null;
-      let xVer: string | null = null;
-      if (getResponse.headers) {
-        if (typeof getResponse.headers.get === "function") {
-          profileVer = getResponse.headers.get("X-Profile-Version") || getResponse.headers.get("x-profile-version");
-          xVer = getResponse.headers.get("X-Version") || getResponse.headers.get("x-version");
-        } else if (typeof getResponse.headers === "object") {
-          profileVer = getResponse.headers["X-Profile-Version"] || getResponse.headers["x-profile-version"];
-          xVer = getResponse.headers["X-Version"] || getResponse.headers["x-version"];
-        }
-      }
-      headers["X-Profile-Version"] = profileVer || "1";
-      if (xVer) headers["X-Version"] = xVer;
-    } else {
-      headers["X-Profile-Version"] = "1";
-    }
-
     let payload = profile;
     for (let depth = 0; depth < 5; depth++) {
       if (payload && typeof payload === "object" && !Array.isArray(payload)) {
@@ -2967,68 +3990,72 @@ class CarXClient {
       return { success: false, response: null, message: "Save validation error: profile payload is empty or invalid." };
     }
 
-    // Strip any stale compressed_data so the JSON we compress contains fresh values
-    if (payload.compressed_data) delete payload.compressed_data;
+    // Strip any stale compressed_data
+    delete payload.compressed_data;
     if (payload.d?.compressed_data) delete payload.d.compressed_data;
     if (payload.data?.compressed_data) delete payload.data.compressed_data;
 
-    // Binary GZIP Compression matching CarX client 1:1
+    // 1.24.0 crash guard #1: heal escaped ids (`<x>_u0441` / `\u0441`)
+    try { repairEscapedIdsV76(payload); } catch (ex: any) {
+      console.log(`[v76] escaped-id repair failed: ${ex?.message || ex}`);
+    }
+    // 1.24.0 loading-screen guard: drop cars with no 1.24.0 descriptor (`nissansilvias14`, etc.)
+    try { dropBannedCarsV76(payload); } catch (ex: any) {
+      console.log(`[v76] banned-car filter failed: ${ex?.message || ex}`);
+    }
+    // 1.24.0 crash guard #2: drop unknown part ids if ids_124.json is loaded
+    try { dropUnknownPartsV76(payload); } catch (ex: any) {
+      console.log(`[v76] part guard failed: ${ex?.message || ex}`);
+    }
+    // Dealership 2.0 crash fix: rebuild car_models 1:1 from owned cars
+    try { syncCarModelsV76(payload); } catch {}
+    // 1.24.0 schema guard: force exact v76 shape before upload
+    try {
+      payload.data_version = PLAYER_DATA_VERSION;
+      toV76(payload);
+    } catch (ex: any) {
+      console.log(`[v76] normalise failed, uploading anyway: ${ex?.message || ex}`);
+    }
+
     let compressedB64 = "";
     try {
       compressedB64 = compressProfileToBinaryBase64(payload);
     } catch (e: any) {
-      console.warn(`[UPLOAD PROFILE] GZIP compression failed: ${e?.message}`);
+      return { success: false, response: null, message: "Save compression failed: " + (e?.message || e) };
     }
 
-    if (!compressedB64) {
-      return { success: false, response: null, message: "Save compression failed. Refusing to upload malformed save." };
-    }
+    const clean = CarXClient.cleanToken(token);
+    const headers = await CarXClient.getSyncHeaders(clean, deviceId);
+    const bodyStr = JSON.stringify({
+      compressed_data: compressedB64,
+      playerDataVersion: PLAYER_DATA_VERSION
+    });
 
-    const compressedPayloadObj = { compressed_data: compressedB64 };
-    const bodyStr = JSON.stringify(compressedPayloadObj);
-    headers["Content-Length"] = String(Buffer.byteLength(bodyStr, "utf-8"));
-
-    const tryUpload = async (url: string): Promise<{ success: boolean; response: any; message?: string } | null> => {
+    try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
-      try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers,
-          body: bodyStr,
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        const respText = await res.text().catch(() => "");
-        if (res.status === 200 || res.status === 201 || res.status === 204) {
-          return { success: true, response: res };
-        }
-        return { success: false, response: res, message: respText };
-      } catch (e: any) {
-        clearTimeout(timeoutId);
-        return null;
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      const res = await fetch(`${GAME_BASE_URL}/profiles`, {
+        method: "POST",
+        headers,
+        body: bodyStr,
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+
+      const respText = await res.text().catch(() => "");
+      let d: any = null;
+      try { d = JSON.parse(respText); } catch {}
+
+      if (isBanBody(res.status, respText, d)) {
+        CarXClient.setBanHit(clean, true, headers["X-DEVICE-ID"]);
+        return { success: false, response: res, status: res.status, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
       }
-    };
 
-    // Pacing delay (1.2s) between get and upload so CarX server version-lock has expired
-    await new Promise(r => setTimeout(r, 1200));
-
-    // Try primary profiles URL first sequentially
-    const res1 = await tryUpload(`${GAME_BASE_URL}/profiles`);
-    if (res1 && res1.success) return res1;
-
-    // Fallback to numeric user URL if available
-    if (userId) {
-      const cleanUser = typeof userId === "string" ? userId.trim() : String(userId);
-      const numericId = cleanUser.replace(/\D/g, "");
-      if (numericId && numericId.length >= 6) {
-        await new Promise(r => setTimeout(r, 1000));
-        const res2 = await tryUpload(`${GAME_BASE_URL}/profiles/${numericId}`);
-        if (res2 && res2.success) return res2;
-      }
+      const ok = Boolean((d && (d.e === undefined || d.e === null) && d.d !== undefined && d.d !== null) || ((res.status === 200 || res.status === 201 || res.status === 204) && !d?.e));
+      return { success: ok, response: res, status: res.status, message: ok ? "OK" : (d?.e?.message || respText || `HTTP ${res.status}`) };
+    } catch (e: any) {
+      return { success: false, response: null, message: e?.message || "Save upload failed." };
     }
-
-    return res1 || { success: false, response: null, message: "Save upload failed." };
   }
 
   static async botRegisterDevice(deviceId: string) {
@@ -3036,8 +4063,10 @@ class CarXClient {
       await fetch(`${BASE_URL}/register_device`, {
         method: "POST",
         headers: {
-          "User-Agent": "UnityPlayer/6000.0.64f1 (UnityWebRequest/1.0, libcurl/8.10.1-DEV)",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          "X-DEVICE-MODEL": "SM-S928B",
+          "X-OS-VERSION": "34",
+          "X-GAME-VERSION": GAME_VERSION
         },
         body: JSON.stringify({
           deviceId,
@@ -3049,41 +4078,13 @@ class CarXClient {
   }
 
   static async botLogin(email: string, pass: string, customDeviceId?: string): Promise<{ success: boolean; token?: string; carxId?: string; message?: string }> {
-    const deviceId = (customDeviceId || crypto.randomUUID().replace(/-/g, "")).slice(0, 32);
-    const headers = {
-      "User-Agent": "UnityPlayer/6000.0.64f1 (UnityWebRequest/1.0, libcurl/8.10.1-DEV)",
-      "Accept": "application/json",
-      "Content-Type": "application/x-www-form-urlencoded"
+    const authRes = await CarXClient.authenticate("login", email, pass, customDeviceId);
+    return {
+      success: authRes.success,
+      token: authRes.token,
+      carxId: authRes.userId ? String(authRes.userId) : undefined,
+      message: authRes.message
     };
-    const body = new URLSearchParams({
-      deviceId,
-      deviceUniqueId: deviceId,
-      username: email,
-      password: pass,
-      project: "STREET"
-    }).toString();
-
-    try {
-      const r = await fetch(`${BASE_URL}/login`, {
-        method: "POST",
-        headers,
-        body
-      });
-      if (r.status === 200) {
-        const json = await r.json().catch(() => ({}));
-        const d = json.d || json;
-        return { success: true, token: d.token, carxId: d.carxId || d.carx_id };
-      }
-      const errText = await r.text().catch(() => "");
-      let errMsg = errText;
-      try {
-        const j = JSON.parse(errText);
-        errMsg = (j.e && j.e.message) || j.message || errText;
-      } catch {}
-      return { success: false, message: errMsg || `HTTP ${r.status}` };
-    } catch (e: any) {
-      return { success: false, message: e.message || "Failed to connect to CarX login" };
-    }
   }
 
   static async deleteAnonymous(email: string, pass: string, deviceId?: string) {
@@ -3288,25 +4289,11 @@ class CarXClient {
     let rawEnvelope: any = null;
 
     if (activeToken) {
-      console.log(`[REBUILD] Step 1: Downloading profile envelope from ${GAME_BASE_URL}/profiles...`);
+      console.log(`[REBUILD] Step 1: Downloading profile via v76 session/profile sync...`);
       try {
-        const getHeaders = {
-          "User-Agent": "UnityPlayer/6000.0.64f1 (UnityWebRequest/1.0, libcurl/8.10.1-DEV)",
-          "Accept": "application/json",
-          "Authorization": fToken(activeToken),
-          "x-token": activeToken.replace(/^Bearer\s+/i, ""),
-          "X-Device-Id": deviceId,
-          "X-CarX-Id": activeCarxId || ""
-        };
-        const getRes = await fetch(`${GAME_BASE_URL}/profiles`, {
-          method: "GET",
-          headers: getHeaders
-        });
-        if (getRes.status === 200) {
-          rawEnvelope = await getRes.json().catch(() => null);
-          if (rawEnvelope) {
-            preservedProfile = decompressProfileIfCompressed(rawEnvelope);
-          }
+        const gp = await CarXClient.getProfile(activeToken, activeCarxId, deviceId, uniqueId);
+        if (gp?.profile) {
+          preservedProfile = gp.profile;
         }
       } catch (e: any) {
         console.warn(`[REBUILD] Step 1: Failed to fetch profile via standard endpoint:`, e.message);
@@ -5359,16 +6346,22 @@ app.post(["/api/carx/register", "/carx/register"], authMiddleware, async (req, r
   }
 
   if (result.success) {
-    // 🤖 EXACTLY LIKE THE BOT: Inject the starter blueprint save right away!
+    // Exact Python do_make_account flow: _session -> _get_profile check -> _build_fresh_profile + _ensure + _upload (v76 tutorial skipped)
     try {
-      const blueprint = getBotBlueprint();
-      if (blueprint && result.token) {
-        console.log(`[REGISTER] 💾 Injecting bot blueprint profile for ${email}...`);
-        const saveRes = await CarXClient.saveProfile(result.token, blueprint);
-        console.log(`[REGISTER] Blueprint injection result for ${email}:`, saveRes.success ? "✅ OK" : `❌ ${saveRes.message}`);
+      if (result.token) {
+        const nickname = typeof req.body?.nickname === "string" && req.body.nickname.trim() ? req.body.nickname.trim() : "NexusX";
+        await CarXClient.createSession(result.token, result.deviceId);
+        const existingCheck = await CarXClient.getProfile(result.token, result.userId, result.deviceId, result.uniqueId);
+        if (!existingCheck?.profile) {
+          const customBp = _dbCache?.custom_blueprint_string ? decompressData(_dbCache.custom_blueprint_string) : null;
+          const fresh = ensureProfileV76(customBp || buildFreshProfile(nickname));
+          console.log(`[REGISTER] 💾 Uploading v76 fresh tutorial-skipped profile for ${email}...`);
+          const saveRes = await CarXClient.uploadProfile(result.token, fresh, result.userId, undefined, true, false, result.deviceId, result.uniqueId);
+          console.log(`[REGISTER] Fresh v76 profile upload for ${email}:`, saveRes.success ? "✅ OK" : `❌ ${saveRes.message}`);
+        }
       }
     } catch (e: any) {
-      console.error("[REGISTER] Failed to inject blueprint save:", e.message || e);
+      console.error("[REGISTER] Failed to upload fresh v76 profile:", e.message || e);
     }
 
     try {
@@ -5737,128 +6730,49 @@ app.post(["/api/carx/unblock", "/carx/unblock"], authMiddleware, async (req, res
   }
 });
 
-// Exact Python Bot Map Unlock Executor
-async function executePythonMapUnlock(rawToken: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
-  const token = rawToken.startsWith("Bearer ") ? rawToken.slice(7).trim() : rawToken.trim();
-  const pyScript = path.join(process.cwd(), "bot_map_unlock.py");
-
-  // Attempt 1: Execute bot_map_unlock.py directly with Python (try python3, then python)
-  const runPy = (cmd: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> => {
-    return new Promise((resolve) => {
-      execFile(cmd, [pyScript, token], { maxBuffer: 50 * 1024 * 1024, timeout: 65000 }, (error, stdout, stderr) => {
-        if (error) {
-          return resolve({ success: false, message: stderr || error.message });
-        }
-        try {
-          const out = stdout.trim();
-          const lastJsonLine = out.split("\n").filter(l => l.trim().startsWith("{")).pop();
-          if (lastJsonLine) {
-            return resolve(JSON.parse(lastJsonLine));
-          }
-          return resolve(JSON.parse(out));
-        } catch (err: any) {
-          return resolve({ success: false, message: stdout || err.message });
-        }
-      });
-    });
-  };
-
-  let res = await runPy("python3");
-  if (!res || !res.success) {
-    res = await runPy("python");
-  }
-  if (res && res.success) {
-    return res;
-  }
-
-  // Attempt 2: Exact 1:1 replica of python bot logic in Node with 2s pacing delay
-  console.log("[MAP INJECT] Python runner fallback: executing direct 1:1 replica with pacing delay...");
+// ── Core Map Unlock Pipeline (Python Nexus-X v76 sync flow) ──────────────────
+export async function executePythonMapUnlock(rawToken: string, userId?: string, deviceId?: string, uniqueId?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  const token = CarXClient.cleanToken(rawToken);
+  console.log(`[MAP INJECT] Using v76 session/profile sync for map unlock...`);
   try {
-    const userAgent = "UnityPlayer/6000.0.64f1 (UnityWebRequest/1.0, libcurl/8.10.1-DEV)";
-    const profileUrl = "https://street-prod.carx-online.com/str/v1/client/profiles";
-
-    const getRes = await fetch(profileUrl, {
-      method: "GET",
-      headers: {
-        "User-Agent": userAgent,
-        "Accept": "application/json",
-        "Authorization": `Bearer ${token}`
-      }
-    });
-
-    if (getRes.status !== 200) {
-      return { success: false, message: `HTTP ${getRes.status}` };
+    const download = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
+    if (!download.success || !download.profile) {
+      return { success: false, message: download.message || "Failed to download profile from CarX server." };
     }
 
-    const jsonRes: any = await getRes.json();
-    const dataObj = jsonRes?.d?.data || jsonRes?.data;
-    const compressed = dataObj?.compressed_data;
-    if (!compressed) {
-      return { success: false, message: "No profile data returned from CarX" };
+    let profile = unlockMapsUltimate(download.profile);
+    profile = ensureProfileV76(profile);
+
+    const upload = await CarXClient.uploadProfile(
+      token,
+      profile,
+      userId,
+      download.response,
+      download.isWrappedInD,
+      download.isWrappedInData,
+      deviceId,
+      uniqueId
+    );
+
+    if (upload.success) {
+      return { success: true, message: "✅ Done.", profile, stats: extractProfileStats(profile, false) };
     }
-
-    const raw = Buffer.from(compressed, "base64");
-    const decompressedJson = zlib.gunzipSync(raw.subarray(4)).toString("utf-8");
-    let profile = JSON.parse(decompressedJson);
-
-    profile = unlockMapsUltimate(profile);
-
-    // Pacing delay (2 seconds) so CarX server doesn't flag rapid sequential writes
-    await new Promise(r => setTimeout(r, 2000));
-
-    const rawOut = Buffer.from(JSON.stringify(profile), "utf-8");
-    const gz = zlib.gzipSync(rawOut);
-    const lenBuf = Buffer.alloc(4);
-    lenBuf.writeUInt32LE(rawOut.length, 0);
-    const b64 = Buffer.concat([lenBuf, gz]).toString("base64");
-
-    let saved = false;
-    let lastErr = "Save failed";
-    for (let attempt = 0; attempt < 5; attempt++) {
-      try {
-        const postRes = await fetch(profileUrl, {
-          method: "POST",
-          headers: {
-            "User-Agent": userAgent,
-            "Accept": "application/json",
-            "Authorization": `Bearer ${token}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ compressed_data: b64 })
-        });
-        if (postRes.status === 200) {
-          saved = true;
-          break;
-        }
-        lastErr = `HTTP ${postRes.status}`;
-        await new Promise(r => setTimeout(r, 2000));
-      } catch (err: any) {
-        lastErr = err?.message || "Connection error";
-        await new Promise(r => setTimeout(r, 2000));
-      }
-    }
-
-    if (saved) {
-      return { success: true, message: "✅ Done.", profile };
-    }
-    return { success: false, message: `❌ Save failed: ${lastErr}` };
+    return { success: false, message: `❌ Save failed: ${upload.message || "Upload error"}` };
   } catch (e: any) {
     return { success: false, message: e?.message || "Map unlock failed" };
   }
 }
 
-
-// ── Core Map Unlock Pipeline (Python runner + bulletproof CarXClient fallback) ──
 export async function handleMapUnlockCore(token: string, userId?: string, deviceId?: string, uniqueId?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
   console.log(`[MAP INJECT] Starting map unlock for token...`);
-  return await executePythonMapUnlock(token);
+  return await executePythonMapUnlock(token, userId, deviceId, uniqueId);
 }
 
 // ── Core Clubs Unlock Pipeline ─────────────────────────────────────────────
 export async function handleClubsUnlockCore(token: string, userId?: string, deviceId?: string, uniqueId?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
   console.log(`[CLUBS INJECT] Starting clubs unlock for token...`);
   try {
-    const download = await CarXClient.getProfile(token, deviceId, uniqueId);
+    const download = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
     if (!download.success || !download.profile) {
       return { success: false, message: download.message || "Failed to download profile from CarX server." };
     }
@@ -7214,7 +8128,7 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
             job.logs.push(`  └─ ✅ Injected Profile [OK] for ${email}`);
             job.results.push({ email, password: pass, status: "success", user_id: userId });
           } else {
-            const errText = upload.response ? await upload.response.text() : "No server response";
+            const errText = upload.message || "No server response";
             job.logs.push(`  └─ ❌ Injection Failed for ${email}: ${errText}`);
             job.results.push({ email, status: "failed", message: errText });
           }
