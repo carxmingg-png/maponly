@@ -79,10 +79,10 @@ function getKeysFilePath() {
 
 const MAX_CASH = Number.MAX_SAFE_INTEGER;
 const MAX_GOLD = Number.MAX_SAFE_INTEGER;
-const MAX_EXP = 93060;
+const MAX_EXP = 999999999;
 
 function calculateLevelFromExp(exp: number): number {
-  if (exp <= 0) return 1;
+  if (exp <= 0) return 0;
   if (exp >= 93060) return 50;
   // Quadratic progression formula: Level = Math.floor(Math.sqrt(exp / 37.224))
   const lvl = Math.floor(Math.sqrt(exp / 37.224));
@@ -3075,22 +3075,18 @@ export function implantCarsFromBot(profile: any, carsToAdd: Record<string, any>)
   return { profile, added };
 }
 
-// ── Bot.py Inject Currency Function (Safe Incremental Step) ───────────────────
-export function injectCurrencyFromBot(profile: any, silver = 1000, gold = 1000, xp = 100): any {
-  if (!profile.resources) {
+// ── Bot.py Inject Currency Function (1:1 parity with WORKINGBOT.py inject_currency) ──
+export function injectCurrencyFromBot(profile: any, silver = 50000000, gold = 9999, xp = 999999): any {
+  if (!profile.resources || typeof profile.resources !== "object") {
     profile.resources = {};
   }
-  const currentSoft = Number(profile.resources.soft?.amount ?? 0) || 0;
-  const currentHard = Number(profile.resources.hard?.amount ?? 0) || 0;
-  const currentExp = Number(profile.resources.experience?.amount ?? 0) || 0;
+  const safeSoft = Math.min(RESOURCE_INT32_SAFE_MAX, Math.max(0, Math.floor(Number(silver) || 0)));
+  const safeHard = Math.min(RESOURCE_INT32_SAFE_MAX, Math.max(0, Math.floor(Number(gold) || 0)));
+  const safeExp = Math.min(RESOURCE_INT32_SAFE_MAX, Math.max(0, Math.floor(Number(xp) || 0)));
 
-  const newSoft = Math.min(2140000000, currentSoft + silver);
-  const newHard = Math.min(2140000000, currentHard + gold);
-  const newExp = currentExp + xp;
-
-  profile.resources.soft = { amount: newSoft };
-  profile.resources.hard = { amount: newHard };
-  profile.resources.experience = { award_index: calculateLevelFromExp(newExp) || 1, amount: newExp };
+  profile.resources.soft = { amount: safeSoft };
+  profile.resources.hard = { amount: safeHard };
+  profile.resources.experience = { amount: safeExp };
   for (const key of ["battle_pass_points", "battle_pass_resource", "event_points", "ep", "bp"]) {
     profile.resources[key] = { amount: 999999 };
   }
@@ -3209,21 +3205,7 @@ export function extractProfileStats(profile: any, debug = false) {
   if (!gold && profile.player) gold = profile.player.gold ?? profile.player.hard_currency ?? profile.player.hard ?? 0;
   gold = typeof gold === "string" ? parseInt(gold, 10) || 0 : Number(gold) || 0;
 
-  // Level - try EVERY possible path
-  let level = 1;
-  if (res) {
-    level = res.experience?.award_index ?? res.experience?.level ?? res.level ?? res.award_index ?? 1;
-    // Handle case where experience is a number directly
-    if (level === 1 && typeof res.experience === "number") level = 1;
-  }
-  if (level === 1) level = profile.level ?? profile.player_level ?? profile.playerLevel ?? profile.award_index ?? profile.level_index ?? 1;
-  if (level === 1 && profile.profile) level = profile.profile.level ?? profile.profile.player_level ?? profile.profile.award_index ?? 1;
-  if (level === 1 && profile.data) level = profile.data.level ?? profile.data.player_level ?? 1;
-  if (level === 1 && profile.profileData) level = profile.profileData.level ?? profile.profileData.player_level ?? 1;
-  if (level === 1 && profile.player) level = profile.player.level ?? profile.player.player_level ?? 1;
-  level = typeof level === "string" ? parseInt(level, 10) || 1 : Number(level) || 1;
-
-  // EXP - try EVERY possible path
+  // EXP - extract first so level accurately reflects real XP (v76 forces award_index=48 even when XP=0)
   let exp = 0;
   if (res) {
     exp = res.experience?.amount ?? res.experience?.xp ?? res.exp ?? res.experience_amount ?? 0;
@@ -3237,6 +3219,9 @@ export function extractProfileStats(profile: any, debug = false) {
   if (!exp && profile.profileData) exp = profile.profileData.exp ?? profile.profileData.experience ?? 0;
   if (!exp && profile.player) exp = profile.player.exp ?? profile.player.experience ?? 0;
   exp = typeof exp === "string" ? parseInt(exp, 10) || 0 : Number(exp) || 0;
+
+  // Derive exact level directly from EXP (0 when EXP is 0, 1..50 as EXP grows)
+  const level = exp <= 0 ? 0 : calculateLevelFromExp(exp);
 
   // Name - try many paths including nested profile.profile
   const name = profile.name || profile.nickname || profile.username || profile.display_name
@@ -3477,10 +3462,10 @@ class CarXClient {
     const clean = CarXClient.cleanToken(token);
     let entry = CarXClient.sessionCache.get(clean);
     if (!entry || (!entry.sid && !entry.banHit)) {
-      await CarXClient.createSession(clean, customDeviceId);
+      await CarXClient.createSession(clean, entry?.deviceId || customDeviceId);
       entry = CarXClient.sessionCache.get(clean);
     }
-    const devId = customDeviceId || entry?.deviceId || crypto.randomUUID();
+    const devId = entry?.deviceId || customDeviceId || crypto.randomUUID();
     const sid = entry?.sid || crypto.randomUUID();
     return {
       "Content-Type": "application/json",
@@ -6338,6 +6323,10 @@ app.post(["/api/carx/login", "/carx/login"], authMiddleware, async (req, res) =>
   }
 
   const result = await CarXClient.authenticate("login", email, password, deviceId, uniqueId);
+  if (result.success && result.token) {
+    // Explicitly mint street-prod session right after login (1:1 with WORKINGBOT.py execute_login)
+    await CarXClient.createSession(result.token, result.deviceId);
+  }
   await CarXClient.fetchAndAttachProfileStats(result);
   res.json(result);
 });
@@ -6445,10 +6434,10 @@ app.post(["/api/carx/profile", "/carx/profile"], authMiddleware, async (req, res
     ]);
     const { profile, response } = profileResult;
 
-    if (!authState) {
+    if (!authState && !profile) {
       return res.json({
         success: false,
-        message: "Session expired (logged into another device/game). Please reconnect your account."
+        message: profileResult.message || "Session expired (logged into another device/game). Please reconnect your account."
       });
     }
     
@@ -6777,11 +6766,15 @@ export async function executePythonMapUnlock(rawToken: string, userId?: string, 
   console.log(`[MAP INJECT] Using v76 session/profile sync for map unlock...`);
   try {
     const download = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
-    if (!download.success || !download.profile) {
+    let baseProfile = download.profile;
+    if (!baseProfile && download.message === "No profile found") {
+      baseProfile = ensureProfileV76(buildFreshProfile("NexusX"));
+    }
+    if (!baseProfile) {
       return { success: false, message: download.message || "Failed to download profile from CarX server." };
     }
 
-    let profile = unlockMapsUltimate(download.profile);
+    let profile = unlockMapsUltimate(baseProfile);
     profile = ensureProfileV76(profile);
 
     const upload = await CarXClient.uploadProfile(
@@ -7066,7 +7059,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     if (!cashParsed.ok) return res.status(400).json({ success: false, message: cashParsed.message });
     const goldParsed = parseResourceValue(req.body.gold, 0, MAX_GOLD, "gold");
     if (!goldParsed.ok) return res.status(400).json({ success: false, message: goldParsed.message });
-    const expParsed = parseResourceValue(req.body.exp, 1, MAX_EXP, "exp");
+    const expParsed = parseResourceValue(req.body.exp, 0, MAX_EXP, "exp");
     if (!expParsed.ok) return res.status(400).json({ success: false, message: expParsed.message });
 
     customResourceParsed = { cash: cashParsed, gold: goldParsed, exp: expParsed };
@@ -7204,7 +7197,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       "cash", "gold", "exp", "level", "unlock_clubs", "get_all_cars",
       "custom_resource", "safe_repair", "unlock_profile_style", "inject_car",
       "inject_cars", "inject_random_cars", "battlepass", "custom_ep", "streetpass_ep",
-      "inject_max", "inject_med", "currency_max", "currency_med",
+      "inject_max", "inject_med", "currency_max", "currency_med", "inject_step", "currency_step",
       "add_cars_all", "add_cars_50", "add_cars_random", "menu_sp", "restore", "menu_restore",
       "inject_custom_fleet", "custom_fleet",
       "inject_custom_treasury", "inject_custom_real_estate", "inject_custom_vanity",
@@ -7276,12 +7269,18 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         if (get_all_cars) successMsg += " (All Cars Injected)";
         if (unlock_streetpass) successMsg += " (StreetPass Activated)";
         if (inject_ep) successMsg += " (EP Point loops sent)";
-      } else if (service_type === "inject_max" || service_type === "currency_max" || service_type === "inject_step" || service_type === "currency_step") {
-        modified = modifyProfile(profile, { cash: 1000, gold: 1000, exp: 100 }, userId);
-        successMsg = "✅ Safe Step Currency added (+1,000 Cash, +1,000 Gold, +100 EXP safely)!";
+      } else if (service_type === "inject_max" || service_type === "currency_max") {
+        modified = injectCurrencyFromBot(profile, 50000000, 9999, 999999);
+        successMsg = "✅ Max Currency injected (50,000,000 Silver · 9,999 Gold · 999,999 XP)!";
       } else if (service_type === "inject_med" || service_type === "currency_med") {
-        modified = modifyProfile(profile, { cash: 1000, gold: 1000, exp: 100 }, userId);
-        successMsg = "✅ Safe Step Currency added (+1,000 Cash, +1,000 Gold, +100 EXP safely)!";
+        modified = injectCurrencyFromBot(profile, 10000000, 5000, 100000);
+        successMsg = "✅ Medium Currency injected (10,000,000 Silver · 5,000 Gold · 100,000 XP)!";
+      } else if (service_type === "inject_step" || service_type === "currency_step") {
+        const curSoft = Number(profile.resources?.soft?.amount ?? 0) || 0;
+        const curHard = Number(profile.resources?.hard?.amount ?? 0) || 0;
+        const curExp = Number(profile.resources?.experience?.amount ?? 0) || 0;
+        modified = injectCurrencyFromBot(profile, curSoft + 1000, curHard + 1000, curExp + 100);
+        successMsg = "✅ Safe Step Currency added (+1,000 Cash, +1,000 Gold, +100 EXP)!";
       } else if (service_type === "unlock_clubs") {
         modified = modifyProfile(profile, {
           unlock_clubs: true
@@ -7451,18 +7450,24 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
           return res.status(400).json({ success: false, message: "Invalid custom resource payload." });
         }
         const { cash: cashParsed, gold: goldParsed, exp: expParsed } = customResourceParsed;
-        const addCash = cashParsed.value !== null && cashParsed.value !== undefined ? cashParsed.value : 0;
-        const addGold = goldParsed.value !== null && goldParsed.value !== undefined ? goldParsed.value : 0;
-        const addExp = expParsed.value !== null && expParsed.value !== undefined ? expParsed.value : 0;
-        modified = modifyProfile(profile, {
-          cash: addCash,
-          gold: addGold,
-          exp: addExp,
-          unlock_houses,
-          unlock_clubs,
-          get_all_cars
-        }, userId);
-        successMsg = `✅ Safely added +${addCash.toLocaleString()} Cash, +${addGold.toLocaleString()} Gold, +${addExp.toLocaleString()} EXP!`;
+        const curSoft = Number(profile.resources?.soft?.amount ?? 0) || 0;
+        const curHard = Number(profile.resources?.hard?.amount ?? 0) || 0;
+        const curExp = Number(profile.resources?.experience?.amount ?? 0) || 0;
+        const overwrite = req.body.overwrite_resources !== false;
+        const finalCash = cashParsed.value !== null && cashParsed.value !== undefined
+          ? (overwrite ? cashParsed.value : curSoft + cashParsed.value)
+          : curSoft;
+        const finalGold = goldParsed.value !== null && goldParsed.value !== undefined
+          ? (overwrite ? goldParsed.value : curHard + goldParsed.value)
+          : curHard;
+        const finalExp = expParsed.value !== null && expParsed.value !== undefined
+          ? (overwrite ? expParsed.value : curExp + expParsed.value)
+          : curExp;
+        modified = injectCurrencyFromBot(profile, finalCash, finalGold, finalExp);
+        if (unlock_houses || unlock_clubs || get_all_cars) {
+          modified = modifyProfile(modified, { unlock_houses, unlock_clubs, get_all_cars }, userId);
+        }
+        successMsg = `✅ Currency updated: ${finalCash.toLocaleString()} Silver · ${finalGold.toLocaleString()} Gold · ${finalExp.toLocaleString()} XP!`;
         if (unlock_houses) successMsg += " (All Houses Unlocked)";
         if (unlock_streetpass) successMsg += " (StreetPass Activated)";
         if (inject_ep) successMsg += " (EP Point loops sent)";
@@ -8166,7 +8171,7 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
             profileMods.frame = `frame_${randIdx}`;
           }
 
-          const modified = modifyProfile(profile || PROFILE_TEMPLATE, profileMods, userId);
+          const modified = modifyProfile(profile || ensureProfileV76(buildFreshProfile("NexusX")), profileMods, userId);
 
           // Set quest completion
           if (unlock_all !== false || !profile) {

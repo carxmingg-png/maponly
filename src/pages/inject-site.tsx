@@ -271,8 +271,8 @@ function BatchForm({ userToken }: { userToken: string }) {
   };
 
   return (
-    <div className="cyber-card rounded-3xl p-6 space-y-4 border border-zinc-800">
-      <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+    <div className="cyber-card rounded-3xl p-4 sm:p-6 space-y-4 border border-zinc-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-800/80">
         <div className="flex items-center gap-2">
           <span className="text-xl">⚡</span>
           <div>
@@ -312,7 +312,7 @@ function BatchForm({ userToken }: { userToken: string }) {
         <p className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
           <span>🚗</span> Garage Vehicle Package
         </p>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {CAR_MODES.map(({ v, l, sub }) => (
             <button
               key={v}
@@ -658,12 +658,12 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
   if (mode === "bulk") {
     return (
       <div>
-        <div className="flex gap-1.5 p-1.5 bg-black/60 rounded-2xl mb-4 border border-zinc-800">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 p-1.5 bg-black/60 rounded-2xl mb-4 border border-zinc-800">
           {(["login", "register", "rebuild", "delete", "bulk"] as const).map((m) => (
             <button
               key={m}
               onClick={() => handleModeChange(m)}
-              className={`flex items-center gap-1.5 flex-1 justify-center py-2.5 rounded-xl text-xs font-gaming font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              className={`flex items-center gap-1 justify-center py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold uppercase tracking-wider transition-all cursor-pointer ${
                 mode === m
                   ? (m === "delete"
                       ? "bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]"
@@ -684,14 +684,14 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
   }
 
   return (
-    <div className="cyber-card rounded-3xl p-6 sm:p-7 border border-zinc-800 space-y-5">
+    <div className="cyber-card rounded-3xl p-4 sm:p-7 border border-zinc-800 space-y-5">
       {/* Mode Navigation Tabs */}
-      <div className="flex gap-1.5 p-1.5 bg-black/70 rounded-2xl border border-zinc-800/80">
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 p-1.5 bg-black/70 rounded-2xl border border-zinc-800/80">
         {(["login", "register", "rebuild", "delete", "bulk"] as const).map((m) => (
           <button
             key={m}
             onClick={() => handleModeChange(m)}
-            className={`flex items-center gap-1.5 flex-1 justify-center py-2.5 rounded-xl text-xs font-gaming font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`flex items-center gap-1 justify-center py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold uppercase tracking-wider transition-all cursor-pointer ${
               mode === m
                 ? (m === "delete"
                     ? "bg-red-600 text-white shadow-[0_0_20px_rgba(239,68,68,0.5)] border border-red-400/50"
@@ -929,10 +929,10 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [profile, setProfile] = useState<ProfileStats | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
 
-  const [currencyPreset, setCurrencyPreset] = useState<string>("step");
-  const [customSilver, setCustomSilver] = useState("1000");
-  const [customGold, setCustomGold] = useState("1000");
-  const [customXp, setCustomXp] = useState("100");
+  const [currencyPreset, setCurrencyPreset] = useState<string>("max");
+  const [customSilver, setCustomSilver] = useState("50000000");
+  const [customGold, setCustomGold] = useState("9999");
+  const [customXp, setCustomXp] = useState("999999");
 
   const [carsMode, setCarsMode] = useState<string>(CarsInjectInputMode.all);
   const [customCarCount, setCustomCarCount] = useState("50");
@@ -1069,7 +1069,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             silver: d.stats.cash !== undefined ? d.stats.cash : 0,
             gold: d.stats.gold !== undefined ? d.stats.gold : 0,
             xp: d.stats.exp !== undefined ? d.stats.exp : 0,
-            level: d.stats.level || 1,
+            level: d.stats.level !== undefined ? d.stats.level : 0,
             cars: d.stats.cars || d.stats.cars_count || 0,
             clubs_count: d.stats.clubs_count || 0,
             real_estates_count: d.stats.real_estates_count || 0,
@@ -1109,8 +1109,18 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const injectCurrency = useInjectCurrency({
     mutation: {
-      onSuccess: (d) => {
+      onSuccess: (d: any) => {
         setResults(r => ({ ...r, currency: { ok: true, msg: d.message || "Done" } }));
+        if (d.stats) {
+          setProfile(p => p ? ({
+            ...p,
+            silver: d.stats.cash !== undefined ? d.stats.cash : p.silver,
+            gold: d.stats.gold !== undefined ? d.stats.gold : p.gold,
+            xp: d.stats.exp !== undefined ? d.stats.exp : p.xp,
+            level: d.stats.level !== undefined ? d.stats.level : p.level,
+          }) : null);
+        }
+        toast({ title: "Currency Injected!", description: d.message || "Resources updated on CarX server." });
         fetchProfile();
       },
       onError: (err) => {
@@ -1423,27 +1433,39 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const handleInjectCurrency = (forced?: { service_type?: string; cash?: number; gold?: number; exp?: number }) => {
     let service = "custom_resource";
-    let cashVal = 1000;
-    let goldVal = 1000;
-    let expVal = 100;
+    let cashVal = 50000000;
+    let goldVal = 9999;
+    let expVal = 999999;
+    let overwriteResources = true;
 
     if (forced) {
       if (forced.service_type) service = forced.service_type;
       cashVal = forced.cash !== undefined ? forced.cash : 0;
       goldVal = forced.gold !== undefined ? forced.gold : 0;
       expVal = forced.exp !== undefined ? forced.exp : 0;
+      overwriteResources = false;
     } else if (currencyPreset === CurrencyInputPreset.custom) {
+      service = "custom_resource";
       cashVal = Number(customSilver) || 0;
       goldVal = Number(customGold) || 0;
       expVal = Number(customXp) || 0;
-    } else if (currencyPreset === "step" || currencyPreset === CurrencyInputPreset.safe || currencyPreset === CurrencyInputPreset.max) {
+      overwriteResources = true;
+    } else if (currencyPreset === "max" || currencyPreset === CurrencyInputPreset.max) {
+      service = "inject_max";
+      cashVal = 50000000;
+      goldVal = 9999;
+      expVal = 999999;
+    } else if (currencyPreset === "medium" || currencyPreset === CurrencyInputPreset.medium) {
+      service = "inject_med";
+      cashVal = 10000000;
+      goldVal = 5000;
+      expVal = 100000;
+    } else {
+      service = "inject_step";
       cashVal = 1000;
       goldVal = 1000;
       expVal = 100;
-    } else if (currencyPreset === CurrencyInputPreset.medium || currencyPreset === "medium") {
-      cashVal = 10000;
-      goldVal = 5000;
-      expVal = 500;
+      overwriteResources = false;
     }
 
     injectCurrency.mutate({
@@ -1456,6 +1478,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         cash: cashVal,
         gold: goldVal,
         exp: expVal,
+        overwrite_resources: overwriteResources,
         custom_amount: service === "cash" ? cashVal : (service === "gold" ? goldVal : (service === "exp" ? expVal : undefined)),
         userToken
       },
@@ -1909,9 +1932,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   };
 
   const CURRENCY_PRESETS = [
-    { v: "step", l: "Safe Step (+1K)", sub: "+1K Cash / +1K Gold / +100 EXP" },
-    { v: "medium", l: "Medium (+10K)", sub: "+10K Cash / +5K Gold / +500 EXP" },
-    { v: CurrencyInputPreset.custom, l: "Custom", sub: "Set custom increment" },
+    { v: "max", l: "💎 Max", sub: "50M / 9,999 / 999K XP" },
+    { v: "medium", l: "🥈 Medium", sub: "10M / 5,000 / 100K XP" },
+    { v: CurrencyInputPreset.custom, l: "✍️ Custom", sub: "Set Silver / Gold / XP" },
   ];
 
   const CAR_MODES = [
@@ -2238,15 +2261,15 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       )}
 
       {/* Logged in Header & Profile Dashboard */}
-      <div className="cyber-card rounded-3xl p-5 shadow-xl border border-zinc-800 space-y-4">
+      <div className="cyber-card rounded-3xl p-3.5 sm:p-5 shadow-xl border border-zinc-800 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800/80">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+              <span className="w-2.5 h-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
               <div className="text-[10px] font-mono text-zinc-400 uppercase tracking-widest">CONNECTED ACCOUNT</div>
             </div>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <span className="text-sm font-bold font-mono text-white select-all">
+              <span className="text-xs sm:text-sm font-bold font-mono text-white select-all break-all">
                 {session.email}
               </span>
               <button
@@ -2380,7 +2403,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           />
           <StatBadge
             label="Player Level"
-            value={profile ? `Lv ${profile.level}` : "Loading..."}
+            value={profile ? `Lv ${profile.level} · ${profile.xp.toLocaleString()} XP` : "Loading..."}
             icon="⚡"
             accent="border-blue-500/40 bg-blue-950/20"
           />
@@ -2416,8 +2439,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         </div>
 
         {profile?.current_car && (
-          <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-black/60 border border-purple-500/30 text-xs font-chakra">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-black/60 border border-purple-500/30 text-xs font-chakra">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
               <span className="text-base">🏎️</span>
               <span className="text-zinc-400">ACTIVE RIDE:</span>
               <strong className="text-purple-300 font-mono uppercase">{profile.current_car}</strong>
@@ -2521,14 +2544,14 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       {activeTier === "normal" && (
         <div className="space-y-4">
           {/* Normal Hero: Inject Add Everything */}
-          <div className="cyber-card rounded-3xl p-6 border-2 border-purple-500/50 bg-gradient-to-br from-purple-950/40 via-zinc-950 to-indigo-950/40 shadow-[0_0_35px_rgba(168,85,247,0.25)] space-y-4">
+          <div className="cyber-card rounded-3xl p-4 sm:p-6 border-2 border-purple-500/50 bg-gradient-to-br from-purple-950/40 via-zinc-950 to-indigo-950/40 shadow-[0_0_35px_rgba(168,85,247,0.25)] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-purple-500/30">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-xl">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 shrink-0 rounded-2xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-xl">
                   🚀
                 </div>
-                <div>
-                  <h3 className="text-sm font-gaming font-black text-white tracking-wider uppercase flex items-center gap-2">
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-gaming font-black text-white tracking-wider uppercase flex flex-wrap items-center gap-2">
                     <span>INJECT ADD EVERYTHING (NORMAL TIER)</span>
                     <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 font-bold uppercase">
                       ALL-IN-ONE
@@ -2642,9 +2665,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   exit={{ opacity: 0, height: 0 }}
                   className="overflow-hidden space-y-2 pt-1"
                 >
-                  <NumInput label="Cash (Silver)" value={customSilver} onChange={setCustomSilver} min={0} max={1000000} placeholder="1000" icon="🪙" accent="text-zinc-300" />
-                  <NumInput label="Gold Coins" value={customGold} onChange={setCustomGold} min={0} max={100000} placeholder="1000" icon="💰" accent="text-amber-400" />
-                  <NumInput label="Player EXP" value={customXp} onChange={setCustomXp} min={0} max={100000} placeholder="100" icon="⚡" accent="text-cyan-400" />
+                  <NumInput label="Cash (Silver)" value={customSilver} onChange={setCustomSilver} min={0} max={999999999} placeholder="50000000" icon="🪙" accent="text-zinc-300" />
+                  <NumInput label="Gold Coins" value={customGold} onChange={setCustomGold} min={0} max={999999999} placeholder="9999" icon="💰" accent="text-amber-400" />
+                  <NumInput label="Player EXP" value={customXp} onChange={setCustomXp} min={0} max={999999999} placeholder="999999" icon="⚡" accent="text-cyan-400" />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -2655,11 +2678,17 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               data-testid="button-inject-currency"
               onClick={() => handleInjectCurrency()}
               disabled={anyPending}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)]"
+              className="w-full py-3 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)]"
             >
               {injectCurrency.isPending ? (
                 <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING RESOURCES...</span>
-              ) : "DEPLOY STEP BUNDLE (+1K CASH, +1K GOLD, +100 EXP)"}
+              ) : currencyPreset === "max" ? (
+                "💎 INJECT MAX (50M SILVER · 9,999 GOLD · 999K XP)"
+              ) : currencyPreset === "medium" ? (
+                "🥈 INJECT MEDIUM (10M SILVER · 5K GOLD · 100K XP)"
+              ) : (
+                "✍️ INJECT CUSTOM CURRENCY"
+              )}
             </button>
             {results.currency && (
               <div className={`flex items-center gap-1.5 text-xs font-mono ${results.currency.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -5732,7 +5761,7 @@ export default function InjectSite({ adminOverrideToken, hideHeader }: { adminOv
         </>
       )}
 
-      <div className={`relative z-10 mx-auto transition-all ${session ? "max-w-6xl" : "max-w-2xl"} ${hideHeader ? "py-2" : "px-4 sm:px-6 py-8"}`}>
+      <div className={`relative z-10 mx-auto w-full max-w-full overflow-x-hidden transition-all ${session ? "max-w-6xl" : "max-w-2xl"} ${hideHeader ? "py-2" : "px-3 sm:px-6 py-5 sm:py-8"}`}>
         {!hideHeader && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-5 border-b border-zinc-800/80">
             <div className="flex items-center gap-3.5">
