@@ -79,7 +79,7 @@ function getKeysFilePath() {
 
 const MAX_CASH = Number.MAX_SAFE_INTEGER;
 const MAX_GOLD = Number.MAX_SAFE_INTEGER;
-const MAX_EXP = 93060;
+const MAX_EXP = 999999999;
 
 function calculateLevelFromExp(exp: number): number {
   if (exp <= 0) return 0;
@@ -190,7 +190,6 @@ const V76_AWARD_INDEX = parseInt(process.env.V76_AWARD_INDEX || "48", 10);
 const V76_EVENT_NAME = "halloween_2026";
 const V76_CLUB_RACE_LIMIT = parseInt(process.env.V76_CLUB_RACE_LIMIT || "0", 10);
 const RESOURCE_INT32_SAFE_MAX = 999999999;
-const CURRENCY_SAFE_MAX = 2140000000;
 
 const DEFAULT_HEADERS = {
   "Content-Type": "application/json",
@@ -1071,17 +1070,8 @@ export function toV76(profile: any): any {
   const res = profile.resources;
   if (res && typeof res === "object") {
     const xp = res.experience;
-    if (xp && typeof xp === "object") {
-      const rawAmt = typeof xp.amount === "number" ? xp.amount : parseInt(String(xp.amount || 0), 10) || 0;
-      if (rawAmt > MAX_EXP) {
-        xp.amount = MAX_EXP;
-        xp.award_index = calculateLevelFromExp(MAX_EXP);
-      } else if (rawAmt < 0) {
-        xp.amount = 0;
-        xp.award_index = 0;
-      } else if (typeof xp.award_index !== "number" || !Number.isInteger(xp.award_index)) {
-        xp.award_index = rawAmt > 0 ? calculateLevelFromExp(rawAmt) : V76_AWARD_INDEX;
-      }
+    if (xp && typeof xp === "object" && (typeof xp.award_index !== "number" || !Number.isInteger(xp.award_index))) {
+      xp.award_index = V76_AWARD_INDEX;
     }
     for (const k of ["total_loot_count", "total_loot_soft_amount"]) {
       const box = res[k];
@@ -3086,13 +3076,13 @@ export function implantCarsFromBot(profile: any, carsToAdd: Record<string, any>)
 }
 
 // ── Bot.py Inject Currency Function (1:1 parity with WORKINGBOT.py inject_currency) ──
-export function injectCurrencyFromBot(profile: any, silver = 1000000000, gold = 1000000000, xp = MAX_EXP): any {
+export function injectCurrencyFromBot(profile: any, silver = 50000000, gold = 9999, xp = 999999): any {
   if (!profile.resources || typeof profile.resources !== "object") {
     profile.resources = {};
   }
-  const safeSoft = Math.min(CURRENCY_SAFE_MAX, Math.max(0, Math.floor(Number(silver) || 0)));
-  const safeHard = Math.min(CURRENCY_SAFE_MAX, Math.max(0, Math.floor(Number(gold) || 0)));
-  const safeExp = Math.min(MAX_EXP, Math.max(0, Math.floor(Number(xp) || 0)));
+  const safeSoft = Math.min(RESOURCE_INT32_SAFE_MAX, Math.max(0, Math.floor(Number(silver) || 0)));
+  const safeHard = Math.min(RESOURCE_INT32_SAFE_MAX, Math.max(0, Math.floor(Number(gold) || 0)));
+  const safeExp = Math.min(RESOURCE_INT32_SAFE_MAX, Math.max(0, Math.floor(Number(xp) || 0)));
 
   profile.resources.soft = { amount: safeSoft };
   profile.resources.hard = { amount: safeHard };
@@ -5069,10 +5059,8 @@ export function sanitizeAndHealProfile(base: any, userId?: string, email?: strin
         rawExp = res.experience;
       }
     }
-    let safeExp = Math.min(MAX_EXP, Math.max(0, Math.floor(Number(rawExp) || 0)));
-    let safeLevel = safeExp > 0
-      ? calculateLevelFromExp(safeExp)
-      : Math.max(1, Math.min(50, Math.floor(Number(rawLevel) || 0)));
+    let safeExp = Math.max(0, Math.floor(Number(rawExp) || 0));
+    let safeLevel = Math.max(1, Math.min(50, Math.floor(Number(rawLevel) || 0)));
 
     res.experience = { award_index: safeLevel, amount: safeExp };
 
@@ -5448,7 +5436,6 @@ export function modifyProfile(
       const addExp = Math.floor(Number(mods.exp) || 0);
       targetExp = mods.overwrite_resources ? addExp : (currentExp + addExp);
     }
-    targetExp = Math.min(MAX_EXP, Math.max(0, targetExp));
 
     let targetLevel = calculateLevelFromExp(targetExp);
     if (mods.level !== undefined) {
@@ -6929,21 +6916,21 @@ export async function executeBotCurrencySync(
 
       if (opts.mode === "add_silver") {
         const addVal = Math.max(0, Math.floor(Number(opts.silver) || 1));
-        profile.resources.soft = { amount: Math.min(CURRENCY_SAFE_MAX, curSoft + addVal) };
+        profile.resources.soft = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curSoft + addVal) };
       } else if (opts.mode === "add_gold") {
         const addVal = Math.max(0, Math.floor(Number(opts.gold) || 1));
-        profile.resources.hard = { amount: Math.min(CURRENCY_SAFE_MAX, curHard + addVal) };
+        profile.resources.hard = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curHard + addVal) };
       } else if (opts.mode === "add_exp") {
         const addVal = Math.max(0, Math.floor(Number(opts.exp) || 100));
-        const nextExp = Math.min(MAX_EXP, curExp + addVal);
+        const nextExp = Math.min(RESOURCE_INT32_SAFE_MAX, curExp + addVal);
         profile.resources.experience = { amount: nextExp, award_index: calculateLevelFromExp(nextExp) };
       } else if (opts.mode === "add_bundle") {
         const addSilver = Math.max(0, Math.floor(Number(opts.silver) || 0));
         const addGold = Math.max(0, Math.floor(Number(opts.gold) || 0));
         const addExp = Math.max(0, Math.floor(Number(opts.exp) || 0));
-        const nextExp = Math.min(MAX_EXP, curExp + addExp);
-        profile.resources.soft = { amount: Math.min(CURRENCY_SAFE_MAX, curSoft + addSilver) };
-        profile.resources.hard = { amount: Math.min(CURRENCY_SAFE_MAX, curHard + addGold) };
+        const nextExp = Math.min(RESOURCE_INT32_SAFE_MAX, curExp + addExp);
+        profile.resources.soft = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curSoft + addSilver) };
+        profile.resources.hard = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curHard + addGold) };
         profile.resources.experience = { amount: nextExp, award_index: calculateLevelFromExp(nextExp) };
       } else {
         const nextSoft = opts.silver !== undefined ? opts.silver : curSoft;
@@ -7374,11 +7361,11 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         syncOpts = { mode: "add_exp", exp: safeAmt };
         successMsg = `✅ Added +${safeAmt.toLocaleString()} XP via Bot v76 Sync!`;
       } else if (service_type === "inject_max" || service_type === "currency_max") {
-        syncOpts = { mode: "set_bundle", silver: 1000000000, gold: 1000000000, exp: MAX_EXP };
-        successMsg = "✅ Max Currency synced (1,000,000,000 Silver · 1,000,000,000 Gold · Max Level 50 / 93,060 XP)!";
+        syncOpts = { mode: "set_bundle", silver: 50000000, gold: 9999, exp: 999999 };
+        successMsg = "✅ Max Currency synced (50,000,000 Silver · 9,999 Gold · 999,999 XP)!";
       } else if (service_type === "inject_med" || service_type === "currency_med") {
-        syncOpts = { mode: "set_bundle", silver: 50000000, gold: 50000000, exp: MAX_EXP };
-        successMsg = "✅ Medium Currency synced (50,000,000 Silver · 50,000,000 Gold · 93,060 XP)!";
+        syncOpts = { mode: "set_bundle", silver: 10000000, gold: 5000, exp: 100000 };
+        successMsg = "✅ Medium Currency synced (10,000,000 Silver · 5,000 Gold · 100,000 XP)!";
       } else if (service_type === "inject_step" || service_type === "currency_step") {
         const stepSilver = req.body.cash !== undefined ? Math.max(0, parseInt(String(req.body.cash), 10) || 0) : 1000;
         const stepGold = req.body.gold !== undefined ? Math.max(0, parseInt(String(req.body.gold), 10) || 0) : 1000;
@@ -7495,11 +7482,11 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         if (unlock_streetpass) successMsg += " (StreetPass Activated)";
         if (inject_ep) successMsg += " (EP Point loops sent)";
       } else if (service_type === "inject_max" || service_type === "currency_max") {
-        modified = injectCurrencyFromBot(profile, 1000000000, 1000000000, MAX_EXP);
-        successMsg = "✅ Max Currency injected (1,000,000,000 Silver · 1,000,000,000 Gold · Max Level 50 / 93,060 XP)!";
+        modified = injectCurrencyFromBot(profile, 50000000, 9999, 999999);
+        successMsg = "✅ Max Currency injected (50,000,000 Silver · 9,999 Gold · 999,999 XP)!";
       } else if (service_type === "inject_med" || service_type === "currency_med") {
-        modified = injectCurrencyFromBot(profile, 50000000, 50000000, MAX_EXP);
-        successMsg = "✅ Medium Currency injected (50,000,000 Silver · 50,000,000 Gold · 93,060 XP)!";
+        modified = injectCurrencyFromBot(profile, 10000000, 5000, 100000);
+        successMsg = "✅ Medium Currency injected (10,000,000 Silver · 5,000 Gold · 100,000 XP)!";
       } else if (service_type === "inject_step" || service_type === "currency_step") {
         const curSoft = Number(profile.resources?.soft?.amount ?? 0) || 0;
         const curHard = Number(profile.resources?.hard?.amount ?? 0) || 0;
@@ -7819,13 +7806,13 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
 
       let modified: any;
       if (isEverything) {
-        modified = injectCurrencyFromBot(profile, 1000000000, 1000000000, MAX_EXP);
+        modified = injectCurrencyFromBot(profile, 50000000, 9999, 999999);
         modified = maxStreetPassPointsFromBot(modified, 1000000);
         modified = modifyProfile(modified, {
-          cash: 1000000000,
-          gold: 1000000000,
+          cash: 50000000,
+          gold: 9999,
           level: 50,
-          exp: MAX_EXP,
+          exp: 999999,
           unlock_clubs: true,
           get_all_cars: true,
           unlock_houses: true,
@@ -7835,9 +7822,9 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       } else {
         modified = modifyProfile(profile, {
           cash: 50000000,
-          gold: 50000000,
+          gold: 9999,
           level: 50,
-          exp: MAX_EXP,
+          exp: 999999,
           unlock_clubs: true,
           get_all_cars: true,
           unlock_houses: true,
@@ -7852,8 +7839,8 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         const remCredits = await getRemainingCredits();
         const totalCarsInjected = Object.keys(modified?.cars?.items || {}).length || ALL_CARS_LIST.length;
         let msg = isEverything
-          ? `✅ Everything successfully injected!\n💵 Cash: 1B\n🪙 Gold: 1B\n📈 EXP: 93,060 (Level 50)\n🏆 All Clubs Unlocked\n🚗 All ${totalCarsInjected} Cars Injected`
-          : "✅ Default Boost successfully injected!\n💵 Cash: 50M\n🪙 Gold: 50M\n📈 EXP: 93,060 (Level 50)\n🏆 All Clubs Unlocked\n🚗 Starting Car R34 Active";
+          ? `✅ Everything successfully injected!\n💵 Cash: 50M\n🪙 Gold: 9,999\n📈 EXP: 999,999 (Level 50)\n🏆 All Clubs Unlocked\n🚗 All ${totalCarsInjected} Cars Injected`
+          : "✅ Default Boost successfully injected!\n💵 Cash: 50M\n🪙 Gold: 9,999\n📈 EXP: 999,999 (Level 50)\n🏆 All Clubs Unlocked\n🚗 Starting Car R34 Active";
 
         const spActivated = isEverything ? bpSuccess : (unlock_streetpass ? bpSuccess : false);
         if (spActivated) {
