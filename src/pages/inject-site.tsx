@@ -425,6 +425,14 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
   const login = useLoginCarX({
     mutation: {
       onSuccess: (d) => {
+        if (d.success === false || !d.token) {
+          toast({
+            title: "Login Failed",
+            description: d.message || d.error || "Invalid credentials or CarX login rejected.",
+            variant: "destructive"
+          });
+          return;
+        }
         if (d.isBanned || d.profileStats?.isBanned) {
           toast({
             title: "🚨 Ban Detected on Account!",
@@ -1094,6 +1102,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     },
   });
 
+  const extractErrMsg = (err: unknown, fallback = "Failed") => {
+    const data = (err as { response?: { data?: { message?: string; error?: string } } })?.response?.data;
+    return data?.message || data?.error || (err as { message?: string })?.message || fallback;
+  };
+
   const injectCurrency = useInjectCurrency({
     mutation: {
       onSuccess: (d) => {
@@ -1101,8 +1114,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, currency: { ok: false, msg: msg || "Failed" } }));
+        const msg = extractErrMsg(err, "Failed to inject currency");
+        setResults(r => ({ ...r, currency: { ok: false, msg } }));
+        toast({ title: "Injection Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1121,8 +1135,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, maps: { ok: false, msg: msg || "Failed" } }));
+        const msg = extractErrMsg(err, "Failed to unlock maps");
+        setResults(r => ({ ...r, maps: { ok: false, msg } }));
+        toast({ title: "Injection Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1134,8 +1149,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, clubs: { ok: false, msg: msg || "Failed" } }));
+        const msg = extractErrMsg(err, "Failed to unlock clubs");
+        setResults(r => ({ ...r, clubs: { ok: false, msg } }));
+        toast({ title: "Injection Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1157,9 +1173,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err: any) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, mapsHouses: { ok: false, msg: msg || "Failed to unlock maps & houses" } }));
-        toast({ title: "Unlock Failed", description: msg || "Error unlocking maps & houses", variant: "destructive" });
+        const msg = extractErrMsg(err, "Failed to unlock maps & houses");
+        setResults(r => ({ ...r, mapsHouses: { ok: false, msg } }));
+        toast({ title: "Unlock Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1232,8 +1248,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, cars: { ok: false, msg: msg || "Failed" } }));
+        const msg = extractErrMsg(err, "Failed to inject cars");
+        setResults(r => ({ ...r, cars: { ok: false, msg } }));
+        toast({ title: "Injection Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1254,8 +1271,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, customCars: { ok: false, msg: msg || "Failed" } }));
+        const msg = extractErrMsg(err, "Failed to inject custom cars");
+        setResults(r => ({ ...r, customCars: { ok: false, msg } }));
+        toast({ title: "Injection Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1282,8 +1300,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       },
       onError: (err, vars: any) => {
         const sType = vars?.data?.service_type || "perk";
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, [sType]: { ok: false, msg: msg || "Failed" } }));
+        const msg = extractErrMsg(err, "Injection failed");
+        setResults(r => ({ ...r, [sType]: { ok: false, msg } }));
+        toast({ title: "Injection Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1295,8 +1314,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, streetPass: { ok: false, msg: msg || "Failed" } }));
+        const msg = extractErrMsg(err, "Failed to unlock Street Pass");
+        setResults(r => ({ ...r, streetPass: { ok: false, msg } }));
+        toast({ title: "Injection Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1317,8 +1337,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err: any) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, profileStyle: { ok: false, msg: msg || "Failed to unlock avatars" } }));
+        const msg = extractErrMsg(err, "Failed to unlock avatars");
+        setResults(r => ({ ...r, profileStyle: { ok: false, msg } }));
+        toast({ title: "Injection Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -1353,7 +1374,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+        const msg = extractErrMsg(err, "Failed to inject package");
         toast({ title: "Inject All Failed", description: msg, variant: "destructive" });
       },
     },
@@ -1367,8 +1388,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         fetchProfile();
       },
       onError: (err: any) => {
-        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
-        setResults(r => ({ ...r, safeRepair: { ok: false, msg: msg || "Failed to repair account" } }));
+        const msg = extractErrMsg(err, "Failed to repair account");
+        setResults(r => ({ ...r, safeRepair: { ok: false, msg } }));
+        toast({ title: "Safe Repair Failed", description: msg, variant: "destructive" });
       },
     },
   });
@@ -2413,23 +2435,23 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         )}
       </div>
 
-      {/* ── 3-TIER NAVIGATION SWITCHER ── */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 rounded-3xl bg-zinc-950/80 border border-zinc-800 backdrop-blur-xl">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
+      {/* ── 5-TIER NAVIGATION SWITCHER ── */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 sm:gap-4 p-3 sm:p-4 rounded-3xl bg-zinc-950/80 border border-zinc-800 backdrop-blur-xl">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 shrink-0 rounded-2xl bg-gradient-to-br from-purple-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
             <Layers className="w-5 h-5 text-white" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm font-gaming font-bold text-white tracking-wider uppercase">INJECTION TIERS</h2>
-            <p className="text-[11px] font-chakra text-zinc-400">Select injection category · Normal, Special or Extreme Pro</p>
+            <p className="text-[11px] font-chakra text-zinc-400">Select injection category · Normal, Special, Extreme, Elite & Overdrive</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-zinc-900/90 border border-zinc-800">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center xl:justify-end gap-1.5 sm:gap-2 w-full xl:w-auto p-1.5 rounded-2xl bg-zinc-900/90 border border-zinc-800">
           <button
             type="button"
             onClick={() => setActiveTier("normal")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
               activeTier === "normal"
                 ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_0_20px_rgba(168,85,247,0.4)] border border-purple-400/40"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
@@ -2442,7 +2464,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           <button
             type="button"
             onClick={() => setActiveTier("special")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
               activeTier === "special"
                 ? "bg-gradient-to-r from-amber-600 to-pink-600 text-white shadow-[0_0_20px_rgba(245,158,11,0.4)] border border-amber-400/40"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
@@ -2455,7 +2477,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           <button
             type="button"
             onClick={() => setActiveTier("extreme")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
               activeTier === "extreme"
                 ? "bg-gradient-to-r from-red-600 via-rose-600 to-purple-600 text-white shadow-[0_0_25px_rgba(239,68,68,0.5)] border border-rose-400/40 animate-pulse"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
@@ -2469,7 +2491,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             type="button"
             data-testid="tab-elite-pack"
             onClick={() => setActiveTier("elite")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
               activeTier === "elite"
                 ? "bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 text-black font-black shadow-[0_0_25px_rgba(6,182,212,0.5)] border border-cyan-300"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
@@ -2483,7 +2505,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             type="button"
             data-testid="tab-overdrive-tier"
             onClick={() => setActiveTier("overdrive")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex items-center gap-2 ${
+            className={`col-span-2 sm:col-span-1 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-row items-center justify-center gap-2 whitespace-nowrap ${
               activeTier === "overdrive"
                 ? "bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-black font-black shadow-[0_0_25px_rgba(245,158,11,0.6)] border border-amber-300 animate-pulse"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"

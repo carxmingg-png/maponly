@@ -3696,54 +3696,72 @@ class CarXClient {
   // Exact _get_profile + _session + _find_compressed flow from Python Nexus-X v2.0
   static async getProfile(token: string, userId?: string, deviceId?: string, uniqueId?: string) {
     const clean = CarXClient.cleanToken(token);
-    const headers = await CarXClient.getSyncHeaders(clean, deviceId);
-    const devId = headers["X-DEVICE-ID"];
 
     // If session already hit 703 ban wall, don't hammer the endpoint
     if (CarXClient.sessionCache.get(clean)?.banHit) {
       return { success: false, profile: null, response: null, isWrappedInD: true, isWrappedInData: false, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
     }
 
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
-      const res = await fetch(`${GAME_BASE_URL}/profiles`, {
-        method: "GET",
-        headers,
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-
-      const text = await res.text().catch(() => "");
-      let jsonData: any = null;
-      try { jsonData = JSON.parse(text); } catch {}
-
-      if (res.status !== 200) {
-        if (isBanBody(res.status, text, jsonData)) {
-          CarXClient.setBanHit(clean, true, devId);
-          return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt === 1) {
+        await CarXClient.createSession(clean, deviceId);
+        if (CarXClient.sessionCache.get(clean)?.banHit) {
+          return { success: false, profile: null, response: null, isWrappedInD: true, isWrappedInData: false, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
         }
-        return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, message: `HTTP ${res.status}` };
       }
+      const headers = await CarXClient.getSyncHeaders(clean, deviceId);
+      const devId = headers["X-DEVICE-ID"];
 
-      const found = findCompressed(jsonData);
-      if (!found) {
-        return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, message: "No profile found" };
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30000);
+        const res = await fetch(`${GAME_BASE_URL}/profiles`, {
+          method: "GET",
+          headers,
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        const text = await res.text().catch(() => "");
+        let jsonData: any = null;
+        try { jsonData = JSON.parse(text); } catch {}
+
+        if (res.status !== 200) {
+          if (isBanBody(res.status, text, jsonData)) {
+            CarXClient.setBanHit(clean, true, devId);
+            return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+          }
+          if (attempt === 0) {
+            console.log(`[PROFILE FETCH] HTTP ${res.status} on attempt 1, refreshing CarX session and retrying...`);
+            continue;
+          }
+          return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, message: jsonData?.e?.message || `HTTP ${res.status}` };
+        }
+
+        const found = findCompressed(jsonData);
+        if (!found) {
+          return { success: false, profile: null, response: res, isWrappedInD: true, isWrappedInData: false, message: "No profile found" };
+        }
+
+        const profile = JSON.parse(found.decompressed.toString("utf-8"));
+        return {
+          success: true,
+          profile,
+          header: found.header,
+          response: res,
+          isWrappedInD: Boolean(jsonData?.d !== undefined),
+          isWrappedInData: Boolean(jsonData?.data !== undefined)
+        };
+      } catch (e: any) {
+        if (attempt === 0) {
+          console.log(`[PROFILE FETCH] Error on attempt 1 (${e?.message || e}), retrying...`);
+          continue;
+        }
+        console.log(`[PROFILE FETCH] Error: ${e?.message || e}`);
+        return { success: false, profile: null, response: null, isWrappedInD: true, isWrappedInData: false, message: e?.message || "Network error" };
       }
-
-      const profile = JSON.parse(found.decompressed.toString("utf-8"));
-      return {
-        success: true,
-        profile,
-        header: found.header,
-        response: res,
-        isWrappedInD: Boolean(jsonData?.d !== undefined),
-        isWrappedInData: Boolean(jsonData?.data !== undefined)
-      };
-    } catch (e: any) {
-      console.log(`[PROFILE FETCH] Error: ${e?.message || e}`);
-      return { success: false, profile: null, response: null, isWrappedInD: true, isWrappedInData: false, message: e?.message || "Network error" };
     }
+    return { success: false, profile: null, response: null, isWrappedInD: true, isWrappedInData: false, message: "Failed to download profile" };
   }
 
   static async getAuthState(token: string) {
@@ -4025,37 +4043,60 @@ class CarXClient {
     }
 
     const clean = CarXClient.cleanToken(token);
-    const headers = await CarXClient.getSyncHeaders(clean, deviceId);
     const bodyStr = JSON.stringify({
       compressed_data: compressedB64,
       playerDataVersion: PLAYER_DATA_VERSION
     });
 
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
-      const res = await fetch(`${GAME_BASE_URL}/profiles`, {
-        method: "POST",
-        headers,
-        body: bodyStr,
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-
-      const respText = await res.text().catch(() => "");
-      let d: any = null;
-      try { d = JSON.parse(respText); } catch {}
-
-      if (isBanBody(res.status, respText, d)) {
-        CarXClient.setBanHit(clean, true, headers["X-DEVICE-ID"]);
-        return { success: false, response: res, status: res.status, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt === 1) {
+        await CarXClient.createSession(clean, deviceId);
+        if (CarXClient.sessionCache.get(clean)?.banHit) {
+          return { success: false, response: null, status: 403, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+        }
       }
+      const headers = await CarXClient.getSyncHeaders(clean, deviceId);
 
-      const ok = Boolean((d && (d.e === undefined || d.e === null) && d.d !== undefined && d.d !== null) || ((res.status === 200 || res.status === 201 || res.status === 204) && !d?.e));
-      return { success: ok, response: res, status: res.status, message: ok ? "OK" : (d?.e?.message || respText || `HTTP ${res.status}`) };
-    } catch (e: any) {
-      return { success: false, response: null, message: e?.message || "Save upload failed." };
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 30000);
+        const res = await fetch(`${GAME_BASE_URL}/profiles`, {
+          method: "POST",
+          headers,
+          body: bodyStr,
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        const respText = await res.text().catch(() => "");
+        let d: any = null;
+        try { d = JSON.parse(respText); } catch {}
+
+        if (isBanBody(res.status, respText, d)) {
+          CarXClient.setBanHit(clean, true, headers["X-DEVICE-ID"]);
+          return { success: false, response: res, status: res.status, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+        }
+
+        const ok = Boolean((d && (d.e === undefined || d.e === null) && d.d !== undefined && d.d !== null) || ((res.status === 200 || res.status === 201 || res.status === 204) && !d?.e));
+        if (ok) {
+          return { success: true, response: res, status: res.status, message: "OK" };
+        }
+        const errMsg = d?.e?.message || respText || `HTTP ${res.status}`;
+        if (attempt === 0) {
+          console.log(`[PROFILE UPLOAD] Failed on attempt 1 (${errMsg}), refreshing CarX session and retrying...`);
+          continue;
+        }
+        console.log(`[PROFILE UPLOAD] Failed (${res.status}): ${errMsg}`);
+        return { success: false, response: res, status: res.status, message: errMsg };
+      } catch (e: any) {
+        if (attempt === 0) {
+          console.log(`[PROFILE UPLOAD] Network error on attempt 1 (${e?.message || e}), retrying...`);
+          continue;
+        }
+        return { success: false, response: null, message: e?.message || "Save upload failed." };
+      }
     }
+    return { success: false, response: null, message: "Save upload failed." };
   }
 
   static async botRegisterDevice(deviceId: string) {
@@ -5880,8 +5921,8 @@ async function authMiddleware(req: express.Request, res: express.Response, next:
     return res.status(401).json({ success: false, message: "Session expired: key opened in another window or device." });
   }
 
-  // 🔒 HARD DEVICE LOCK: Verify device token
-  const clientDevice = (req.headers["x-device-token"] || (req.body && (req.body.deviceToken || req.body.deviceId)) || "").toString().trim();
+  // 🔒 HARD DEVICE LOCK: Verify license device token (never compare CarX game deviceId)
+  const clientDevice = (req.headers["x-device-token"] || (req.body && req.body.deviceToken) || "").toString().trim();
   if (clientDevice && keyData.bound_device_token && keyData.bound_device_token !== clientDevice) {
     return res.status(403).json({ success: false, message: "Device locked: This key is bound to another device." });
   }
@@ -7194,10 +7235,15 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       // Fetch profile AFTER the verify requests have fully updated the database state
       const profileResult = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
       const optStreetPassSuccess = spResult;
-      const { profile, response, isWrappedInD, isWrappedInData } = profileResult;
+      let { profile, response, isWrappedInD, isWrappedInData } = profileResult;
+
+      if (!profile && profileResult.message === "No profile found") {
+        console.log(`[INJECT] Fresh account with no cloud profile yet — initializing v76 starter profile...`);
+        profile = ensureProfileV76(buildFreshProfile("NexusX"));
+      }
 
       if (!profile && service_type !== "safe_repair" && service_type !== "restore" && service_type !== "menu_restore") {
-        return res.status(400).json({ success: false, message: "Failed to download profile. Check account status." });
+        return res.status(400).json({ success: false, message: profileResult.message || "Failed to download profile. Check account status." });
       }
 
       let modified: any;
@@ -7507,7 +7553,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         if (authState) stats.isVerified = !!authState.verified;
         return res.json({ success: true, message: successMsg, stats, ...creditResponse(remCredits) });
       }
-      return res.status(400).json({ success: false, message: "Failed to upload injected profile to server." });
+      return res.status(400).json({ success: false, message: upload.message && upload.message !== "OK" ? `Upload failed: ${upload.message}` : "Failed to upload injected profile to server." });
     }
 
     // ── inject_all / inject_everything / menu_all ───────────────────────────────
@@ -7530,10 +7576,15 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
 
       // Fetch profile AFTER the verify requests have fully updated the database state
       const profileResult = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
-      const { profile, response, isWrappedInD, isWrappedInData } = profileResult;
+      let { profile, response, isWrappedInD, isWrappedInData } = profileResult;
+
+      if (!profile && profileResult.message === "No profile found") {
+        console.log(`[INJECT ALL] Fresh account with no cloud profile yet — initializing v76 starter profile...`);
+        profile = ensureProfileV76(buildFreshProfile("NexusX"));
+      }
 
       if (!profile) {
-        return res.status(400).json({ success: false, message: "Failed to download profile." });
+        return res.status(400).json({ success: false, message: profileResult.message || "Failed to download profile." });
       }
 
       let modified: any;
@@ -7587,7 +7638,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         if (authState) stats.isVerified = !!authState.verified;
         return res.json({ success: true, message: msg, stats, ...creditResponse(remCredits) });
       }
-      return res.status(400).json({ success: false, message: "Failed to upload comprehensive profile." });
+      return res.status(400).json({ success: false, message: upload.message && upload.message !== "OK" ? `Upload failed: ${upload.message}` : "Failed to upload comprehensive profile." });
     }
 
     // ── battlepass ───────────────────────────────────────────────────────────────
