@@ -6760,6 +6760,114 @@ app.post(["/api/carx/unblock", "/carx/unblock"], authMiddleware, async (req, res
   }
 });
 
+// ── Exact WORKINGBOT.py Currency Sync Pipeline (INIT -> SCAN -> EXEC -> SYNC) ──
+export async function executeBotCurrencySync(
+  rawToken: string,
+  opts: {
+    mode: "add_silver" | "add_gold" | "add_exp" | "set_bundle";
+    silver?: number;
+    gold?: number;
+    exp?: number;
+    setPremiumFlags?: boolean;
+  },
+  userId?: string,
+  deviceId?: string,
+  uniqueId?: string
+): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  const token = CarXClient.cleanToken(rawToken);
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  try {
+    // [INIT] Ensure active v76 street-prod session
+    const cached = CarXClient.sessionCache.get(token);
+    if (!cached || !cached.sid) {
+      const sess = await CarXClient.createSession(token, cached?.deviceId || deviceId);
+      if (sess.banned) {
+        return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+      }
+      if (!sess.sid) {
+        return { success: false, message: `Session mint failed: ${sess.lastError || "Unable to create CarX session"}` };
+      }
+    }
+    await sleep(600);
+
+    // [SCAN] Download live profile
+    const download = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
+    let profile = download.profile;
+    if (!profile && download.message === "No profile found") {
+      profile = ensureProfileV76(buildFreshProfile("NexusX"));
+    }
+    if (!profile) {
+      return { success: false, message: download.message || "Failed to download profile from CarX server." };
+    }
+    await sleep(600);
+
+    // [EXEC] Mutate currency cleanly (exact WORKINGBOT.py resources structure)
+    if (!profile.resources || typeof profile.resources !== "object") {
+      profile.resources = {};
+    }
+    const curSoft = Number(profile.resources.soft?.amount ?? 0) || 0;
+    const curHard = Number(profile.resources.hard?.amount ?? 0) || 0;
+    const curExp = Number(profile.resources.experience?.amount ?? 0) || 0;
+
+    if (opts.mode === "add_silver") {
+      const addVal = Math.max(0, Math.floor(Number(opts.silver) || 1));
+      const nextSoft = Math.min(RESOURCE_INT32_SAFE_MAX, curSoft + addVal);
+      profile.resources.soft = { amount: nextSoft };
+    } else if (opts.mode === "add_gold") {
+      const addVal = Math.max(0, Math.floor(Number(opts.gold) || 1));
+      const nextHard = Math.min(RESOURCE_INT32_SAFE_MAX, curHard + addVal);
+      profile.resources.hard = { amount: nextHard };
+    } else if (opts.mode === "add_exp") {
+      const addVal = Math.max(0, Math.floor(Number(opts.exp) || 100));
+      const nextExp = Math.min(RESOURCE_INT32_SAFE_MAX, curExp + addVal);
+      profile.resources.experience = { amount: nextExp };
+    } else {
+      const nextSoft = opts.silver !== undefined ? opts.silver : curSoft;
+      const nextHard = opts.gold !== undefined ? opts.gold : curHard;
+      const nextExp = opts.exp !== undefined ? opts.exp : curExp;
+      profile = injectCurrencyFromBot(profile, nextSoft, nextHard, nextExp);
+    }
+
+    await sleep(600);
+
+    // [SYNC] Upload via v76 _upload pipeline with up to 3 retries + session refresh
+    let lastUploadErr = "Save upload failed";
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const upload = await CarXClient.uploadProfile(
+        token,
+        profile,
+        userId,
+        download.response,
+        download.isWrappedInD,
+        download.isWrappedInData,
+        deviceId,
+        uniqueId
+      );
+      if (upload.success) {
+        return {
+          success: true,
+          message: "✅ Done.",
+          profile,
+          stats: extractProfileStats(profile, false)
+        };
+      }
+      if (upload.isBanned) {
+        return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+      }
+      lastUploadErr = upload.message || `HTTP ${upload.status || "error"}`;
+      if (attempt < 3) {
+        console.log(`[CURRENCY SYNC] Upload attempt ${attempt} failed (${lastUploadErr}), refreshing session & retrying...`);
+        await CarXClient.createSession(token, CarXClient.sessionCache.get(token)?.deviceId || deviceId);
+        await sleep(1200);
+      }
+    }
+    return { success: false, message: `Upload failed after retries: ${lastUploadErr}` };
+  } catch (e: any) {
+    return { success: false, message: e?.message || "Currency sync error" };
+  }
+}
+
 // ── Core Map Unlock Pipeline (Python Nexus-X v76 sync flow) ──────────────────
 export async function executePythonMapUnlock(rawToken: string, userId?: string, deviceId?: string, uniqueId?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
   const token = CarXClient.cleanToken(rawToken);
@@ -7190,6 +7298,82 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
           message: mapResult.message || "Failed to unlock maps on CarX server."
         });
       }
+    }
+
+    // ── EXACT PYTHON BOT CURRENCY SYNC PIPELINE (INIT -> SCAN -> EXEC -> SYNC) ──
+    const isBotCurrencyService = [
+      "cash",
+      "gold",
+      "exp",
+      "level",
+      "inject_max",
+      "currency_max",
+      "inject_med",
+      "currency_med",
+      "inject_step",
+      "currency_step",
+      "custom_resource"
+    ].includes(service_type) && !unlock_houses && !unlock_clubs && !get_all_cars && !unlock_streetpass && !inject_ep;
+
+    if (isBotCurrencyService) {
+      console.log(`[CURRENCY SYNC] Running exact WORKINGBOT.py pipeline for ${service_type}...`);
+      let syncOpts: Parameters<typeof executeBotCurrencySync>[1];
+      let successMsg = "✅ Currency synced!";
+
+      if (service_type === "cash") {
+        const amount = custom_amount !== undefined ? parseInt(String(custom_amount), 10) : (req.body.cash !== undefined ? parseInt(String(req.body.cash), 10) : 1);
+        const safeAmt = Number.isNaN(amount) || amount <= 0 ? 1 : amount;
+        syncOpts = { mode: "add_silver", silver: safeAmt };
+        successMsg = `✅ Added +${safeAmt.toLocaleString()} Silver via Bot v76 Sync!`;
+      } else if (service_type === "gold") {
+        const amount = custom_amount !== undefined ? parseInt(String(custom_amount), 10) : (req.body.gold !== undefined ? parseInt(String(req.body.gold), 10) : 1);
+        const safeAmt = Number.isNaN(amount) || amount <= 0 ? 1 : amount;
+        syncOpts = { mode: "add_gold", gold: safeAmt };
+        successMsg = `✅ Added +${safeAmt.toLocaleString()} Gold via Bot v76 Sync!`;
+      } else if (service_type === "exp" || service_type === "level") {
+        const amount = custom_amount !== undefined ? parseInt(String(custom_amount), 10) : (req.body.exp !== undefined ? parseInt(String(req.body.exp), 10) : 100);
+        const safeAmt = Number.isNaN(amount) || amount <= 0 ? 100 : amount;
+        syncOpts = { mode: "add_exp", exp: safeAmt };
+        successMsg = `✅ Added +${safeAmt.toLocaleString()} XP via Bot v76 Sync!`;
+      } else if (service_type === "inject_max" || service_type === "currency_max") {
+        syncOpts = { mode: "set_bundle", silver: 50000000, gold: 9999, exp: 999999 };
+        successMsg = "✅ Max Currency synced (50,000,000 Silver · 9,999 Gold · 999,999 XP)!";
+      } else if (service_type === "inject_med" || service_type === "currency_med") {
+        syncOpts = { mode: "set_bundle", silver: 10000000, gold: 5000, exp: 100000 };
+        successMsg = "✅ Medium Currency synced (10,000,000 Silver · 5,000 Gold · 100,000 XP)!";
+      } else if (service_type === "inject_step" || service_type === "currency_step") {
+        syncOpts = { mode: "add_silver", silver: 1 };
+        successMsg = "✅ Added +1 Silver via Bot v76 Sync!";
+      } else {
+        // custom_resource
+        if (!customResourceParsed) {
+          return res.status(400).json({ success: false, message: "Invalid custom resource payload." });
+        }
+        const { cash: cashParsed, gold: goldParsed, exp: expParsed } = customResourceParsed;
+        syncOpts = {
+          mode: "set_bundle",
+          silver: cashParsed.value !== null && cashParsed.value !== undefined ? cashParsed.value : undefined,
+          gold: goldParsed.value !== null && goldParsed.value !== undefined ? goldParsed.value : undefined,
+          exp: expParsed.value !== null && expParsed.value !== undefined ? expParsed.value : undefined,
+        };
+        successMsg = "✅ Custom Currency synced via Bot v76 Sync!";
+      }
+
+      const curResult = await executeBotCurrencySync(token, syncOpts, userId, deviceId, uniqueId);
+      if (curResult.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({
+          success: true,
+          message: successMsg,
+          stats: curResult.stats,
+          ...creditResponse(remCredits)
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        message: curResult.message || "Failed to sync currency to CarX server."
+      });
     }
 
     // ── Handle profile-based injections (get profile + modify + upload) ──────────

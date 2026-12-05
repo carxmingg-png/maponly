@@ -2609,6 +2609,28 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               Inject safe increments directly to account database. Rapid 1-click steppers for fast top-ups.
             </p>
 
+            {/* 1-At-A-Time Safe Steppers (+1 Silver / +1 Gold) */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={anyPending}
+                onClick={() => handleInjectCurrency({ service_type: "cash", cash: 1 })}
+                className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-400/50 text-emerald-200 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:scale-[1.02]"
+              >
+                <span className="text-xs font-mono font-black">💵 +1 Silver</span>
+                <span className="text-[9px] font-chakra text-emerald-300/90 uppercase font-bold mt-0.5">1 at a time · Bot Sync</span>
+              </button>
+              <button
+                type="button"
+                disabled={anyPending}
+                onClick={() => handleInjectCurrency({ service_type: "gold", gold: 1 })}
+                className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-amber-950/60 hover:bg-amber-900/70 border border-amber-400/50 text-amber-200 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.2)] hover:scale-[1.02]"
+              >
+                <span className="text-xs font-mono font-black">🪙 +1 Gold</span>
+                <span className="text-[9px] font-chakra text-amber-300/90 uppercase font-bold mt-0.5">1 at a time · Bot Sync</span>
+              </button>
+            </div>
+
             {/* Quick 1-Click Steppers */}
             <div className="grid grid-cols-3 gap-2">
               <button
