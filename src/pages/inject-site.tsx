@@ -930,9 +930,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [loadingProfile, setLoadingProfile] = useState(false);
 
   const [currencyPreset, setCurrencyPreset] = useState<string>("max");
-  const [customSilver, setCustomSilver] = useState("50000000");
-  const [customGold, setCustomGold] = useState("9999");
-  const [customXp, setCustomXp] = useState("999999");
+  const [customSilver, setCustomSilver] = useState("500000000");
+  const [customGold, setCustomGold] = useState("500000000");
+  const [customXp, setCustomXp] = useState("93060");
 
   const [carsMode, setCarsMode] = useState<string>(CarsInjectInputMode.all);
   const [customCarCount, setCustomCarCount] = useState("50");
@@ -1433,33 +1433,33 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const handleInjectCurrency = (forced?: { service_type?: string; cash?: number; gold?: number; exp?: number }) => {
     let service = "custom_resource";
-    let cashVal: number | undefined = 50000000;
-    let goldVal: number | undefined = 9999;
-    let expVal: number | undefined = 999999;
+    let cashVal: number | undefined = 1000000000;
+    let goldVal: number | undefined = 1000000000;
+    let expVal: number | undefined = 93060;
     let overwriteResources = true;
 
     if (forced) {
       if (forced.service_type) service = forced.service_type;
       cashVal = forced.cash !== undefined ? forced.cash : 0;
       goldVal = forced.gold !== undefined ? forced.gold : 0;
-      expVal = forced.exp !== undefined ? forced.exp : 0;
+      expVal = forced.exp !== undefined ? Math.min(93060, Math.max(0, forced.exp)) : 0;
       overwriteResources = false;
     } else if (currencyPreset === CurrencyInputPreset.custom) {
       service = "custom_resource";
       cashVal = customSilver.trim() !== "" ? (Number(customSilver) || 0) : undefined;
       goldVal = customGold.trim() !== "" ? (Number(customGold) || 0) : undefined;
-      expVal = customXp.trim() !== "" ? (Number(customXp) || 0) : undefined;
+      expVal = customXp.trim() !== "" ? Math.min(93060, Math.max(0, Number(customXp) || 0)) : undefined;
       overwriteResources = true;
     } else if (currencyPreset === "max" || currencyPreset === CurrencyInputPreset.max) {
       service = "inject_max";
-      cashVal = 50000000;
-      goldVal = 9999;
-      expVal = 999999;
+      cashVal = 1000000000;
+      goldVal = 1000000000;
+      expVal = 93060;
     } else if (currencyPreset === "medium" || currencyPreset === CurrencyInputPreset.medium) {
       service = "inject_med";
-      cashVal = 10000000;
-      goldVal = 5000;
-      expVal = 100000;
+      cashVal = 50000000;
+      goldVal = 50000000;
+      expVal = 93060;
     } else {
       service = "inject_step";
       cashVal = 1000;
@@ -1932,9 +1932,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   };
 
   const CURRENCY_PRESETS = [
-    { v: "max", l: "💎 Max", sub: "50M / 9,999 / 999K XP" },
-    { v: "medium", l: "🥈 Medium", sub: "10M / 5,000 / 100K XP" },
-    { v: CurrencyInputPreset.custom, l: "✍️ Custom", sub: "Set Silver / Gold / XP" },
+    { v: "max", l: "💎 Max", sub: "1B / 1B / MAX LV" },
+    { v: "medium", l: "🥈 Medium", sub: "50M / 50M / 93K XP" },
+    { v: CurrencyInputPreset.custom, l: "✍️ Custom", sub: "500M / 500M / 93K" },
   ];
 
   const CAR_MODES = [
@@ -2687,9 +2687,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   exit={{ opacity: 0, height: 0 }}
                   className="overflow-hidden space-y-2 pt-1"
                 >
-                  <NumInput label="Cash (Silver)" value={customSilver} onChange={setCustomSilver} min={0} max={999999999} placeholder="50000000" icon="🪙" accent="text-zinc-300" />
-                  <NumInput label="Gold Coins" value={customGold} onChange={setCustomGold} min={0} max={999999999} placeholder="9999" icon="💰" accent="text-amber-400" />
-                  <NumInput label="Player EXP" value={customXp} onChange={setCustomXp} min={0} max={999999999} placeholder="999999" icon="⚡" accent="text-cyan-400" />
+                  <NumInput label="Cash (Silver)" value={customSilver} onChange={setCustomSilver} min={0} max={2140000000} placeholder="500000000" icon="🪙" accent="text-zinc-300" />
+                  <NumInput label="Gold Coins" value={customGold} onChange={setCustomGold} min={0} max={2140000000} placeholder="500000000" icon="💰" accent="text-amber-400" />
+                  <NumInput label="Player EXP (Max 93,060)" value={customXp} onChange={setCustomXp} min={0} max={93060} placeholder="93060" icon="⚡" accent="text-cyan-400" />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -2705,9 +2705,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               {injectCurrency.isPending ? (
                 <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING RESOURCES...</span>
               ) : currencyPreset === "max" ? (
-                "💎 INJECT MAX (50M SILVER · 9,999 GOLD · 999K XP)"
+                "💎 INJECT MAX (1B SILVER · 1B GOLD · MAX LV 50)"
               ) : currencyPreset === "medium" ? (
-                "🥈 INJECT MEDIUM (10M SILVER · 5K GOLD · 100K XP)"
+                "🥈 INJECT MEDIUM (50M SILVER · 50M GOLD · 93,060 XP)"
               ) : (
                 "✍️ INJECT CUSTOM CURRENCY"
               )}
