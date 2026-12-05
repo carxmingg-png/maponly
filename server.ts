@@ -3086,7 +3086,7 @@ export function injectCurrencyFromBot(profile: any, silver = 50000000, gold = 99
 
   profile.resources.soft = { amount: safeSoft };
   profile.resources.hard = { amount: safeHard };
-  profile.resources.experience = { amount: safeExp };
+  profile.resources.experience = { amount: safeExp, award_index: calculateLevelFromExp(safeExp) };
   for (const key of ["battle_pass_points", "battle_pass_resource", "event_points", "ep", "bp"]) {
     profile.resources[key] = { amount: 999999 };
   }
@@ -4062,7 +4062,7 @@ class CarXClient {
           return { success: false, response: res, status: res.status, isBanned: true, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
         }
 
-        const ok = Boolean((d && (d.e === undefined || d.e === null) && d.d !== undefined && d.d !== null) || ((res.status === 200 || res.status === 201 || res.status === 204) && !d?.e));
+        const ok = Boolean(d && (d.e === undefined || d.e === null) && d.d !== undefined && d.d !== null);
         if (ok) {
           return { success: true, response: res, status: res.status, message: "OK" };
         }
@@ -4082,6 +4082,127 @@ class CarXClient {
       }
     }
     return { success: false, response: null, message: "Save upload failed." };
+  }
+
+  // ── Unified Nexus-X v76 Sync Engine (verbatim from skip_tutorial.py, >= 5s pacing) ──
+  // Flow: [Fresh _login if needed] -> [Fresh _session] -> 1.5s -> [_get_profile] -> 1.5s -> [mutate + _ensure] -> 1.0s -> [_upload] -> 1.0s
+  static async runNexusV76Sync(
+    params: {
+      token: string;
+      userId?: string;
+      deviceId?: string;
+      uniqueId?: string;
+      email?: string;
+      password?: string;
+      allowFreshInit?: boolean;
+      label?: string;
+    },
+    mutate: (profile: any) => Promise<{ profile: any; message?: string }> | { profile: any; message?: string }
+  ): Promise<{ success: boolean; message: string; profile?: any; stats?: any; token?: string }> {
+    const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+    const tag = params.label || "SYNC";
+    let activeToken = CarXClient.cleanToken(params.token);
+    let activeDevId = params.email
+      ? CarXClient.deterministicDeviceIds(params.email.trim()).deviceId
+      : (CarXClient.sessionCache.get(activeToken)?.deviceId || params.deviceId);
+    let activeUniqId = params.email
+      ? CarXClient.deterministicDeviceIds(params.email.trim()).uniqueId
+      : params.uniqueId;
+
+    const startMs = Date.now();
+
+    try {
+      // [1/4] Always mint a FRESH street-prod session (exact skip_tutorial.py _session(token))
+      console.log(`[NEXUS-V76 ${tag}] 1/4 Minting fresh CarX session...`);
+      let sess = await CarXClient.createSession(activeToken, activeDevId);
+      if (sess.banned) {
+        return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+      }
+
+      // If session mint failed and we have credentials, re-login fresh (exact do_complete_quests flow)
+      if (!sess.sid && params.email && params.password) {
+        console.log(`[NEXUS-V76 ${tag}] Session mint failed, re-authenticating fresh via _login...`);
+        const relogin = await CarXClient.authenticate("login", params.email, params.password);
+        if (relogin.success && relogin.token) {
+          activeToken = CarXClient.cleanToken(relogin.token);
+          activeDevId = relogin.deviceId;
+          activeUniqId = relogin.uniqueId;
+          sess = await CarXClient.createSession(activeToken, activeDevId);
+          if (sess.banned) {
+            return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+          }
+        }
+      }
+
+      if (!sess.sid) {
+        return { success: false, message: `Session mint failed: ${sess.lastError || "Unable to create CarX session"}` };
+      }
+      await sleep(1500);
+
+      // [2/4] Download live profile using the freshly minted session
+      console.log(`[NEXUS-V76 ${tag}] 2/4 Downloading live profile...`);
+      const download = await CarXClient.getProfile(activeToken, params.userId, activeDevId, activeUniqId);
+      if (download.isBanned) {
+        return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+      }
+      let profile = download.profile;
+      if (!profile && (download.message === "No profile found" || params.allowFreshInit)) {
+        console.log(`[NEXUS-V76 ${tag}] No cloud profile yet — building fresh v76 profile...`);
+        profile = ensureProfileV76(buildFreshProfile("NexusX"));
+      }
+      if (!profile) {
+        return { success: false, message: download.message || "Failed to download profile from CarX server." };
+      }
+      await sleep(1500);
+
+      // [3/4] Apply mutation + _ensure(profile)
+      console.log(`[NEXUS-V76 ${tag}] 3/4 Applying payload & _ensure(v76)...`);
+      const mutRes = await mutate(profile);
+      let modified = ensureProfileV76(mutRes.profile);
+      await sleep(1000);
+
+      // [4/4] Upload via _upload(token, profile) with 3x retry + fresh session on retry
+      console.log(`[NEXUS-V76 ${tag}] 4/4 Uploading v76 profile to street-prod...`);
+      let lastErr = "Save upload failed";
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const upload = await CarXClient.uploadProfile(
+          activeToken,
+          modified,
+          params.userId,
+          download.response,
+          download.isWrappedInD,
+          download.isWrappedInData,
+          activeDevId,
+          activeUniqId
+        );
+        if (upload.success) {
+          // Ensure at least 5 seconds total sync pacing so CarX server commits cleanly
+          const elapsed = Date.now() - startMs;
+          const remainingWait = Math.max(1000, 5000 - elapsed);
+          await sleep(remainingWait);
+          console.log(`[NEXUS-V76 ${tag}] ✅ Sync complete in ${((Date.now() - startMs) / 1000).toFixed(1)}s`);
+          return {
+            success: true,
+            message: mutRes.message || "✅ Done.",
+            profile: modified,
+            stats: extractProfileStats(modified, false),
+            token: activeToken
+          };
+        }
+        if (upload.isBanned) {
+          return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+        }
+        lastErr = upload.message || `HTTP ${upload.status || "error"}`;
+        if (attempt < 3) {
+          console.log(`[NEXUS-V76 ${tag}] Upload attempt ${attempt} failed (${lastErr}), minting fresh session & retrying...`);
+          await CarXClient.createSession(activeToken, activeDevId);
+          await sleep(1500);
+        }
+      }
+      return { success: false, message: `Upload failed after retries: ${lastErr}` };
+    } catch (e: any) {
+      return { success: false, message: e?.message || `Sync failed (${tag})` };
+    }
   }
 
   static async botRegisterDevice(deviceId: string) {
@@ -6760,11 +6881,11 @@ app.post(["/api/carx/unblock", "/carx/unblock"], authMiddleware, async (req, res
   }
 });
 
-// ── Exact WORKINGBOT.py Currency Sync Pipeline (INIT -> SCAN -> EXEC -> SYNC) ──
+// ── Exact Nexus-X v76 Currency Sync Pipeline (>= 5s paced sync) ─────────────
 export async function executeBotCurrencySync(
   rawToken: string,
   opts: {
-    mode: "add_silver" | "add_gold" | "add_exp" | "set_bundle";
+    mode: "add_silver" | "add_gold" | "add_exp" | "add_bundle" | "set_bundle";
     silver?: number;
     gold?: number;
     exp?: number;
@@ -6772,182 +6893,81 @@ export async function executeBotCurrencySync(
   },
   userId?: string,
   deviceId?: string,
-  uniqueId?: string
+  uniqueId?: string,
+  email?: string,
+  password?: string
 ): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
-  const token = CarXClient.cleanToken(rawToken);
-  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-
-  try {
-    // [INIT] Ensure active v76 street-prod session
-    const cached = CarXClient.sessionCache.get(token);
-    if (!cached || !cached.sid) {
-      const sess = await CarXClient.createSession(token, cached?.deviceId || deviceId);
-      if (sess.banned) {
-        return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
+  return await CarXClient.runNexusV76Sync(
+    { token: rawToken, userId, deviceId, uniqueId, email, password, allowFreshInit: true, label: `CURRENCY:${opts.mode}` },
+    (profile) => {
+      // Repair broken/legacy fields (wheel_tires, fakeQuests, banned cars, cars/current_car_id, cosmetics) before currency sync
+      profile = sanitizeAndHealProfile(profile, userId, email);
+      if (!profile.resources || typeof profile.resources !== "object") {
+        profile.resources = {};
       }
-      if (!sess.sid) {
-        return { success: false, message: `Session mint failed: ${sess.lastError || "Unable to create CarX session"}` };
+      const curSoft = Number(profile.resources.soft?.amount ?? 0) || 0;
+      const curHard = Number(profile.resources.hard?.amount ?? 0) || 0;
+      const curExp = Number(profile.resources.experience?.amount ?? 0) || 0;
+
+      if (opts.mode === "add_silver") {
+        const addVal = Math.max(0, Math.floor(Number(opts.silver) || 1));
+        profile.resources.soft = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curSoft + addVal) };
+      } else if (opts.mode === "add_gold") {
+        const addVal = Math.max(0, Math.floor(Number(opts.gold) || 1));
+        profile.resources.hard = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curHard + addVal) };
+      } else if (opts.mode === "add_exp") {
+        const addVal = Math.max(0, Math.floor(Number(opts.exp) || 100));
+        const nextExp = Math.min(RESOURCE_INT32_SAFE_MAX, curExp + addVal);
+        profile.resources.experience = { amount: nextExp, award_index: calculateLevelFromExp(nextExp) };
+      } else if (opts.mode === "add_bundle") {
+        const addSilver = Math.max(0, Math.floor(Number(opts.silver) || 0));
+        const addGold = Math.max(0, Math.floor(Number(opts.gold) || 0));
+        const addExp = Math.max(0, Math.floor(Number(opts.exp) || 0));
+        const nextExp = Math.min(RESOURCE_INT32_SAFE_MAX, curExp + addExp);
+        profile.resources.soft = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curSoft + addSilver) };
+        profile.resources.hard = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curHard + addGold) };
+        profile.resources.experience = { amount: nextExp, award_index: calculateLevelFromExp(nextExp) };
+      } else {
+        const nextSoft = opts.silver !== undefined ? opts.silver : curSoft;
+        const nextHard = opts.gold !== undefined ? opts.gold : curHard;
+        const nextExp = opts.exp !== undefined ? opts.exp : curExp;
+        profile = injectCurrencyFromBot(profile, nextSoft, nextHard, nextExp);
       }
+      return { profile };
     }
-    await sleep(600);
-
-    // [SCAN] Download live profile
-    const download = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
-    let profile = download.profile;
-    if (!profile && download.message === "No profile found") {
-      profile = ensureProfileV76(buildFreshProfile("NexusX"));
-    }
-    if (!profile) {
-      return { success: false, message: download.message || "Failed to download profile from CarX server." };
-    }
-    await sleep(600);
-
-    // [EXEC] Mutate currency cleanly (exact WORKINGBOT.py resources structure)
-    if (!profile.resources || typeof profile.resources !== "object") {
-      profile.resources = {};
-    }
-    const curSoft = Number(profile.resources.soft?.amount ?? 0) || 0;
-    const curHard = Number(profile.resources.hard?.amount ?? 0) || 0;
-    const curExp = Number(profile.resources.experience?.amount ?? 0) || 0;
-
-    if (opts.mode === "add_silver") {
-      const addVal = Math.max(0, Math.floor(Number(opts.silver) || 1));
-      const nextSoft = Math.min(RESOURCE_INT32_SAFE_MAX, curSoft + addVal);
-      profile.resources.soft = { amount: nextSoft };
-    } else if (opts.mode === "add_gold") {
-      const addVal = Math.max(0, Math.floor(Number(opts.gold) || 1));
-      const nextHard = Math.min(RESOURCE_INT32_SAFE_MAX, curHard + addVal);
-      profile.resources.hard = { amount: nextHard };
-    } else if (opts.mode === "add_exp") {
-      const addVal = Math.max(0, Math.floor(Number(opts.exp) || 100));
-      const nextExp = Math.min(RESOURCE_INT32_SAFE_MAX, curExp + addVal);
-      profile.resources.experience = { amount: nextExp };
-    } else {
-      const nextSoft = opts.silver !== undefined ? opts.silver : curSoft;
-      const nextHard = opts.gold !== undefined ? opts.gold : curHard;
-      const nextExp = opts.exp !== undefined ? opts.exp : curExp;
-      profile = injectCurrencyFromBot(profile, nextSoft, nextHard, nextExp);
-    }
-
-    await sleep(600);
-
-    // [SYNC] Upload via v76 _upload pipeline with up to 3 retries + session refresh
-    let lastUploadErr = "Save upload failed";
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const upload = await CarXClient.uploadProfile(
-        token,
-        profile,
-        userId,
-        download.response,
-        download.isWrappedInD,
-        download.isWrappedInData,
-        deviceId,
-        uniqueId
-      );
-      if (upload.success) {
-        return {
-          success: true,
-          message: "✅ Done.",
-          profile,
-          stats: extractProfileStats(profile, false)
-        };
-      }
-      if (upload.isBanned) {
-        return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
-      }
-      lastUploadErr = upload.message || `HTTP ${upload.status || "error"}`;
-      if (attempt < 3) {
-        console.log(`[CURRENCY SYNC] Upload attempt ${attempt} failed (${lastUploadErr}), refreshing session & retrying...`);
-        await CarXClient.createSession(token, CarXClient.sessionCache.get(token)?.deviceId || deviceId);
-        await sleep(1200);
-      }
-    }
-    return { success: false, message: `Upload failed after retries: ${lastUploadErr}` };
-  } catch (e: any) {
-    return { success: false, message: e?.message || "Currency sync error" };
-  }
+  );
 }
 
-// ── Core Map Unlock Pipeline (Python Nexus-X v76 sync flow) ──────────────────
-export async function executePythonMapUnlock(rawToken: string, userId?: string, deviceId?: string, uniqueId?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
-  const token = CarXClient.cleanToken(rawToken);
-  console.log(`[MAP INJECT] Using v76 session/profile sync for map unlock...`);
-  try {
-    const download = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
-    let baseProfile = download.profile;
-    if (!baseProfile && download.message === "No profile found") {
-      baseProfile = ensureProfileV76(buildFreshProfile("NexusX"));
-    }
-    if (!baseProfile) {
-      return { success: false, message: download.message || "Failed to download profile from CarX server." };
-    }
-
-    let profile = unlockMapsUltimate(baseProfile);
-    profile = ensureProfileV76(profile);
-
-    const upload = await CarXClient.uploadProfile(
-      token,
-      profile,
-      userId,
-      download.response,
-      download.isWrappedInD,
-      download.isWrappedInData,
-      deviceId,
-      uniqueId
-    );
-
-    if (upload.success) {
-      return { success: true, message: "✅ Done.", profile, stats: extractProfileStats(profile, false) };
-    }
-    return { success: false, message: `❌ Save failed: ${upload.message || "Upload error"}` };
-  } catch (e: any) {
-    return { success: false, message: e?.message || "Map unlock failed" };
-  }
+// ── Core Map Unlock Pipeline (Unified Nexus-X v76 >= 5s sync flow) ──────────
+export async function executePythonMapUnlock(rawToken: string, userId?: string, deviceId?: string, uniqueId?: string, email?: string, password?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  return await CarXClient.runNexusV76Sync(
+    { token: rawToken, userId, deviceId, uniqueId, email, password, label: "MAP_UNLOCK" },
+    (profile) => ({
+      profile: unlockMapsUltimate(profile),
+      message: "✅ Done."
+    })
+  );
 }
 
-export async function handleMapUnlockCore(token: string, userId?: string, deviceId?: string, uniqueId?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
-  console.log(`[MAP INJECT] Starting map unlock for token...`);
-  return await executePythonMapUnlock(token, userId, deviceId, uniqueId);
+export async function handleMapUnlockCore(token: string, userId?: string, deviceId?: string, uniqueId?: string, email?: string, password?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  console.log(`[MAP INJECT] Starting map unlock via Nexus-X v76 sync...`);
+  return await executePythonMapUnlock(token, userId, deviceId, uniqueId, email, password);
 }
 
-// ── Core Clubs Unlock Pipeline ─────────────────────────────────────────────
-export async function handleClubsUnlockCore(token: string, userId?: string, deviceId?: string, uniqueId?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
-  console.log(`[CLUBS INJECT] Starting clubs unlock for token...`);
-  try {
-    const download = await CarXClient.getProfile(token, userId, deviceId, uniqueId);
-    if (!download.success || !download.profile) {
-      return { success: false, message: download.message || "Failed to download profile from CarX server." };
-    }
-
-    let profile = download.profile;
-    profile = injectCustomClubs(profile);
-    profile.clubs_count = ALL_CLUBS.length;
-
-    const upload = await CarXClient.uploadProfile(
-      token,
-      profile,
-      userId,
-      download.response,
-      download.isWrappedInD,
-      download.isWrappedInData,
-      deviceId,
-      uniqueId
-    );
-
-    if (upload.success) {
+// ── Core Clubs Unlock Pipeline (Unified Nexus-X v76 >= 5s sync flow) ────────
+export async function handleClubsUnlockCore(token: string, userId?: string, deviceId?: string, uniqueId?: string, email?: string, password?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  console.log(`[CLUBS INJECT] Starting clubs unlock via Nexus-X v76 sync...`);
+  return await CarXClient.runNexusV76Sync(
+    { token, userId, deviceId, uniqueId, email, password, label: "CLUBS_UNLOCK" },
+    (profile) => {
+      const mod = injectCustomClubs(profile);
+      mod.clubs_count = ALL_CLUBS.length;
       return {
-        success: true,
-        message: "✅ Done. All 20 Racing Clubs and elite records successfully unlocked!",
-        profile,
-        stats: extractProfileStats(profile, false)
+        profile: mod,
+        message: "✅ Done. All 20 Racing Clubs and elite records successfully unlocked!"
       };
-    } else {
-      return { success: false, message: upload.message || "Failed to upload unlocked clubs to CarX server." };
     }
-  } catch (e: any) {
-    console.error(`[CLUBS INJECT] Error in CarXClient pipeline:`, e?.message || e);
-    return { success: false, message: e?.message || "Internal error during clubs unlock." };
-  }
+  );
 }
 
 // ── Dedicated Map & Club Endpoints (Per pathways spec) ───────────────────────
@@ -7342,8 +7362,11 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         syncOpts = { mode: "set_bundle", silver: 10000000, gold: 5000, exp: 100000 };
         successMsg = "✅ Medium Currency synced (10,000,000 Silver · 5,000 Gold · 100,000 XP)!";
       } else if (service_type === "inject_step" || service_type === "currency_step") {
-        syncOpts = { mode: "add_silver", silver: 1 };
-        successMsg = "✅ Added +1 Silver via Bot v76 Sync!";
+        const stepSilver = req.body.cash !== undefined ? Math.max(0, parseInt(String(req.body.cash), 10) || 0) : 1000;
+        const stepGold = req.body.gold !== undefined ? Math.max(0, parseInt(String(req.body.gold), 10) || 0) : 1000;
+        const stepExp = req.body.exp !== undefined ? Math.max(0, parseInt(String(req.body.exp), 10) || 0) : 100;
+        syncOpts = { mode: "add_bundle", silver: stepSilver, gold: stepGold, exp: stepExp };
+        successMsg = `✅ Safe Step Currency added (+${stepSilver.toLocaleString()} Cash, +${stepGold.toLocaleString()} Gold, +${stepExp.toLocaleString()} EXP)!`;
       } else {
         // custom_resource
         if (!customResourceParsed) {
@@ -7359,7 +7382,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         successMsg = "✅ Custom Currency synced via Bot v76 Sync!";
       }
 
-      const curResult = await executeBotCurrencySync(token, syncOpts, userId, deviceId, uniqueId);
+      const curResult = await executeBotCurrencySync(token, syncOpts, userId, deviceId, uniqueId, req.body.email, req.body.password);
       if (curResult.success) {
         deductCreditOnSuccess();
         const remCredits = await getRemainingCredits();

@@ -1433,9 +1433,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const handleInjectCurrency = (forced?: { service_type?: string; cash?: number; gold?: number; exp?: number }) => {
     let service = "custom_resource";
-    let cashVal = 50000000;
-    let goldVal = 9999;
-    let expVal = 999999;
+    let cashVal: number | undefined = 50000000;
+    let goldVal: number | undefined = 9999;
+    let expVal: number | undefined = 999999;
     let overwriteResources = true;
 
     if (forced) {
@@ -1446,9 +1446,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       overwriteResources = false;
     } else if (currencyPreset === CurrencyInputPreset.custom) {
       service = "custom_resource";
-      cashVal = Number(customSilver) || 0;
-      goldVal = Number(customGold) || 0;
-      expVal = Number(customXp) || 0;
+      cashVal = customSilver.trim() !== "" ? (Number(customSilver) || 0) : undefined;
+      goldVal = customGold.trim() !== "" ? (Number(customGold) || 0) : undefined;
+      expVal = customXp.trim() !== "" ? (Number(customXp) || 0) : undefined;
       overwriteResources = true;
     } else if (currencyPreset === "max" || currencyPreset === CurrencyInputPreset.max) {
       service = "inject_max";
