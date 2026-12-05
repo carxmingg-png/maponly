@@ -200,7 +200,7 @@ const DEFAULT_HEADERS = {
 };
 
 const STREETPASS_BODY = JSON.stringify({
-  gameVersion: "1.20.0",
+  gameVersion: "1.25.0.1017",
   purchaseId: "GPA.3304-3406-9941-41674",
   productId: "com.carxtech.sr.bank.event.bp",
   transactionData: "naooopliblhmhlhjphaiblip.AO-J1Owuw7bYU69mo6A_woU7wHx6NDEZPS_Io-HzmDgWudqOLG_3tEEwEqMihq1eHZlasQ97qUvkuma4CCPraosxDFlQEKipqw",
@@ -3305,7 +3305,12 @@ export function extractProfileStats(profile: any, debug = false) {
   }
 
   // StreetPass
-  const hasStreetPass = Boolean(profile.battlepass || profile.battle_pass_premium || profile.battle_pass_rewards?.keys?.length);
+  const hasStreetPass = Boolean(
+    profile.battlepass ||
+    profile.battle_pass_premium ||
+    profile.is_pass_owned ||
+    profile.battle_pass_rewards?.keys?.length
+  );
 
   let finalCash = cash;
   if (finalCash === 0 && level === 1 && gold === 0) {
@@ -6943,6 +6948,40 @@ export async function executeBotCurrencySync(
   );
 }
 
+// ── Street Pass + NRE-Safe v76 Sync Pipeline (>= 5s paced sync) ────────────
+export async function executeStreetPassNreSync(
+  rawToken: string,
+  opts: { elitePack?: boolean; points?: number } = {},
+  userId?: string,
+  deviceId?: string,
+  uniqueId?: string,
+  email?: string,
+  password?: string
+): Promise<{ success: boolean; message: string; profile?: any; stats?: any; spVerified: boolean }> {
+  const spVerified = await CarXClient.unlockStreetPassAuto(rawToken, deviceId, uniqueId);
+  const syncRes = await CarXClient.runNexusV76Sync(
+    {
+      token: rawToken,
+      userId,
+      deviceId,
+      uniqueId,
+      email,
+      password,
+      allowFreshInit: true,
+      label: opts.elitePack ? "ELITE_PACK_STREETPASS" : "STREETPASS_NRE"
+    },
+    (profile) => {
+      let modified = sanitizeAndHealProfile(profile, userId, email);
+      if (opts.elitePack) {
+        modified = injectCompleteElitePack(modified);
+      }
+      modified = maxStreetPassPointsFromBot(modified, opts.points ?? 1000000);
+      return { profile: modified };
+    }
+  );
+  return { ...syncRes, spVerified };
+}
+
 // ── Core Map Unlock Pipeline (Unified Nexus-X v76 >= 5s sync flow) ──────────
 export async function executePythonMapUnlock(rawToken: string, userId?: string, deviceId?: string, uniqueId?: string, email?: string, password?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
   return await CarXClient.runNexusV76Sync(
@@ -7401,6 +7440,63 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       return res.status(400).json({
         success: false,
         message: curResult.message || "Failed to sync currency to CarX server."
+      });
+    }
+
+    const isStreetPassService = [
+      "battlepass",
+      "custom_ep",
+      "streetpass_ep",
+      "menu_sp"
+    ].includes(service_type) && !unlock_houses && !unlock_clubs && !get_all_cars && !inject_ep;
+
+    if (isStreetPassService) {
+      console.log(`[STREETPASS NRE SYNC] Running StreetPass 1.25.0.1017 + Nexus v76 NRE Sync for ${service_type}...`);
+      const spRes = await executeStreetPassNreSync(token, { points: 1000000 }, userId, deviceId, uniqueId, req.body.email, req.body.password);
+      if (spRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({
+          success: true,
+          message: spRes.spVerified
+            ? "✅ StreetPass (1.25.0.1017) verified & 1,000,000 EP synced via NRE-Safe v76 pipeline!"
+            : "✅ StreetPass profile flags & 1,000,000 EP synced via NRE-Safe v76 pipeline!",
+          stats: spRes.stats,
+          ...creditResponse(remCredits)
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        message: spRes.message || "Failed to sync StreetPass on CarX server."
+      });
+    }
+
+    if (service_type === "inject_elite_pack" || service_type === "inject_everything_elite") {
+      console.log(`[ELITE PACK + STREETPASS] Running Complete Elite Pack + StreetPass 1.25.0.1017 + NRE Sync...`);
+      const eliteRes = await executeStreetPassNreSync(
+        token,
+        { elitePack: true, points: 1000000 },
+        userId,
+        deviceId,
+        uniqueId,
+        req.body.email,
+        req.body.password
+      );
+      if (eliteRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({
+          success: true,
+          message: eliteRes.spVerified
+            ? "✅ Complete Elite Pack + StreetPass (1.25.0.1017) & 1,000,000 EP synced via NRE-Safe v76 pipeline!"
+            : "✅ Complete Elite Pack + StreetPass flags & 1,000,000 EP synced via NRE-Safe v76 pipeline!",
+          stats: eliteRes.stats,
+          ...creditResponse(remCredits)
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        message: eliteRes.message || "Failed to sync Complete Elite Pack."
       });
     }
 

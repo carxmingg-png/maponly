@@ -1319,8 +1319,12 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const unlockStreetPass = useUnlockStreetPass({
     mutation: {
-      onSuccess: (d) => {
+      onSuccess: (d: any) => {
         setResults(r => ({ ...r, streetPass: { ok: true, msg: d.message || "Done" } }));
+        if (d.stats) {
+          setProfile(p => p ? ({ ...p, streetPass: true, premium: true }) : null);
+        }
+        toast({ title: "StreetPass Unlocked!", description: d.message || "StreetPass synced via NRE-Safe v76 pipeline." });
         fetchProfile();
       },
       onError: (err) => {
@@ -1775,6 +1779,19 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
         service_type: "inject_elite_pack",
+        userToken
+      }
+    });
+  };
+
+  const handleUnlockStreetPass = () => {
+    unlockStreetPass.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "battlepass",
         userToken
       }
     });
@@ -4195,17 +4212,17 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     </span>
                   </h3>
                   <p className="text-xs font-chakra text-cyan-300/80">
-                    Static RGB Neons & Drift Smoke On All Cars · 90 Shop Packs · 128 Vanity & 67 License Plates · 99x Tires & Armory · 20 Clubs & Boss Records · 3-Star Freeride
+                    StreetPass (1.25.0.1017 + 1M EP) · Static RGB Neons & Drift Smoke · 90 Shop Packs · 128 Vanity & 67 Plates · 99x Tires · 20 Clubs · 3-Star Freeride
                   </p>
                 </div>
               </div>
               <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold uppercase tracking-wider">
-                ⚡ 100% Full Unlocks
+                ⚡ NRE-Safe v76 Sync
               </span>
             </div>
 
             <p className="text-xs font-chakra text-zinc-300 leading-relaxed py-2">
-              Injects the absolute complete Elite Pack extracted from the master profile: unlocks and equips static RGB underglow neons and drift smoke on every garage car, unlocks all 90 in-game shop packs, all 67 exclusive license plates, full Battle Pass vanity, 99x tire armory, all 20 clubs, and 3-star stunts.
+              Injects the absolute complete Elite Pack extracted from the master profile plus StreetPass (1.25.0.1017 + 1,000,000 EP via NRE-Safe v76 sync): unlocks and equips static RGB underglow neons and drift smoke on every garage car, unlocks all 90 in-game shop packs, all 67 exclusive license plates, full Battle Pass vanity, 99x tire armory, all 20 clubs, and 3-star stunts.
             </p>
 
             <button
@@ -4218,7 +4235,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <RefreshCw className="w-4 h-4 animate-spin" /> INJECTING COMPLETE ELITE PACK...
                 </span>
               ) : (
-                "👑 INJECT COMPLETE ELITE PACK (ALL UNLOCKS + NEONS + PLATES + PACKS)"
+                "👑 INJECT COMPLETE ELITE PACK (+ STREET PASS · NEONS · PLATES · PACKS)"
               )}
             </button>
             {results.inject_elite_pack && (
@@ -4958,6 +4975,60 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.cars.ok ? "text-emerald-400" : "text-red-400"}`}>
                     {results.cars.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
                     {results.cars.msg}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Card 13: Street Pass Unlocker (1.25.0.1017 + NRE-Safe v76 Sync) */}
+            <div className="cyber-card cyber-card-glow-amber rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-yellow-500/40">
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center text-sm">
+                      🎟️
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">STREET PASS UNLOCKER</h3>
+                      <p className="text-[10px] font-chakra text-yellow-300/80">v1.25.0.1017 Receipt · 1,000,000 EP · NRE Sync</p>
+                    </div>
+                  </div>
+                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 font-bold uppercase">
+                    NRE SYNC
+                  </span>
+                </div>
+
+                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+                  Verifies Battle Pass (1.25.0.1017) + 3x Event Points (`ep_big`) on CarX servers, then runs the paced NRE-Safe v76 profile sync with full crash-guard repair and 1,000,000 EP.
+                </p>
+
+                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
+                  <div className="flex justify-between text-zinc-400">
+                    <span>Receipt Version:</span>
+                    <span className="text-yellow-400 font-bold">1.25.0.1017 (BP + 3x EP)</span>
+                  </div>
+                  <div className="flex justify-between text-zinc-400">
+                    <span>Sync Engine:</span>
+                    <span className="text-emerald-400 font-bold">NRE-Safe v76 (&gt;= 5s)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+                <button
+                  data-testid="button-unlock-streetpass"
+                  onClick={handleUnlockStreetPass}
+                  disabled={anyPending}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-yellow-500 via-amber-500 to-yellow-400 hover:from-yellow-400 hover:to-amber-400 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(234,179,8,0.25)]"
+                >
+                  {unlockStreetPass.isPending ? (
+                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING STREET PASS...</span>
+                  ) : "🎟️ UNLOCK STREET PASS (1.25.0.1017 + NRE SYNC)"}
+                </button>
+                {results.streetPass && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.streetPass.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.streetPass.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                    {results.streetPass.msg}
                   </div>
                 )}
               </div>
