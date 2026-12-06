@@ -1924,10 +1924,16 @@ export const ORDERED_COSMETIC_SETS = [
 ];
 
 export const ALL_MAP_LOCATION_OBJECTS: string[] = [
-  "gasstation_0", "gasstation_1", "gasstation_2", "gasstation_3", "gasstation_4", "gasstation_5", "gasstation_6",
-  "gasstation_7", "gasstation_8", "gasstation_9", "gasstation_10", "gasstation_11", "gasstation_12", "gasstation_13", "gasstation_14",
-  "tuning_0", "tuning_1", "tuning_2", "tuning_3", "tuning_4", "tuning_5", "tuning_6", "tuning_7", "tuning_8", "tuning_9",
+  "gas_station_0", "gas_station_1", "gas_station_2", "gas_station_3", "gas_station_4", "gas_station_5", "gas_station_6",
+  "gas_station_7", "gas_station_8", "gas_station_9", "gas_station_10", "gas_station_11", "gas_station_12", "gas_station_13", "gas_station_14",
+  "gas_station_15", "gas_station_16", "gas_station_17", "gas_station_18", "gas_station_19", "gas_station_20", "gas_station_21", "gas_station_22",
+  "gas_station_23", "gas_station_24", "gas_station_25", "gas_station_26", "gas_station_27", "gas_station_28", "gas_station_29", "gas_station_30",
+  "gas_station_31", "gas_station_32", "gas_station_33", "gas_station_34", "gas_station_35", "gas_station_36", "gas_station_37", "gas_station_38", "gas_station_39",
+  "styling_01", "styling_02", "styling_03", "styling_04", "styling_05", "styling_06", "styling_07", "styling_08", "styling_09",
+  "tuning_01", "tuning_02", "tuning_03", "tuning_04", "tuning_05", "tuning_06", "tuning_07", "tuning_08",
+  "tuning_09", "tuning_10", "tuning_11", "tuning_12", "tuning_13", "tuning_14", "tuning_15",
   "car_market_0", "car_showroom_0", "car_showroom_1", "car_showroom_2",
+  "car_delivery_business", "car_delivery_low", "part_delivery_business", "part_delivery_low",
   "apartment_01", "apartment_51", "apartment_95",
   "apartment_industrial_SP", "apartment_midtown_SP", "apartment_midtown2_SP", "apartment_midtown3_SP",
   "Industrial_apartment_1", "Industrial_apartment_2", "Industrial_apartment_3", "Industrial_apartment_4", "Industrial_apartment_5", "Industrial_apartment_6",
@@ -1942,6 +1948,31 @@ export const ALL_MAP_LOCATION_OBJECTS: string[] = [
   "club_emeralds", "club_hyper_sonic", "club_spitfire", "club_drift_united", "club_falcons_outlaws", "club_pitons", "club_pythons", "club_speedline_syndicate",
   "club_streethunters", "club_white_tigers", "club_21_tribe", "club_road_runner", "club_western_sierra"
 ];
+
+export const MAP_DLC_SHOP_PACKS = [
+  "special_game_world_part_mountain_iap_full",
+  "special_game_world_part_sunset_iap_full",
+];
+
+let cachedVerifiedLocationObjects: string[] | null = null;
+export function collectVerifiedLocationObjects(): string[] {
+  if (cachedVerifiedLocationObjects) return cachedVerifiedLocationObjects;
+  const set = new Set<string>([...REAL_ESTATE_PROPERTIES, ...EXTRA_LOCATION_KEYS, ...ALL_MAP_LOCATION_OBJECTS]);
+  try {
+    const extKeys = EXTREME_PROFILE?.locations?.default?.location_objects_set?.keys;
+    if (Array.isArray(extKeys)) {
+      for (const k of extKeys) if (typeof k === "string" && k) set.add(k);
+    }
+  } catch {}
+  try {
+    const tmplKeys = PROFILE_TEMPLATE?.locations?.default?.location_objects_set?.keys;
+    if (Array.isArray(tmplKeys)) {
+      for (const k of tmplKeys) if (typeof k === "string" && k) set.add(k);
+    }
+  } catch {}
+  cachedVerifiedLocationObjects = Array.from(set);
+  return cachedVerifiedLocationObjects;
+}
 
 export function getCarTemplate(descId: string): any {
   const cleanId = (ID_SELF_HEAL_MAP[descId] || descId).replace(/^car_/, "").replace(/_sp[12]/g, "");
@@ -2175,7 +2206,7 @@ export function injectCustomTreasury(profile: any): any {
   return injectSafeCurrency(profile, 50000, 5000);
 }
 
-export function ensureRealEstateSlotsValid(profile: any): void {
+export function ensureRealEstateSlotsValid(profile: any, unlockAllWorldParts = true): void {
   if (!profile || typeof profile !== "object") return;
   profile.real_estates = profile.real_estates || {};
   profile.real_estate_slots = profile.real_estate_slots || {};
@@ -2232,7 +2263,7 @@ export function ensureRealEstateSlotsValid(profile: any): void {
     house.slots = validSlots;
   }
 
-  // 3. Ensure locations set contains all properties + extra keys
+  // 3. Ensure locations set contains all properties, gas/tuning/styling/showroom/club/delivery pins
   profile.locations = profile.locations || {};
   profile.locations.default = profile.locations.default || {};
   profile.locations.default.location_objects_set = profile.locations.default.location_objects_set || { keys: [] };
@@ -2240,15 +2271,17 @@ export function ensureRealEstateSlotsValid(profile: any): void {
     profile.locations.default.location_objects_set.keys = [];
   }
   const locSet = new Set(profile.locations.default.location_objects_set.keys);
-  for (const p of [...REAL_ESTATE_PROPERTIES, ...EXTRA_LOCATION_KEYS]) {
+  for (const p of collectVerifiedLocationObjects()) {
     locSet.add(p);
   }
   profile.locations.default.location_objects_set.keys = Array.from(locSet);
 
-  // 4. Ensure all 6 world parts are unlocked
+  // 4. Ensure all 6 world parts are unlocked (unless preserving 1-by-1 mode)
   profile.game_world_parts = profile.game_world_parts || {};
-  for (const m of ["industrial", "midtown", "suburb", "port", "mountain", "sunset"]) {
-    profile.game_world_parts[m] = { unlocked: true };
+  if (unlockAllWorldParts) {
+    for (const m of ["industrial", "midtown", "suburb", "port", "mountain", "sunset"]) {
+      profile.game_world_parts[m] = { unlocked: true };
+    }
   }
 
   profile.is_tutorial_finished = true;
@@ -4323,9 +4356,25 @@ export function unlockMapsUltimate(profile: any): any {
     profile.locations.default.location_objects_set = { keys: [] };
   }
   const locKeys: string[] = profile.locations.default.location_objects_set.keys;
-  for (const p of [...REAL_ESTATE_PROPERTIES, ...EXTRA_LOCATION_KEYS]) {
+  for (const p of collectVerifiedLocationObjects()) {
     if (!locKeys.includes(p)) {
       locKeys.push(p);
+    }
+  }
+
+  // Unlock Mountain & Sunset map expansion DLC flags in shop_owned_packs
+  profile.shop_owned_packs = profile.shop_owned_packs || { keys: [] };
+  const ownedPacks = new Set<string>(Array.isArray(profile.shop_owned_packs.keys) ? profile.shop_owned_packs.keys : []);
+  for (const dlcPack of MAP_DLC_SHOP_PACKS) {
+    ownedPacks.add(dlcPack);
+  }
+  profile.shop_owned_packs.keys = Array.from(ownedPacks);
+
+  // Ensure all 20 street clubs exist on the map without wiping existing completions
+  profile.clubs = profile.clubs || {};
+  for (const clubId of ALL_CLUBS) {
+    if (!profile.clubs[clubId] || typeof profile.clubs[clubId] !== "object") {
+      profile.clubs[clubId] = { cars: {}, available_races: {}, complete_races: {}, car_statistics: {} };
     }
   }
 
@@ -8448,12 +8497,20 @@ export async function executePythonMapUnlock(
       if (opts?.oneByOne) {
         const res1 = unlockMapOneByOne(modified, opts.mapName === "next" ? undefined : opts.mapName);
         modified = res1.profile;
-        ensureRealEstateSlotsValid(modified);
+        // Also ensure Mountain & Sunset DLC flags are unlocked if user unlocks mountain/sunset 1-by-1
+        if (res1.unlockedMap === "mountain" || res1.unlockedMap === "sunset") {
+          modified.shop_owned_packs = modified.shop_owned_packs || { keys: [] };
+          const packs = new Set<string>(Array.isArray(modified.shop_owned_packs.keys) ? modified.shop_owned_packs.keys : []);
+          if (res1.unlockedMap === "mountain") packs.add("special_game_world_part_mountain_iap_full");
+          if (res1.unlockedMap === "sunset") packs.add("special_game_world_part_sunset_iap_full");
+          modified.shop_owned_packs.keys = Array.from(packs);
+        }
+        ensureRealEstateSlotsValid(modified, false);
         return {
           profile: modified,
           message: res1.unlockedMap === "none"
             ? `✅ All 6/6 World Maps already unlocked via NRE-Safe v76 sync!`
-            : `🗺️ Unlocked map "${res1.unlockedMap.toUpperCase()}" (${res1.totalUnlocked}/6 active) via NRE-Safe v76 sync!`
+            : `🗺️ Unlocked map "${res1.unlockedMap.toUpperCase()}" (${res1.totalUnlocked}/6 active) + All 52 Properties synced via NRE-Safe v76!`
         };
       }
       modified = unlockMapsUltimate(modified);
@@ -8462,7 +8519,7 @@ export async function executePythonMapUnlock(
       }
       return {
         profile: modified,
-        message: "✅ Done. All 6 Maps, 52 Houses (156 Slots) & Race Generators synced via NRE-Safe v76!"
+        message: "✅ Done. All 6 Maps, Mountain/Sunset DLCs, 52 Houses (156 Slots) & Map Properties (Gas/Tuning/Styling/Clubs) synced via NRE-Safe v76!"
       };
     }
   );

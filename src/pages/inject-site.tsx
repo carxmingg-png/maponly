@@ -4556,13 +4556,13 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
                 <div>
                   <h3 className="text-sm font-gaming font-black text-white tracking-wider uppercase flex flex-wrap items-center gap-2">
-                    <span>🗺️ WORLD MAPS, 52 HOUSES &amp; RACE ZONES</span>
+                    <span>🗺️ WORLD MAPS, 52 PROPERTIES &amp; REAL ESTATE</span>
                     <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-bold uppercase">
-                      6 ZONES · 52 HOUSES · 156 SLOTS
+                      6 ZONES · 52 HOUSES · GAS · TUNING · STYLING · CLUBS
                     </span>
                   </h3>
                   <p className="text-xs font-chakra text-cyan-300/80">
-                    Unlocks Industrial, Midtown, Suburb, Port, Mountain &amp; Sunset zones + all 52 houses &amp; race generators
+                    Unlocks all 6 zones, Mountain &amp; Sunset DLC packs, 52 houses (156 slots), 9 styling shops, 15 tuning shops, gas stations, car showrooms &amp; race pins
                   </p>
                 </div>
               </div>
@@ -4679,7 +4679,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS &amp; HOUSES...
                   </span>
                 ) : (
-                  "🗺️ UNLOCK ALL 6 MAPS & 52 HOUSES"
+                  "🗺️ UNLOCK ALL MAPS & PROPERTIES"
                 )}
               </button>
             </div>
