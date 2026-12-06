@@ -985,7 +985,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [selectedUpgradeCats, setSelectedUpgradeCats] = useState<string[]>(["engine", "body", "transmission", "suspension", "wheels"]);
   const [selectedDrivetrain, setSelectedDrivetrain] = useState<string>("");
   const [selectedTireSet, setSelectedTireSet] = useState<string>("");
-  const [selectedSelfTune, setSelectedSelfTune] = useState<"drifting" | "racing" | "balanced" | "">("drifting");
+  const [selectedSelfTune, setSelectedSelfTune] = useState<"drifting" | "racing" | "balanced" | "drag" | "touge" | "">("drifting");
   const [autoUpgradeForSelfTune, setAutoUpgradeForSelfTune] = useState<boolean>(true);
   const [overclockTankInTune, setOverclockTankInTune] = useState<boolean>(true);
 
@@ -2033,7 +2033,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     upgradeCategories?: string[];
     drivetrain?: string;
     tireSet?: string;
-    selfTune?: "drifting" | "racing" | "balanced" | "";
+    selfTune?: "drifting" | "racing" | "balanced" | "drag" | "touge" | "";
     autoUpgradeForSelfTune?: boolean;
     overclockTank?: boolean;
   }) => {
@@ -5789,11 +5789,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <h3 className="text-sm sm:text-base font-gaming font-black text-white tracking-wider uppercase flex flex-wrap items-center gap-2">
                     <span>PRO DYNO & SELF-TUNING STUDIO</span>
                     <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-300 border border-sky-400/40 font-bold uppercase">
-                      {catalogEngines.length || 103} ENGINES · 3 AUTO-TUNES · NRE-SAFE
+                      {catalogEngines.length || 108} ENGINES · 5 AUTO-TUNES · NRE-SAFE
                     </span>
                   </h3>
                   <p className="text-xs font-chakra text-sky-200/75">
-                    Swap Engines · Upgrade Individual Categories · Select Tire Compounds · Axiom Auto-Tune (Drifting / Racing / Balanced)
+                    Swap Engines · Upgrade Individual Categories · Select Tire Compounds · Axiom Auto-Tune (Drifting / Racing / Drag / Touge / Balanced)
                   </p>
                 </div>
               </div>
@@ -5893,8 +5893,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
 
             {/* Axiom Master Action Bar */}
-            <div className="pt-2 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between border-t border-sky-500/25">
-              <div className="text-[11px] font-mono text-zinc-300 space-y-0.5">
+            <div className="pt-2 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between border-t border-sky-500/25">
+              <div className="text-[11px] font-mono text-zinc-300 space-y-1 flex-1 min-w-0">
                 <div>
                   Target: <span className="text-sky-300 font-bold">{tuneTargetCarId === "__CURRENT__" ? "Active Car" : tuneTargetCarId === "__ALL__" ? "ALL Garage Cars" : `Car #${tuneTargetCarId}`}</span>
                   {" · "}Engine: <span className="text-amber-300 font-bold">{selectedEngineId ? selectedEngineId.replace(/^engine_/, "").toUpperCase() : "Keep Current"}</span>
@@ -5906,16 +5906,30 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   {selectedDrivetrain ? ` · Drive: ${selectedDrivetrain.toUpperCase()}` : ""}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => runTuneStudio()}
-                disabled={anyPending}
-                className="px-6 py-3.5 rounded-2xl font-gaming font-black text-xs sm:text-sm tracking-wider uppercase bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 hover:from-sky-400 hover:to-emerald-300 text-black disabled:opacity-40 transition-all shadow-[0_0_25px_rgba(56,189,248,0.45)] cursor-pointer shrink-0"
-              >
-                {injectCustomPerk.isPending ? (
-                  <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> SYNCING DYNO BUILD...</span>
-                ) : "🚀 APPLY COMPLETE CUSTOM DYNO BUILD"}
-              </button>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                <select
+                  value={selectedSelfTune}
+                  onChange={(e) => setSelectedSelfTune(e.target.value as any)}
+                  className="px-3 py-3 rounded-2xl bg-zinc-900 border border-emerald-500/50 text-xs font-mono font-bold text-emerald-300 cursor-pointer"
+                >
+                  <option value="">Self-Tune: Off (None)</option>
+                  <option value="drifting">🔥 Self-Tune: Drifting Pro</option>
+                  <option value="racing">🏁 Self-Tune: Racing Time-Attack</option>
+                  <option value="drag">🚀 Self-Tune: Drag / Top Speed</option>
+                  <option value="touge">⛰️ Self-Tune: Touge Club Grip</option>
+                  <option value="balanced">⚖️ Self-Tune: Balanced Street</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => runTuneStudio()}
+                  disabled={anyPending}
+                  className="px-6 py-3.5 rounded-2xl font-gaming font-black text-xs sm:text-sm tracking-wider uppercase bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 hover:from-sky-400 hover:to-emerald-300 text-black disabled:opacity-40 transition-all shadow-[0_0_25px_rgba(56,189,248,0.45)] cursor-pointer shrink-0"
+                >
+                  {injectCustomPerk.isPending ? (
+                    <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> SYNCING DYNO BUILD...</span>
+                  ) : `🚀 APPLY BUILD${selectedSelfTune ? ` (${selectedSelfTune.toUpperCase()})` : ""}`}
+                </button>
+              </div>
             </div>
             {results.tune_studio && (
               <div className={`flex items-center gap-2 text-xs font-mono p-3 rounded-2xl border ${results.tune_studio.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
@@ -5942,7 +5956,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                   {[
                     {
                       id: "drifting" as const,
@@ -5959,6 +5973,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       specs: "+3 F/R Aero Downforce · Low CG · 4000Nm Brakes · -2°/-1° Track Camber · Long High-Speed Gears · Max ECU"
                     },
                     {
+                      id: "drag" as const,
+                      title: "🚀 DRAG / TOP SPEED",
+                      badge: "SPRINT + VMAX",
+                      color: "border-rose-500/60 bg-rose-500/15 text-rose-200",
+                      specs: "-75kg Mass Shed · Low Aero Drag · Max Boost & Rev Limiter · Long Top-Speed Gears · Hard Launch Diff & Bite"
+                    },
+                    {
+                      id: "touge" as const,
+                      title: "⛰️ TOUGE / CLUB GRIP",
+                      badge: "CORNER ATTACK",
+                      color: "border-indigo-500/60 bg-indigo-500/15 text-indigo-200",
+                      specs: "Close Switchback Gears · +10° Turn-In Lock · +3 Aero Downforce · High Rebound Shocks · 4000Nm Brakes"
+                    },
+                    {
                       id: "balanced" as const,
                       title: "⚖️ BALANCED STREET",
                       badge: "DAILY + CLUB",
@@ -5972,7 +6000,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                         key={mode.id}
                         type="button"
                         onClick={() => setSelectedSelfTune(active ? "" : mode.id)}
-                        className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${
+                        className={`w-full p-2.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${
                           active ? `${mode.color} shadow-[0_0_20px_rgba(16,185,129,0.2)]` : "bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-600"
                         }`}
                       >
@@ -6027,20 +6055,53 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={anyPending || !selectedSelfTune}
-                onClick={() => runTuneStudio({
-                  engineId: "",
-                  upgradeCategories: [],
-                  selfTune: selectedSelfTune,
-                  tireSet: selectedTireSet || (selectedSelfTune === "drifting" ? "wheel_tires_set_2" : selectedSelfTune === "racing" ? "wheel_tires_set_4" : "wheel_tires_set_3"),
-                  drivetrain: selectedDrivetrain || undefined,
-                })}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
-              >
-                🎛️ RUN AXIOM SELF-TUNE ONLY ({selectedSelfTune ? selectedSelfTune.toUpperCase() : "PICK MODE"})
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={anyPending || !selectedSelfTune}
+                  onClick={() => runTuneStudio({
+                    engineId: "",
+                    upgradeCategories: [],
+                    selfTune: selectedSelfTune,
+                    tireSet: selectedTireSet || (
+                      selectedSelfTune === "drifting" ? "wheel_tires_set_2" :
+                      (selectedSelfTune === "racing" || selectedSelfTune === "drag") ? "wheel_tires_set_4" :
+                      "wheel_tires_set_3"
+                    ),
+                    drivetrain: selectedDrivetrain || undefined,
+                  })}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                >
+                  🎛️ APPLY SELECTED SELF-TUNE ({selectedSelfTune ? selectedSelfTune.toUpperCase() : "PICK MODE"})
+                </button>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {[
+                    { id: "drifting" as const, label: "🔥 Drift", tire: "wheel_tires_set_2", cls: "bg-orange-500/20 border-orange-500/40 text-orange-300 hover:bg-orange-500/30" },
+                    { id: "racing" as const, label: "🏁 Racing", tire: "wheel_tires_set_4", cls: "bg-sky-500/20 border-sky-500/40 text-sky-300 hover:bg-sky-500/30" },
+                    { id: "drag" as const, label: "🚀 Drag", tire: "wheel_tires_set_4", cls: "bg-rose-500/20 border-rose-500/40 text-rose-300 hover:bg-rose-500/30" },
+                    { id: "balanced" as const, label: "⚖️ Balanced", tire: "wheel_tires_set_3", cls: "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30" },
+                  ].map((q) => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      disabled={anyPending}
+                      onClick={() => {
+                        setSelectedSelfTune(q.id);
+                        runTuneStudio({
+                          engineId: "",
+                          upgradeCategories: [],
+                          selfTune: q.id,
+                          tireSet: selectedTireSet || q.tire,
+                          drivetrain: selectedDrivetrain || undefined,
+                        });
+                      }}
+                      className={`py-2 px-2 rounded-xl border text-[10px] font-gaming font-bold uppercase transition-all disabled:opacity-40 cursor-pointer ${q.cls}`}
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             {/* Column 2: ENGINE SWAP STUDIO (103 Verified Engines by Category) */}
@@ -6231,7 +6292,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       type="text"
                       value={cardNickname}
                       onChange={(e) => setCardNickname(e.target.value)}
-                      placeholder={profile?.name || "Player Nickname"}
+                      placeholder={profile?.name || "carxming"}
                       className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white"
                     />
                   </div>

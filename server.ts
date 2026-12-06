@@ -1742,11 +1742,11 @@ const FRESH_TEMPLATE_B64 =
   "ImRhdHN1bjYyMF9zdG9ja19ia2l0Iiwic2VsZWN0ZWRfdmlueWxzX3Nsb3QiOiJ2aW55bHNfc2xvdF8wIiwibml0cm9f" +
   "aWQiOm51bGwsImdhc29saW5lX2lkIjpudWxsLCJjdXN0b21pemVkIjpmYWxzZX19fX0=";
 
-export function buildFreshProfile(nickname = "NexusX"): any {
+export function buildFreshProfile(nickname = "carxming"): any {
   const prof = JSON.parse(Buffer.from(FRESH_TEMPLATE_B64, "base64").toString("utf-8"));
   prof.date_time = Math.floor(Date.now() / 1000);
   if (prof.profile && typeof prof.profile === "object") {
-    prof.profile.nickname = nickname || "NexusX";
+    prof.profile.nickname = nickname || "carxming";
   }
   prof.current_car_id = 1000;
   const carKeys = Object.keys(prof?.cars?.items || {});
@@ -2845,7 +2845,7 @@ export function injectSyndicateCustomPaintsAndVault(profile: any): any {
 // ── Pro Dyno, Engine Swap, Category Upgrader & Self-Tuning Studio ───────────
 export type EngineCategory = "jdm" | "euro" | "muscle" | "supercar" | "other";
 export type UpgradeCategory = "engine" | "body" | "transmission" | "suspension" | "wheels";
-export type SelfTuneMode = "drifting" | "racing" | "balanced";
+export type SelfTuneMode = "drifting" | "racing" | "balanced" | "drag" | "touge";
 
 export interface EngineCatalogEntry {
   id: string;
@@ -3117,6 +3117,95 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
       { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 }, suspension_front_lock: { tune_amount: 10, right_tune_steps: 4 }, suspension_front_ackerman: { tune_amount: 25, right_tune_steps: 1 } } },
       { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
       { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 2500, right_tune_steps: 3 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+    ]
+  },
+  drag: {
+    name: "Drag / Top Speed",
+    tagline: "-75kg Mass Shed · Low Aero Drag · Max Boost + ECU · Long High-Speed Gears · Launch Bite",
+    recommendedDrivetrain: "awd",
+    recommendedTire: "wheel_tires_set_4",
+    subParts: [
+      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 30, right_tune_steps: 4 } } },
+      { prefix: "engine_camshaft_", tunes: { engine_torque_curve_high: { tune_amount: 18.68, right_tune_steps: 6 } } },
+      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 38.12, right_tune_steps: 6 } } },
+      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 170, right_tune_steps: 4 }, engine_turbo_pressure: { tune_amount: 0.045, right_tune_steps: 3 } } },
+      { prefix: "engine_intake_manifold_", tunes: { engine_torque_curve_fall: { tune_amount: 530.401, right_tune_steps: 5 } } },
+      { prefix: "body_weight_reduction_", tunes: { mass: { tune_amount: -75.0601, left_tune_steps: 3 }, mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 }, mass_front_percent: { tune_amount: -0.4, left_tune_steps: 2 } } },
+      { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 } } },
+      {
+        prefix: "transmission_gearbox_",
+        tunes: {
+          gear_final_drive: { tune_amount: -0.34, left_tune_steps: 1 },
+          gear_1: { tune_amount: 0.26, right_tune_steps: 1 },
+          gear_2: { tune_amount: 0.1115, right_tune_steps: 1 },
+          gear_3: { tune_amount: 0.0395, right_tune_steps: 1 },
+          gear_5: { tune_amount: -0.0267, left_tune_steps: 1 },
+          gear_6: { tune_amount: -0.0437, left_tune_steps: 1 },
+          transmission_loss_coef: { tune_amount: -0.02, left_tune_steps: 4 },
+        }
+      },
+      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.1, left_tune_steps: 4 } } },
+      {
+        prefix: "transmission_differential_",
+        tunes: {
+          transmission_rear_diff_lock_power: { tune_amount: 1, right_tune_steps: 3 },
+          transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
+          transmission_rear_diff_preload: { tune_amount: 35, right_tune_steps: 3 },
+          transmission_front_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
+          transmission_front_diff_preload: { tune_amount: 35, right_tune_steps: 4 },
+        }
+      },
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 35000, right_tune_steps: 2 } } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 30000, right_tune_steps: 2 } } },
+      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 } } },
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: -100000, left_tune_steps: 2 } } },
+    ]
+  },
+  touge: {
+    name: "Touge / Grip Switchback",
+    tagline: "Close Cornering Gears · Sharp Front Turn-In + Aero · High Rebound Shocks · 4000Nm Brakes",
+    recommendedDrivetrain: "awd",
+    recommendedTire: "wheel_tires_set_3",
+    subParts: [
+      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 30, right_tune_steps: 4 } } },
+      { prefix: "engine_camshaft_", tunes: { engine_torque_curve_high: { tune_amount: 13.63, right_tune_steps: 6 } } },
+      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 25, right_tune_steps: 4 } } },
+      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 150, right_tune_steps: 3 }, engine_turbo_pressure: { tune_amount: 0.04, right_tune_steps: 2 } } },
+      { prefix: "body_weight_reduction_", tunes: { mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 }, mass_front_percent: { tune_amount: 0.1, right_tune_steps: 2 } } },
+      { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 }, aero_front_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
+      { prefix: "body_rear_aero_", tunes: { aero_rear_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
+      {
+        prefix: "transmission_gearbox_",
+        tunes: {
+          gear_final_drive: { tune_amount: -0.4, left_tune_steps: 2 },
+          gear_1: { tune_amount: -0.3, left_tune_steps: 1 },
+          gear_2: { tune_amount: -0.3, left_tune_steps: 2 },
+          gear_3: { tune_amount: -0.2, left_tune_steps: 1 },
+          transmission_loss_coef: { tune_amount: -0.02, left_tune_steps: 4 },
+        }
+      },
+      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.08, left_tune_steps: 4 } } },
+      {
+        prefix: "transmission_differential_",
+        tunes: {
+          transmission_rear_diff_lock_power: { tune_amount: 0.6, right_tune_steps: 2 },
+          transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
+          transmission_rear_diff_preload: { tune_amount: 20, right_tune_steps: 2 },
+          transmission_front_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
+          transmission_front_diff_lock_coast: { tune_amount: 0.75, right_tune_steps: 3 },
+        }
+      },
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 30000, right_tune_steps: 2 } } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 45000, right_tune_steps: 3 } } },
+      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
+      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: 30000, right_tune_steps: 3 } } },
+      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 }, suspension_front_lock: { tune_amount: 10, right_tune_steps: 4 }, suspension_front_ackerman: { tune_amount: 25, right_tune_steps: 1 }, suspension_front_toe: { tune_amount: -0.3, left_tune_steps: 1 } } },
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
+      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 4000, right_tune_steps: 5 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
       { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
       { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
     ]
@@ -4850,7 +4939,7 @@ class CarXClient {
       let profile = download.profile;
       if (!profile && (download.message === "No profile found" || params.allowFreshInit)) {
         console.log(`[NEXUS-V76 ${tag}] No cloud profile yet — building fresh v76 profile...`);
-        profile = ensureProfileV76(buildFreshProfile("NexusX"));
+        profile = ensureProfileV76(buildFreshProfile("carxming"));
       }
       if (!profile) {
         return { success: false, message: download.message || "Failed to download profile from CarX server." };
@@ -7244,7 +7333,7 @@ app.post(["/api/carx/register", "/carx/register"], authMiddleware, async (req, r
     // Exact Python do_make_account flow: _session -> _get_profile check -> _build_fresh_profile + _ensure + _upload (v76 tutorial skipped)
     try {
       if (result.token) {
-        const nickname = typeof req.body?.nickname === "string" && req.body.nickname.trim() ? req.body.nickname.trim() : "NexusX";
+        const nickname = typeof req.body?.nickname === "string" && req.body.nickname.trim() ? req.body.nickname.trim() : "carxming";
         await CarXClient.createSession(result.token, result.deviceId);
         const existingCheck = await CarXClient.getProfile(result.token, result.userId, result.deviceId, result.uniqueId);
         if (!existingCheck?.profile) {
@@ -8431,7 +8520,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
 
       if (!profile && profileResult.message === "No profile found") {
         console.log(`[INJECT] Fresh account with no cloud profile yet — initializing v76 starter profile...`);
-        profile = ensureProfileV76(buildFreshProfile("NexusX"));
+        profile = ensureProfileV76(buildFreshProfile("carxming"));
       }
 
       if (!profile && service_type !== "safe_repair" && service_type !== "restore" && service_type !== "menu_restore") {
@@ -8784,7 +8873,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
 
       if (!profile && profileResult.message === "No profile found") {
         console.log(`[INJECT ALL] Fresh account with no cloud profile yet — initializing v76 starter profile...`);
-        profile = ensureProfileV76(buildFreshProfile("NexusX"));
+        profile = ensureProfileV76(buildFreshProfile("carxming"));
       }
 
       if (!profile) {
@@ -9370,7 +9459,7 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
             profileMods.frame = `frame_${randIdx}`;
           }
 
-          const modified = modifyProfile(profile || ensureProfileV76(buildFreshProfile("NexusX")), profileMods, userId);
+          const modified = modifyProfile(profile || ensureProfileV76(buildFreshProfile("carxming")), profileMods, userId);
 
           // Set quest completion
           if (unlock_all !== false || !profile) {
