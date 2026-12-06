@@ -3711,6 +3711,380 @@ export function modifyGarageCarsTuning(
   return { profile, tunedCount, actions };
 }
 
+// ── Per-Car Neon, Paint, Smoke, Lights, Flames, Rims & Plate Visual Studio ───
+export const STYLING_BACKFIRE_FLAMES = [
+  "exhaust_flame_back_fire_1", "exhaust_flame_back_fire_2", "exhaust_flame_back_fire_3",
+  "exhaust_flame_back_fire_4", "exhaust_flame_back_fire_5", "exhaust_flame_back_fire_6",
+  "exhaust_flame_back_fire_7", "exhaust_flame_back_fire_8", "exhaust_flame_back_fire_9",
+  "exhaust_flame_back_fire_10"
+];
+
+export const STYLING_NITRO_FLAMES = [
+  "exhaust_flame_nitro_1", "exhaust_flame_nitro_2", "exhaust_flame_nitro_3",
+  "exhaust_flame_nitro_4", "exhaust_flame_nitro_7", "exhaust_flame_nitro_8"
+];
+
+export const STYLING_LICENSE_PLATES = [
+  { id: "number_plate_akuma_black", label: "Akuma Black (JDM Demon)" },
+  { id: "number_plate_al13n", label: "AL13N Area-51 Glow" },
+  { id: "number_plate_eternal_black", label: "Eternal Night Black" },
+  { id: "number_plate_halloween_2_w1tch", label: "W1TCH Halloween" },
+  { id: "number_plate_lunarcarnival_gold", label: "Lunar Carnival 24K Gold" },
+  { id: "number_plate_street_500_black", label: "Street 500 Black" },
+  { id: "number_plate_sunset_city_black", label: "Sunset City Black" },
+  { id: "number_plate_stock", label: "Clean Stock Plate" },
+];
+
+export const STYLING_WHEEL_RIMS = [
+  "wheel_rim_1", "wheel_rim_69", "wheel_rim_70", "wheel_rim_73", "wheel_rim_78",
+  "wheel_rim_370", "wheel_rim_389", "wheel_rim_700", "wheel_rim_704",
+  "wheel_rim_1319", "wheel_rim_1321", "wheel_rim_1322", "wheel_rim_1323",
+  "wheel_rim_1331", "wheel_rim_1340", "wheel_rim_1341", "wheel_rim_1342",
+  "wheel_rim_1349", "wheel_rim_1354", "wheel_rim_1357", "wheel_rim_1358",
+  "wheel_rim_1362", "wheel_rim_1363", "wheel_rim_1366", "wheel_rim_1367",
+  "wheel_rim_1370", "wheel_rim_1373", "wheel_rim_1376", "wheel_rim_1473",
+];
+
+export const SHOWCAR_VISUAL_THEMES = [
+  {
+    id: "cyber_tokyo",
+    name: "⚡ Cyber Tokyo",
+    bodyColor: "#0B1226",
+    bodyMaterial: 6,
+    neonMain: "#00F0FF",
+    neonSecondary: "#FF007F",
+    smokeColor: "#00F0FF",
+    headlightColor: "#00F0FF",
+    tailColor: "#FF0055",
+    windowTint: "#050510D8",
+    rimColor: "#00F0FF",
+    spokesColor: "#111827",
+    rimMaterial: 6,
+    caliperColor: "#FF007F",
+    backfireId: "exhaust_flame_back_fire_9",
+    nitroId: "exhaust_flame_nitro_3",
+    rotorId: "brake_rotor_5",
+    plateId: "number_plate_akuma_black",
+  },
+  {
+    id: "toxic_acid",
+    name: "☣️ Toxic Venom",
+    bodyColor: "#111A11",
+    bodyMaterial: 4,
+    neonMain: "#A3FF12",
+    neonSecondary: "#00FFAA",
+    smokeColor: "#A3FF12",
+    headlightColor: "#A3FF12",
+    tailColor: "#00FF66",
+    windowTint: "#000000D8",
+    rimColor: "#A3FF12",
+    spokesColor: "#18181B",
+    rimMaterial: 5,
+    caliperColor: "#A3FF12",
+    backfireId: "exhaust_flame_back_fire_6",
+    nitroId: "exhaust_flame_nitro_4",
+    rotorId: "brake_rotor_4",
+    plateId: "number_plate_al13n",
+  },
+  {
+    id: "yakuza_crimson",
+    name: "🐉 Yakuza Crimson",
+    bodyColor: "#99001A",
+    bodyMaterial: 6,
+    neonMain: "#FF0033",
+    neonSecondary: "#FFD700",
+    smokeColor: "#FF0033",
+    headlightColor: "#FF4444",
+    tailColor: "#FF0000",
+    windowTint: "#000000E0",
+    rimColor: "#FFD700",
+    spokesColor: "#1A0505",
+    rimMaterial: 7,
+    caliperColor: "#FFD700",
+    backfireId: "exhaust_flame_back_fire_10",
+    nitroId: "exhaust_flame_nitro_8",
+    rotorId: "brake_rotor_5",
+    plateId: "number_plate_street_500_black",
+  },
+  {
+    id: "midnight_stealth",
+    name: "🌙 Midnight Stealth",
+    bodyColor: "#0E0E12",
+    bodyMaterial: 3,
+    neonMain: "#9900FF",
+    neonSecondary: "#00E5FF",
+    smokeColor: "#BA55D3",
+    headlightColor: "#E0E7FF",
+    tailColor: "#7C3AED",
+    windowTint: "#000000EA",
+    rimColor: "#27272A",
+    spokesColor: "#18181B",
+    rimMaterial: 4,
+    caliperColor: "#A855F7",
+    backfireId: "exhaust_flame_back_fire_4",
+    nitroId: "exhaust_flame_nitro_7",
+    rotorId: "brake_rotor_5",
+    plateId: "number_plate_eternal_black",
+  },
+  {
+    id: "gold_rush",
+    name: "👑 24K Gold Rush",
+    bodyColor: "#D4AF37",
+    bodyMaterial: 7,
+    neonMain: "#FFD700",
+    neonSecondary: "#FF8C00",
+    smokeColor: "#FFD700",
+    headlightColor: "#FFF3B0",
+    tailColor: "#FF6600",
+    windowTint: "#09090BD8",
+    rimColor: "#FFD700",
+    spokesColor: "#F59E0B",
+    rimMaterial: 7,
+    caliperColor: "#FF8C00",
+    backfireId: "exhaust_flame_back_fire_5",
+    nitroId: "exhaust_flame_nitro_2",
+    rotorId: "brake_rotor_5",
+    plateId: "number_plate_lunarcarnival_gold",
+  },
+  {
+    id: "arctic_sakura",
+    name: "🌸 Arctic Sakura",
+    bodyColor: "#F8FAFC",
+    bodyMaterial: 6,
+    neonMain: "#FF4FA3",
+    neonSecondary: "#FF99C8",
+    smokeColor: "#FF69B4",
+    headlightColor: "#FFD1EC",
+    tailColor: "#FF007F",
+    windowTint: "#0F172AD0",
+    rimColor: "#FFFFFF",
+    spokesColor: "#FF4FA3",
+    rimMaterial: 6,
+    caliperColor: "#FF007F",
+    backfireId: "exhaust_flame_back_fire_3",
+    nitroId: "exhaust_flame_nitro_1",
+    rotorId: "brake_rotor_4",
+    plateId: "number_plate_sunset_city_black",
+  },
+];
+
+function toCarxHex(hex?: string, defaultAlpha = "FF"): string {
+  const raw = String(hex || "").trim().replace(/^#/, "").toUpperCase();
+  if (/^[0-9A-F]{8}$/.test(raw)) return `#${raw}`;
+  if (/^[0-9A-F]{6}$/.test(raw)) return `#${raw}${defaultAlpha}`;
+  return `#00F0FF${defaultAlpha}`;
+}
+
+export function modifyCarStylingAndNeon(
+  profile: any,
+  opts: {
+    targetCarId?: string;
+    neonEnabled?: boolean;
+    neonMain?: string;
+    neonSecondary?: string;
+    smokeColor?: string;
+    headlightColor?: string;
+    tailColor?: string;
+    windowTint?: string;
+    applyBodyPaint?: boolean;
+    bodyColor?: string;
+    bodyMaterial?: number;
+    applyRimPaint?: boolean;
+    rimId?: string;
+    rimColor?: string;
+    spokesColor?: string;
+    rimMaterial?: number;
+    caliperColor?: string;
+    rotorId?: string;
+    backfireId?: string;
+    nitroId?: string;
+    plateId?: string;
+    cloneLiveryFromExtreme?: boolean;
+  }
+): { profile: any; styledCount: number } {
+  const carsObj = profile?.cars?.items;
+  if (!carsObj || typeof carsObj !== "object" || Object.keys(carsObj).length === 0) {
+    return { profile, styledCount: 0 };
+  }
+
+  let targetKeys: string[] = [];
+  if (opts.targetCarId === "__ALL__") {
+    targetKeys = Object.keys(carsObj);
+  } else if (opts.targetCarId && opts.targetCarId !== "__CURRENT__" && carsObj[opts.targetCarId]) {
+    targetKeys = [opts.targetCarId];
+  } else {
+    const cur = String(profile.current_car_id || "");
+    if (cur && carsObj[cur]) targetKeys = [cur];
+    else targetKeys = [Object.keys(carsObj)[0]];
+  }
+
+  const extCars = EXTREME_PROFILE?.cars?.items || {};
+  const extDescMap: Record<string, any> = {};
+  for (const item of Object.values(extCars)) {
+    if ((item as any)?.__desc_id) extDescMap[(item as any).__desc_id] = item;
+  }
+
+  const neonMainHex = toCarxHex(opts.neonMain || "#00F0FF", "FF");
+  const neonSecHex = toCarxHex(opts.neonSecondary || opts.neonMain || "#FF007F", "FF");
+  const smokeHex = toCarxHex(opts.smokeColor || opts.neonMain || "#00F0FF", "FF");
+  const headHex = toCarxHex(opts.headlightColor || opts.neonMain || "#00F0FF", "FF");
+  const tailHex = toCarxHex(opts.tailColor || "#FF0033", "FF");
+  const glassHex = toCarxHex(opts.windowTint || "#050510D8", "D8");
+  const bodyHex = toCarxHex(opts.bodyColor || "#0B1226", "FF");
+  const rimHex = toCarxHex(opts.rimColor || "#00F0FF", "FF");
+  const spokesHex = toCarxHex(opts.spokesColor || "#111827", "FF");
+  const caliperHex = toCarxHex(opts.caliperColor || opts.neonSecondary || "#FF007F", "FF");
+  const bodyMat = Number.isFinite(Number(opts.bodyMaterial)) ? Number(opts.bodyMaterial) : 6;
+  const rimMat = Number.isFinite(Number(opts.rimMaterial)) ? Number(opts.rimMaterial) : 6;
+
+  let styledCount = 0;
+  for (const cid of targetKeys) {
+    const car = carsObj[cid];
+    if (!car || typeof car !== "object") continue;
+
+    // Ensure unlock sets contain neon, plates, flames, and vinyl packs
+    car.body_part_set = car.body_part_set || { keys: [] };
+    const bpSet = new Set<string>(Array.isArray(car.body_part_set.keys) ? car.body_part_set.keys : []);
+    for (const k of [
+      "neon_front_static", "neon_side_static", "neon_rear_static",
+      "neon_front_empty", "neon_side_empty", "neon_rear_empty",
+      "tire_side_wall_empty", "tire_side_wall_9",
+      ...STYLING_BACKFIRE_FLAMES,
+      ...STYLING_NITRO_FLAMES,
+      ...STYLING_LICENSE_PLATES.map(p => p.id),
+    ]) {
+      bpSet.add(k);
+    }
+    if (opts.rimId) bpSet.add(opts.rimId);
+    if (opts.rotorId) bpSet.add(opts.rotorId);
+    car.body_part_set.keys = Array.from(bpSet);
+
+    car.vinyl_pack_set = car.vinyl_pack_set || { keys: [] };
+    const vpSet = new Set<string>(Array.isArray(car.vinyl_pack_set.keys) ? car.vinyl_pack_set.keys : []);
+    for (const vp of [
+      "styling_vinyl_hard_0", "styling_vinyl_hard_1", "styling_vinyl_hard_2", "styling_vinyl_hard_3",
+      "styling_vinyl_soft_0", "styling_vinyl_soft_1", "styling_vinyl_soft_2", "styling_vinyl_soft_3",
+    ]) vpSet.add(vp);
+    car.vinyl_pack_set.keys = Array.from(vpSet);
+
+    // Optional livery transfer from pro build
+    if (opts.cloneLiveryFromExtreme && car.__desc_id && extDescMap[car.__desc_id]?.vinyls_slots) {
+      car.vinyls_slots = structuredClone(extDescMap[car.__desc_id].vinyls_slots);
+      car.selected_vinyls_slot = "vinyls_slot_0";
+    }
+
+    const cells = getOrHydrateCarTuning(car);
+    const s5Key = findTuningCellKeyByPrefix(cells, "styling_", "5") || "5";
+    cells[s5Key] = cells[s5Key] || { stack: { id: "styling_stock", _lv: { level: 1, value: { cells: {} } } } };
+    const c5 = cells[s5Key];
+    c5.stack = c5.stack || { id: "styling_stock", _lv: { level: 1, value: { cells: {} } } };
+    c5.stack._lv = c5.stack._lv || { level: 1, value: { cells: {} } };
+    c5.stack._lv.value = c5.stack._lv.value || { cells: {} };
+    const val = c5.stack._lv.value;
+    val.cells = val.cells || {};
+
+    // Smoke, Headlights, Glass Tints
+    if (opts.smokeColor) val.smoke_paint = { color: smokeHex };
+    if (opts.headlightColor) {
+      val.headlight_paint = { color: headHex };
+      val.front_light_glass_paint = { color: headHex, material: 7 };
+      val.fog_light_glass_paint = { color: neonSecHex, material: 7 };
+    }
+    if (opts.tailColor) val.rear_light_glass_paint = { color: tailHex, material: 7 };
+    if (opts.windowTint) val.glass_paint = { color: glassHex, material: 7 };
+
+    // 3-Way Neons
+    if (opts.neonEnabled !== false) {
+      val.cells.styling_neon_front = { stack: { id: "neon_front_static", _lv: { value: { paints: { main: { color: neonMainHex }, secondary: { color: neonSecHex } } } } } };
+      val.cells.styling_neon_side = { stack: { id: "neon_side_static", _lv: { value: { paints: { main: { color: neonMainHex }, secondary: { color: neonSecHex } } } } } };
+      val.cells.styling_neon_rear = { stack: { id: "neon_rear_static", _lv: { value: { paints: { main: { color: neonMainHex }, secondary: { color: neonSecHex } } } } } };
+    } else {
+      val.cells.styling_neon_front = { stack: { id: "neon_front_empty", _lv: { value: {} } } };
+      val.cells.styling_neon_side = { stack: { id: "neon_side_empty", _lv: { value: {} } } };
+      val.cells.styling_neon_rear = { stack: { id: "neon_rear_empty", _lv: { value: {} } } };
+    }
+
+    // Body Paint & Material Finish
+    if (opts.applyBodyPaint && opts.bodyColor) {
+      const paintablePrefixes = [
+        "styling_chassis", "styling_bumper_front", "styling_bumper_rear",
+        "styling_doors", "styling_bonnet", "styling_skirts",
+        "styling_spoiler", "styling_mirrors", "styling_trunk", "styling_roof"
+      ];
+      for (const pk of paintablePrefixes) {
+        if (val.cells[pk]?.stack) {
+          val.cells[pk].stack._lv = val.cells[pk].stack._lv || { value: {} };
+          val.cells[pk].stack._lv.value = val.cells[pk].stack._lv.value || {};
+          val.cells[pk].stack._lv.value.paint = { color: bodyHex, material: bodyMat };
+        }
+      }
+    }
+
+    // Wheel Rims & Rim/Spokes Paint (both StylingNode + DefaultWheels)
+    if (opts.rimId || opts.applyRimPaint) {
+      for (const rk of ["styling_wheel_rim_front", "styling_wheel_rim_rear", "styling_wheel_rim"]) {
+        if (rk === "styling_wheel_rim" && !val.cells[rk]) continue;
+        val.cells[rk] = val.cells[rk] || { stack: { id: opts.rimId || "wheel_rim_1370", _lv: { value: {} } } };
+        if (opts.rimId) val.cells[rk].stack.id = opts.rimId;
+        if (opts.applyRimPaint) {
+          val.cells[rk].stack._lv = val.cells[rk].stack._lv || { value: {} };
+          val.cells[rk].stack._lv.value = val.cells[rk].stack._lv.value || {};
+          val.cells[rk].stack._lv.value.rim_paint = { color: rimHex, material: rimMat };
+          val.cells[rk].stack._lv.value.spokes_paint = { color: spokesHex, material: rimMat };
+        }
+      }
+      if (opts.rimId) {
+        const wheelCellKey = findTuningCellKeyByPrefix(cells, "default_wheels", "4");
+        if (wheelCellKey && cells[wheelCellKey]?.stack?._lv?.value?.cells) {
+          const wCells = cells[wheelCellKey].stack._lv.value.cells;
+          for (const wc of Object.values(wCells) as any[]) {
+            if (typeof wc?.stack?.id === "string" && wc.stack.id.startsWith("wheel_rim_")) {
+              wc.stack.id = opts.rimId;
+            }
+          }
+        }
+      }
+    }
+
+    // Brake Caliper Color, Suspension Strut Colors & Rotors
+    if (opts.caliperColor) {
+      val.cells.styling_brake_caliper = {
+        stack: { id: "brake_caliper_1", _lv: { value: { paint: { color: caliperHex } } } }
+      };
+      val.cells.styling_suspension = {
+        stack: {
+          id: "suspension_mac_pherson",
+          _lv: {
+            value: {
+              paints: {
+                SuspensionArm: { color: neonMainHex },
+                SuspensionRack: { color: caliperHex },
+                SuspensionSpring: { color: neonSecHex },
+              }
+            }
+          }
+        }
+      };
+    }
+    if (opts.rotorId) {
+      val.cells.styling_brake_rotor = { stack: { id: opts.rotorId, _lv: { value: {} } } };
+    }
+    if (opts.backfireId) {
+      val.cells.styling_exhaust_flame_back_fire = { stack: { id: opts.backfireId, _lv: { value: {} } } };
+    }
+    if (opts.nitroId) {
+      val.cells.styling_exhaust_flame_nitro = { stack: { id: opts.nitroId, _lv: { value: {} } } };
+    }
+    if (opts.plateId) {
+      val.cells.styling_number_plate = { stack: { id: opts.plateId, _lv: { value: {} } } };
+    }
+
+    styledCount++;
+  }
+
+  return { profile, styledCount };
+}
+
 // ── New Dump-Derived Profile Tools (#9 FastTravel/Ads, #10 Profile Card, #7 Vinyls, #4 VIP Flag) ──
 export function injectFastTravelAndAdReset(profile: any): any {
   profile.fast_travel_usage = {};
@@ -7215,6 +7589,11 @@ app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
     tireSets: TIRE_COMPOUND_SETS,
     selfTunePresets: selfTuneSummary,
     achievements: PROFILE_ACHIEVEMENT_BADGES,
+    stylingThemes: SHOWCAR_VISUAL_THEMES,
+    wheelRims: STYLING_WHEEL_RIMS,
+    backfireFlames: STYLING_BACKFIRE_FLAMES,
+    nitroFlames: STYLING_NITRO_FLAMES,
+    licensePlates: STYLING_LICENSE_PLATES,
   });
 });
 
@@ -8189,6 +8568,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     inject_event_collectables: "battlepass",
     inject_syndicate_vault: "unlock_clubs",
     tune_studio: "get_all_cars",
+    style_studio: "battlepass",
     reset_fast_travel_ads: "cash_gold",
     customize_profile_card: "battlepass",
     unlock_vinyl_packs_custom: "battlepass",
@@ -8269,6 +8649,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     inject_event_collectables: 2,
     inject_syndicate_vault: 3,
     tune_studio: 2,
+    style_studio: 2,
     reset_fast_travel_ads: 1,
     customize_profile_card: 1,
     unlock_vinyl_packs_custom: 2,
@@ -8634,6 +9015,38 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         });
       }
       return res.status(400).json({ success: false, message: tuneRes.message || "Failed to sync car tuning." });
+    }
+
+    if (service_type === "style_studio") {
+      const styleRes = await CarXClient.runNexusV76Sync(
+        {
+          token,
+          userId,
+          deviceId,
+          uniqueId,
+          email: req.body.email,
+          password: req.body.password,
+          allowFreshInit: true,
+          label: `STYLE_STUDIO:${req.body.targetCarId || "__CURRENT__"}`
+        },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          const styled = modifyCarStylingAndNeon(healed, req.body || {});
+          if (styled.styledCount === 0) {
+            return { profile: styled.profile, message: "⚠️ No matching car found in garage to style." };
+          }
+          return {
+            profile: styled.profile,
+            message: `🌈 Applied Neon, Paint & Visual Styling Studio to ${styled.styledCount} car(s) via NRE-Safe v76 sync!`
+          };
+        }
+      );
+      if (styleRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: styleRes.message, stats: styleRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: styleRes.message || "Failed to sync car styling." });
     }
 
     if (service_type === "reset_fast_travel_ads") {

@@ -1005,6 +1005,29 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [customVinylCategories, setCustomVinylCategories] = useState<string>("");
   const [vipDays, setVipDays] = useState<string>("365");
 
+  // ── Neon, Paint & Visual Styling Studio State ─────────────────────────────
+  const [styleNeonEnabled, setStyleNeonEnabled] = useState<boolean>(true);
+  const [styleNeonMain, setStyleNeonMain] = useState<string>("#00F0FF");
+  const [styleNeonSecondary, setStyleNeonSecondary] = useState<string>("#FF007F");
+  const [styleSmokeColor, setStyleSmokeColor] = useState<string>("#00F0FF");
+  const [styleHeadlightColor, setStyleHeadlightColor] = useState<string>("#00F0FF");
+  const [styleTailColor, setStyleTailColor] = useState<string>("#FF0055");
+  const [styleWindowTint, setStyleWindowTint] = useState<string>("#050510D8");
+  const [styleApplyBodyPaint, setStyleApplyBodyPaint] = useState<boolean>(true);
+  const [styleBodyColor, setStyleBodyColor] = useState<string>("#0B1226");
+  const [styleBodyMaterial, setStyleBodyMaterial] = useState<number>(6);
+  const [styleApplyRimPaint, setStyleApplyRimPaint] = useState<boolean>(true);
+  const [styleRimId, setStyleRimId] = useState<string>("");
+  const [styleRimColor, setStyleRimColor] = useState<string>("#00F0FF");
+  const [styleSpokesColor, setStyleSpokesColor] = useState<string>("#111827");
+  const [styleRimMaterial, setStyleRimMaterial] = useState<number>(6);
+  const [styleCaliperColor, setStyleCaliperColor] = useState<string>("#FF007F");
+  const [styleRotorId, setStyleRotorId] = useState<string>("brake_rotor_5");
+  const [styleBackfireId, setStyleBackfireId] = useState<string>("exhaust_flame_back_fire_9");
+  const [styleNitroId, setStyleNitroId] = useState<string>("exhaust_flame_nitro_3");
+  const [stylePlateId, setStylePlateId] = useState<string>("number_plate_akuma_black");
+  const [styleCloneLivery, setStyleCloneLivery] = useState<boolean>(false);
+
   const [fleetModalOpen, setFleetModalOpen] = useState(false);
   const [fleetSearch, setFleetSearch] = useState("");
 
@@ -1373,7 +1396,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
-        if (["tune_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
+        if (["tune_studio", "style_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
           toast({ title: "NRE Sync Complete!", description: d.message || "Operation synced cleanly." });
         }
         fetchProfile();
@@ -2042,6 +2065,71 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     { id: "statistic_car_published", label: "Car Market Creator" },
     { id: "statistic_livery_published", label: "Livery Artist" },
   ]) as Array<{ id: string; label: string }>;
+  const stylingThemes = (tuningCatalogQuery.data?.stylingThemes || []) as Array<any>;
+  const stylingWheelRims = (tuningCatalogQuery.data?.wheelRims || []) as string[];
+  const stylingBackfires = (tuningCatalogQuery.data?.backfireFlames || []) as string[];
+  const stylingNitros = (tuningCatalogQuery.data?.nitroFlames || []) as string[];
+  const stylingPlates = (tuningCatalogQuery.data?.licensePlates || []) as Array<{ id: string; label: string }>;
+
+  const applyShowcarTheme = (theme: any) => {
+    setStyleNeonEnabled(true);
+    setStyleNeonMain(theme.neonMain);
+    setStyleNeonSecondary(theme.neonSecondary);
+    setStyleSmokeColor(theme.smokeColor);
+    setStyleHeadlightColor(theme.headlightColor);
+    setStyleTailColor(theme.tailColor);
+    setStyleWindowTint(theme.windowTint);
+    setStyleApplyBodyPaint(true);
+    setStyleBodyColor(theme.bodyColor);
+    setStyleBodyMaterial(theme.bodyMaterial);
+    setStyleApplyRimPaint(true);
+    setStyleRimColor(theme.rimColor);
+    setStyleSpokesColor(theme.spokesColor);
+    setStyleRimMaterial(theme.rimMaterial);
+    setStyleCaliperColor(theme.caliperColor);
+    setStyleBackfireId(theme.backfireId);
+    setStyleNitroId(theme.nitroId);
+    setStyleRotorId(theme.rotorId);
+    setStylePlateId(theme.plateId);
+  };
+
+  const handleApplyStyleStudio = () => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "style_studio",
+        targetCarId: tuneTargetCarId,
+        neonEnabled: styleNeonEnabled,
+        neonMain: styleNeonMain,
+        neonSecondary: styleNeonSecondary,
+        smokeColor: styleSmokeColor,
+        headlightColor: styleHeadlightColor,
+        tailColor: styleTailColor,
+        windowTint: styleWindowTint,
+        applyBodyPaint: styleApplyBodyPaint,
+        bodyColor: styleBodyColor,
+        bodyMaterial: styleBodyMaterial,
+        applyRimPaint: styleApplyRimPaint,
+        rimId: styleRimId || undefined,
+        rimColor: styleRimColor,
+        spokesColor: styleSpokesColor,
+        rimMaterial: styleRimMaterial,
+        caliperColor: styleCaliperColor,
+        rotorId: styleRotorId || undefined,
+        backfireId: styleBackfireId || undefined,
+        nitroId: styleNitroId || undefined,
+        plateId: stylePlateId || undefined,
+        cloneLiveryFromExtreme: styleCloneLivery,
+        userToken
+      }
+    });
+  };
 
   const filteredCatalogEngines = catalogEngines.filter(e => {
     const matchCat = tuneEngineCat === "all" || e.category === tuneEngineCat;
@@ -6363,6 +6451,234 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 ⬆️ UPGRADE SELECTED CATEGORIES ({selectedUpgradeCats.length})
               </button>
             </div>
+          </div>
+
+          {/* 🌈 NEON, PAINT & VISUAL STYLING LAB */}
+          <div className="cyber-card rounded-3xl p-5 sm:p-6 border-2 border-fuchsia-500/45 bg-gradient-to-br from-fuchsia-950/30 via-zinc-950 to-cyan-950/25 shadow-[0_0_35px_rgba(217,70,239,0.2)] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-fuchsia-500/30">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-fuchsia-500/20 border border-fuchsia-400/50 flex items-center justify-center text-fuchsia-300">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-gaming font-black text-white tracking-wider uppercase flex flex-wrap items-center gap-2">
+                    <span>🌈 NEON, PAINT &amp; SHOWCAR STYLING LAB</span>
+                    <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/40 font-bold uppercase">
+                      TARGET: {tuneTargetCarId === "__CURRENT__" ? "ACTIVE CAR" : tuneTargetCarId === "__ALL__" ? "ALL CARS" : `CAR #${tuneTargetCarId}`}
+                    </span>
+                  </h3>
+                  <p className="text-xs font-chakra text-fuchsia-200/75">
+                    3-Way Underglow Neons · Candy/Chrome Paint · Drift Tire Smoke · Headlight/Glass Tints · Wheel Rims &amp; Calipers · Flames &amp; Event Plates
+                  </p>
+                </div>
+              </div>
+              <label className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900/80 border border-fuchsia-500/30 cursor-pointer shrink-0">
+                <span className="text-[11px] font-mono font-bold text-fuchsia-300">3-Way Neon ON</span>
+                <input
+                  type="checkbox"
+                  checked={styleNeonEnabled}
+                  onChange={(e) => setStyleNeonEnabled(e.target.checked)}
+                  className="accent-fuchsia-400 w-4 h-4 cursor-pointer"
+                />
+              </label>
+            </div>
+
+            {/* 1-Click Showcar Visual Themes */}
+            {stylingThemes.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-mono text-fuchsia-300 uppercase tracking-wider font-bold block">
+                  1-Click Pro Showcar Presets (Loads All Colors, Lights, Smoke, Flames &amp; Plate)
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  {stylingThemes.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => applyShowcarTheme(t)}
+                      className="p-2.5 rounded-2xl bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-700 hover:border-fuchsia-400/60 text-left transition-all cursor-pointer space-y-1.5"
+                    >
+                      <div className="text-[11px] font-gaming font-bold text-white truncate">{t.name}</div>
+                      <div className="flex items-center gap-1">
+                        <span className="w-4 h-4 rounded-full border border-white/30" style={{ backgroundColor: t.bodyColor }} title="Body Paint" />
+                        <span className="w-4 h-4 rounded-full border border-white/30" style={{ backgroundColor: t.neonMain }} title="Neon Primary" />
+                        <span className="w-4 h-4 rounded-full border border-white/30" style={{ backgroundColor: t.neonSecondary }} title="Neon Secondary" />
+                        <span className="w-4 h-4 rounded-full border border-white/30" style={{ backgroundColor: t.caliperColor }} title="Caliper" />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Color Pickers Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+              {[
+                { label: "Neon Primary", val: styleNeonMain, set: setStyleNeonMain },
+                { label: "Neon 2nd Glow", val: styleNeonSecondary, set: setStyleNeonSecondary },
+                { label: "Drift Smoke", val: styleSmokeColor, set: setStyleSmokeColor },
+                { label: "Headlights", val: styleHeadlightColor, set: setStyleHeadlightColor },
+                { label: "Tail Tint", val: styleTailColor, set: setStyleTailColor },
+                { label: "Body Paint", val: styleBodyColor, set: setStyleBodyColor },
+                { label: "Rim Lip", val: styleRimColor, set: setStyleRimColor },
+                { label: "Brake Caliper", val: styleCaliperColor, set: setStyleCaliperColor },
+              ].map((cp) => (
+                <div key={cp.label} className="p-2 rounded-2xl bg-zinc-900/75 border border-zinc-800 space-y-1">
+                  <span className="text-[10px] font-mono text-zinc-400 block truncate">{cp.label}</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={cp.val.slice(0, 7)}
+                      onChange={(e) => cp.set(e.target.value.toUpperCase())}
+                      className="w-7 h-7 rounded-lg bg-transparent border-0 cursor-pointer shrink-0"
+                    />
+                    <span className="text-[9px] font-mono text-zinc-300 truncate">{cp.val.slice(0, 7)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Materials, Tints, Wheel Rims, Flames & License Plates */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <div>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Body Paint Finish</label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={styleApplyBodyPaint}
+                    onChange={(e) => setStyleApplyBodyPaint(e.target.checked)}
+                    className="accent-fuchsia-400 w-4 h-4 cursor-pointer shrink-0"
+                    title="Enable Body Repaint"
+                  />
+                  <select
+                    value={styleBodyMaterial}
+                    onChange={(e) => setStyleBodyMaterial(Number(e.target.value))}
+                    className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                  >
+                    <option value={1}>Gloss Factory</option>
+                    <option value={3}>Matte Stealth</option>
+                    <option value={4}>Satin Metallic</option>
+                    <option value={6}>Candy / Pearl</option>
+                    <option value={7}>Mirror Chrome</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Wheel Rim Swap ({stylingWheelRims.length})</label>
+                <select
+                  value={styleRimId}
+                  onChange={(e) => setStyleRimId(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                >
+                  <option value="">Keep Current Rims</option>
+                  {stylingWheelRims.map(r => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Backfire + Nitro Flames</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    value={styleBackfireId}
+                    onChange={(e) => setStyleBackfireId(e.target.value)}
+                    className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
+                  >
+                    {stylingBackfires.map(b => (
+                      <option key={b} value={b}>BF #{b.split("_").pop()}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={styleNitroId}
+                    onChange={(e) => setStyleNitroId(e.target.value)}
+                    className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
+                  >
+                    {stylingNitros.map(n => (
+                      <option key={n} value={n}>N2O #{n.split("_").pop()}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Window Tint &amp; Brake Rotor</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    value={styleWindowTint}
+                    onChange={(e) => setStyleWindowTint(e.target.value)}
+                    className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
+                  >
+                    <option value="#000000EA">Limo 95%</option>
+                    <option value="#050510D8">Dark Smoke</option>
+                    <option value="#00F0FF70">Ice Blue</option>
+                    <option value="#FF007F70">Sakura Pink</option>
+                    <option value="#FFFFFF10">Clear Glass</option>
+                  </select>
+                  <select
+                    value={styleRotorId}
+                    onChange={(e) => setStyleRotorId(e.target.value)}
+                    className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
+                  >
+                    {[1, 2, 3, 4, 5].map(n => (
+                      <option key={n} value={`brake_rotor_${n}`}>Rotor S{n}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Event License Plate</label>
+                <select
+                  value={stylePlateId}
+                  onChange={(e) => setStylePlateId(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                >
+                  {stylingPlates.map(p => (
+                    <option key={p.id} value={p.id}>{p.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-fuchsia-500/25">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="flex items-center gap-2 text-xs font-chakra text-zinc-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={styleApplyRimPaint}
+                    onChange={(e) => setStyleApplyRimPaint(e.target.checked)}
+                    className="accent-fuchsia-400 w-4 h-4 cursor-pointer"
+                  />
+                  <span>Paint Rim Lip + Spokes + Struts</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs font-chakra text-zinc-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={styleCloneLivery}
+                    onChange={(e) => setStyleCloneLivery(e.target.checked)}
+                    className="accent-fuchsia-400 w-4 h-4 cursor-pointer"
+                  />
+                  <span>Also Clone Pro Vinyl Livery (if available)</span>
+                </label>
+              </div>
+              <button
+                type="button"
+                disabled={anyPending}
+                onClick={handleApplyStyleStudio}
+                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-cyan-500 hover:from-fuchsia-500 hover:to-cyan-400 text-white font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_24px_rgba(217,70,239,0.45)] shrink-0"
+              >
+                {injectCustomPerk.isPending ? (
+                  <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> SYNCING SHOWCAR STYLE...</span>
+                ) : "✨ APPLY NEONS, PAINT & VISUAL STYLING"}
+              </button>
+            </div>
+            {results.style_studio && (
+              <div className={`flex items-center gap-2 text-xs font-mono p-3 rounded-2xl border ${results.style_studio.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
+                {results.style_studio.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                <span>{results.style_studio.msg}</span>
+              </div>
+            )}
           </div>
 
           {/* Profile Utilities & Dump Features Grid (#9, #10, #7, #4, #1) */}
