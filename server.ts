@@ -4317,7 +4317,6 @@ export function modifyCarStylingAndNeon(
     rimMaterial?: number;
     caliperColor?: string;
     rotorId?: string;
-    backfireId?: string;
     flamePackId?: string;
     backfireId?: string;
     nitroId?: string;
