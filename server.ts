@@ -2985,46 +2985,224 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
   subParts: Array<{ prefix: string; tunes: StatTuneEntry }>;
 }> = {
   drifting: {
-    name: "Drifting Pro",
-    tagline: "+12.5° Steering Lock · Ackermann 50 · -5°/+2° Camber · 100% Locked Clutch Diff · Close Ratios",
+    name: "Drifting Pro (Car-Adaptive)",
+    tagline: "-75 to -95kg Lightweight · Ackermann -50 (Parallel Lock) · Low F / High R Tire PSI · Welded Diff · Chassis-Calibrated Springs/Engine",
     recommendedDrivetrain: "rwd",
     recommendedTire: "wheel_tires_set_2",
-    subParts: [
-      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 20, right_tune_steps: 3 } } },
-      { prefix: "engine_camshaft_", tunes: { engine_torque_curve_high: { tune_amount: 13.63, right_tune_steps: 6 } } },
-      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 25, right_tune_steps: 4 } } },
-      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 150, right_tune_steps: 3 }, engine_turbo_pressure: { tune_amount: 0.04, right_tune_steps: 2 } } },
-      { prefix: "engine_intake_manifold_", tunes: { engine_torque_curve_fall: { tune_amount: 244.952, right_tune_steps: 5 } } },
-      { prefix: "body_weight_reduction_", tunes: { mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 }, mass_front_percent: { tune_amount: 0.1, right_tune_steps: 2 } } },
+    subParts: []
+  },
+  racing: {
+    name: "Racing Time-Attack (Car-Adaptive)",
+    tagline: "Max Lightweight Mass Strip · High F/R Aero +3 · Semi-Slick Grip PSI · 2-Way Clutch Diff · Track Springs & Gears",
+    recommendedDrivetrain: "awd",
+    recommendedTire: "wheel_tires_set_4",
+    subParts: []
+  },
+  balanced: {
+    name: "Balanced Street (Car-Adaptive)",
+    tagline: "Lightweight Street Build · Crisp Midrange ECU · Predictable 2-Way Diff · Balanced Track/Street PSI & Stance",
+    recommendedDrivetrain: "rwd",
+    recommendedTire: "wheel_tires_set_3",
+    subParts: []
+  },
+  drag: {
+    name: "Drag / Top Speed (Car-Adaptive)",
+    tagline: "Max Mass Reduction · Low Drag Aero · Max Boost & Rev Limit · Long Top-Speed Gears · Soft Rear Launch PSI",
+    recommendedDrivetrain: "awd",
+    recommendedTire: "wheel_tires_set_4",
+    subParts: []
+  },
+  touge: {
+    name: "Touge / Grip Switchback (Car-Adaptive)",
+    tagline: "Lightweight Switchback Setup · Close Cornering Gears · +10° Turn-In · 4000Nm Brakes · Chassis-Matched ARBs",
+    recommendedDrivetrain: "awd",
+    recommendedTire: "wheel_tires_set_3",
+    subParts: []
+  }
+};
+
+export type CarChassisClass = "light_fr" | "heavy_fr" | "mid_rear" | "awd_turbo" | "fwd_compact";
+
+export function classifyCarChassis(descId: string): { chassis: CarChassisClass; label: string } {
+  const id = String(descId || "").toLowerCase();
+  if (/(civic|golf|focus|mini|eclipse)/.test(id)) {
+    return { chassis: "fwd_compact", label: "Compact Hot Hatch" };
+  }
+  if (/(porsche|ferrari|lamborghini|mclaren|audir8|fordgt|toyotamr2|lotuselise|bmw_i8)/.test(id)) {
+    return { chassis: "mid_rear", label: "Mid/Rear Exotic" };
+  }
+  if (/(skyline(?!2000)|subaru|mitsubishievo|audirs|bmwm5f90|bmwm5x5|yaris|tesla|hoonigan)/.test(id)) {
+    return { chassis: "awd_turbo", label: "AWD Performance" };
+  }
+  if (/(ae86|mx5|180sx|silvia|rx7|rx8|gt86|gr86|e30|e36|e46|z4|s2000|s30z|2000gtx|datsun|carry)/.test(id)) {
+    return { chassis: "light_fr", label: "Lightweight FR" };
+  }
+  return { chassis: "heavy_fr", label: "Heavy Muscle / GT" };
+}
+
+function buildCarAdaptiveTunePlan(
+  descId: string,
+  mode: SelfTuneMode,
+  userDrivetrain?: "rwd" | "awd" | "fwd",
+  userTireSet?: string
+): {
+  chassisLabel: string;
+  drivetrain: "rwd" | "awd" | "fwd";
+  diffPartId: string;
+  tireSet: string;
+  tyreSizeFront: string;
+  tyreSizeRear: string;
+  spacerFront: string;
+  spacerRear: string;
+  subParts: Array<{ prefix: string; tunes: StatTuneEntry }>;
+} {
+  const { chassis, label } = classifyCarChassis(descId);
+  const isLight = chassis === "light_fr" || chassis === "fwd_compact";
+  const isHeavy = chassis === "heavy_fr";
+  const isMidRear = chassis === "mid_rear";
+
+  // Drivetrain choice by car & mode
+  const drivetrain: "rwd" | "awd" | "fwd" = userDrivetrain
+    ? userDrivetrain
+    : mode === "drifting"
+      ? "rwd"
+      : (chassis === "awd_turbo" && (mode === "racing" || mode === "touge" || mode === "drag"))
+        ? "awd"
+        : (chassis === "fwd_compact" && mode === "balanced")
+          ? "fwd"
+          : "rwd";
+
+  // Diff selection: Welded spool for drifting, 2-way clutch LSD for grip/race/drag
+  const diffPartId = mode === "drifting"
+    ? (drivetrain === "awd" ? "transmission_differential_clutch_2_2" : "transmission_differential_welded1")
+    : (drivetrain === "awd" ? "transmission_differential_clutch_2_2" : "transmission_differential_clutch_2_1");
+
+  // Tire compound & wheel profile sizing tailored per car weight + mode
+  const tireSet = userTireSet || (
+    mode === "drifting"
+      ? (isLight ? "wheel_tires_set_1" : "wheel_tires_set_2")
+      : (mode === "racing" || mode === "drag")
+        ? "wheel_tires_set_4"
+        : "wheel_tires_set_3"
+  );
+
+  const tyreSizeFront = mode === "drifting" ? (isLight ? "wheel_tyre_front_11" : "wheel_tyre_front_13") : "wheel_tyre_front_14";
+  const tyreSizeRear = mode === "drifting" ? (isLight ? "wheel_tyre_rear_11" : "wheel_tyre_rear_13") : "wheel_tyre_rear_14";
+  const spacerFront = mode === "drifting" ? "wheel_spacers_front_7" : "wheel_spacers_front_8";
+  const spacerRear = mode === "drifting" ? "wheel_spacers_rear_5" : "wheel_spacers_rear_8";
+
+  // Weight & Center of Mass calibrated per car class (makes heavy boats agile & keeps mid-rear stable)
+  const massStrip: StatTuneEntry = {
+    mass: isHeavy
+      ? { tune_amount: -95.0, left_tune_steps: 4 }
+      : { tune_amount: -75.0601, left_tune_steps: 3 },
+    mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 },
+    mass_front_percent: isMidRear
+      ? { tune_amount: 0.3, right_tune_steps: 3 }
+      : isHeavy
+        ? { tune_amount: -0.4, left_tune_steps: 2 }
+        : (mode === "drifting" ? { tune_amount: -0.1, left_tune_steps: 1 } : { tune_amount: 0.1, right_tune_steps: 2 }),
+  };
+
+  // Engine tuning per mode + car class (responsive low-mid torque on drift & light cars, peak carry on race/drag)
+  const engineSubParts: Array<{ prefix: string; tunes: StatTuneEntry }> = [
+    {
+      prefix: "engine_block_",
+      tunes: {
+        engine_torque_curve_low: (mode === "drifting" || isLight || mode === "drag")
+          ? { tune_amount: 30, right_tune_steps: 4 }
+          : { tune_amount: 20, right_tune_steps: 3 }
+      }
+    },
+    {
+      prefix: "engine_cylinder_head_",
+      tunes: {
+        engine_torque_curve_mid: (mode === "drifting" || mode === "racing" || mode === "drag")
+          ? { tune_amount: 38.12, right_tune_steps: 6 }
+          : { tune_amount: 25, right_tune_steps: 4 }
+      }
+    },
+    {
+      prefix: "engine_camshaft_",
+      tunes: {
+        engine_torque_curve_high: (mode === "racing" || mode === "drag" || mode === "drifting")
+          ? { tune_amount: 18.68, right_tune_steps: 6 }
+          : { tune_amount: 13.63, right_tune_steps: 4 }
+      }
+    },
+    {
+      prefix: "engine_intake_manifold_",
+      tunes: {
+        engine_torque_curve_fall: (mode === "drifting" || mode === "drag" || isLight)
+          ? { tune_amount: 530.401, right_tune_steps: 5 }
+          : { tune_amount: 244.952, right_tune_steps: 4 }
+      }
+    },
+    {
+      prefix: "engine_ecu_",
+      tunes: {
+        engine_rev_limiter: (mode === "racing" || mode === "drag" || mode === "drifting")
+          ? { tune_amount: 170, right_tune_steps: 4 }
+          : { tune_amount: 150, right_tune_steps: 3 },
+        engine_turbo_pressure: (mode === "racing" || mode === "drag" || mode === "drifting")
+          ? { tune_amount: 0.045, right_tune_steps: 3 }
+          : { tune_amount: 0.04, right_tune_steps: 2 }
+      }
+    },
+  ];
+
+  let subParts: Array<{ prefix: string; tunes: StatTuneEntry }> = [];
+
+  if (mode === "drifting") {
+    const fSpring = isHeavy ? { tune_amount: 45000, right_tune_steps: 3 } : isMidRear ? { tune_amount: 30000, right_tune_steps: 2 } : { tune_amount: 22000, right_tune_steps: 2 };
+    const rSpring = isHeavy ? { tune_amount: -15000, left_tune_steps: 1 } : { tune_amount: -25000, left_tune_steps: 2 };
+    const fStab = isHeavy ? { tune_amount: 45000, right_tune_steps: 3 } : { tune_amount: 25000, right_tune_steps: 2 };
+    const rStab = isHeavy ? { tune_amount: -5000, left_tune_steps: 1 } : { tune_amount: -8000, left_tune_steps: 2 };
+
+    subParts = [
+      ...engineSubParts,
+      { prefix: "body_weight_reduction_", tunes: massStrip },
+      // Front aero for entry grip, zero extra rear downforce drag so rear rotates freely
+      { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 }, aero_front_downforce: { tune_amount: 2, right_tune_steps: 3 } } },
+      { prefix: "body_rear_aero_", tunes: { aero_rear_downforce: { tune_amount: 0, right_tune_steps: 0 } } },
       {
         prefix: "transmission_gearbox_",
         tunes: {
-          gear_final_drive: { tune_amount: -0.8, left_tune_steps: 3 },
-          gear_1: { tune_amount: -0.5, left_tune_steps: 2 },
+          gear_final_drive: isHeavy ? { tune_amount: -0.4, left_tune_steps: 2 } : { tune_amount: -0.8, left_tune_steps: 3 },
+          gear_1: isHeavy ? { tune_amount: -0.3, left_tune_steps: 1 } : { tune_amount: -0.5, left_tune_steps: 2 },
           gear_2: { tune_amount: -0.3, left_tune_steps: 2 },
-          gear_3: { tune_amount: -0.2, left_tune_steps: 1 },
+          gear_3: isHeavy ? { tune_amount: -0.1, left_tune_steps: 1 } : { tune_amount: -0.2, left_tune_steps: 1 },
           gear_4: { tune_amount: -0.15, left_tune_steps: 1 },
-          transmission_loss_coef: { tune_amount: -0.015, left_tune_steps: 3 },
+          transmission_loss_coef: { tune_amount: -0.02, left_tune_steps: 4 },
         }
       },
-      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.08, left_tune_steps: 4 } } },
-      {
+      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.1, left_tune_steps: 4 } } },
+      ...(drivetrain === "awd" ? [{
         prefix: "transmission_differential_",
         tunes: {
-          transmission_rear_diff_lock_power: { tune_amount: 1, right_tune_steps: 3 },
-          transmission_rear_diff_lock_coast: { tune_amount: 1, right_tune_steps: 3 },
-          transmission_rear_diff_preload: { tune_amount: 35, right_tune_steps: 3 },
+          transmission_rear_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
+          transmission_rear_diff_lock_coast: { tune_amount: 1, right_tune_steps: 4 },
+          transmission_rear_diff_preload: { tune_amount: 35, right_tune_steps: 4 },
+          transmission_front_diff_lock_power: { tune_amount: 0.3, right_tune_steps: 1 },
+          transmission_front_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
         }
-      },
-      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.01, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 35000, right_tune_steps: 2 } } },
-      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: 0.03, right_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: -20000, left_tune_steps: 1 } } },
+      }] : [{
+        prefix: "transmission_differential_",
+        tunes: {
+          transmission_rear_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
+          transmission_rear_diff_lock_coast: { tune_amount: 1, right_tune_steps: 4 },
+          transmission_rear_diff_preload: { tune_amount: 35, right_tune_steps: 4 },
+        }
+      }]),
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: fSpring } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_rear_spring_stiffness: rSpring } },
       {
         prefix: "suspension_shocks_front_",
         tunes: {
-          suspension_front_slow_bump: { tune_amount: 2500, right_tune_steps: 3 },
-          suspension_front_slow_rebound: { tune_amount: 1200, right_tune_steps: 1 },
+          suspension_front_slow_bump: { tune_amount: isHeavy ? 2500 : 1800, right_tune_steps: 2 },
+          suspension_front_slow_rebound: { tune_amount: 1800, right_tune_steps: 2 },
           suspension_front_fast_bump: { tune_amount: 1000, right_tune_steps: 2 },
-          suspension_front_fast_rebound: { tune_amount: 900, right_tune_steps: 1 },
+          suspension_front_fast_rebound: { tune_amount: 1200, right_tune_steps: 1 },
         }
       },
       {
@@ -3032,41 +3210,41 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
         tunes: {
           suspension_rear_slow_bump: { tune_amount: -400, left_tune_steps: 1 },
           suspension_rear_fast_bump: { tune_amount: 360, right_tune_steps: 1 },
-          suspension_rear_slow_rebound: { tune_amount: 5500, right_tune_steps: 4 },
-          suspension_rear_fast_rebound: { tune_amount: 2800, right_tune_steps: 3 },
+          suspension_rear_slow_rebound: { tune_amount: 3000, right_tune_steps: 3 },
+          suspension_rear_fast_rebound: { tune_amount: 2200, right_tune_steps: 2 },
         }
       },
-      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 40000, right_tune_steps: 3 } } },
-      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: -5000, left_tune_steps: 1 } } },
+      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: fStab } },
+      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: rStab } },
       {
         prefix: "suspension_arms_front_",
         tunes: {
           suspension_front_camber: { tune_amount: -5, left_tune_steps: 3 },
           suspension_front_caster: { tune_amount: 3.6, right_tune_steps: 3 },
           suspension_front_lock: { tune_amount: 12.5, right_tune_steps: 5 },
-          suspension_front_ackerman: { tune_amount: 50, right_tune_steps: 2 },
+          // Parallel front wheels in lock = smooth transitions, no snap spinouts!
+          suspension_front_ackerman: { tune_amount: -50, left_tune_steps: 2 },
+          suspension_front_toe: { tune_amount: -0.3, left_tune_steps: 1 },
         }
       },
-      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: 2, right_tune_steps: 1 }, suspension_rear_toe: { tune_amount: 0.7, right_tune_steps: 3 } } },
-      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 2500, right_tune_steps: 3 }, brake_front_percent: { tune_amount: 15, right_tune_steps: 3 } } },
-      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
-      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: -100000, left_tune_steps: 2 } } },
-      { prefix: "wheel_spacers_front_", tunes: { wheel_front_base_width_offset: { tune_amount: -0.06, left_tune_steps: 2 } } },
-      { prefix: "wheel_spacers_rear_", tunes: { wheel_rear_base_width_offset: { tune_amount: 0.04, right_tune_steps: 2 } } },
-    ]
-  },
-  racing: {
-    name: "Racing Time-Attack",
-    tagline: "Max Aero Downforce +3 · High-Speed Gearing · 4000Nm Brakes · -2°/-1° Track Camber · Semi-Slick Bite",
-    recommendedDrivetrain: "awd",
-    recommendedTire: "wheel_tires_set_4",
-    subParts: [
-      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 30, right_tune_steps: 4 } } },
-      { prefix: "engine_camshaft_", tunes: { engine_torque_curve_high: { tune_amount: 18.68, right_tune_steps: 6 } } },
-      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 38.12, right_tune_steps: 6 } } },
-      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 170, right_tune_steps: 4 }, engine_turbo_pressure: { tune_amount: 0.045, right_tune_steps: 3 } } },
-      { prefix: "engine_intake_manifold_", tunes: { engine_torque_curve_fall: { tune_amount: 244.952, right_tune_steps: 5 } } },
-      { prefix: "body_weight_reduction_", tunes: { mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 }, mass_front_percent: { tune_amount: -0.4, left_tune_steps: 2 } } },
+      // Flat rear camber (0) & neutral rear toe (0.2) for forward drive while sliding
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: 0, right_tune_steps: 0 }, suspension_rear_toe: { tune_amount: 0.2, right_tune_steps: 1 } } },
+      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 3000, right_tune_steps: 3 }, brake_front_percent: { tune_amount: 15, right_tune_steps: 3 } } },
+      // PRO DRIFT PSI: LOW front PSI for bite, HIGH rear PSI for smooth wheelspin!
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: -100000, left_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+      { prefix: "wheel_spacers_front_", tunes: { wheel_front_base_width_offset: { tune_amount: 0.04, right_tune_steps: 2 } } },
+      { prefix: "wheel_spacers_rear_", tunes: { wheel_rear_base_width_offset: { tune_amount: 0.02, right_tune_steps: 1 } } },
+    ];
+  } else if (mode === "racing") {
+    const fSpring = isHeavy ? { tune_amount: 45000, right_tune_steps: 3 } : { tune_amount: 30000, right_tune_steps: 2 };
+    const rSpring = isHeavy ? { tune_amount: 45000, right_tune_steps: 3 } : isMidRear ? { tune_amount: 35000, right_tune_steps: 2 } : { tune_amount: 35000, right_tune_steps: 2 };
+    const fStab = chassis === "fwd_compact" ? { tune_amount: 15000, right_tune_steps: 1 } : { tune_amount: isHeavy ? 35000 : 25000, right_tune_steps: 2 };
+    const rStab = chassis === "fwd_compact" ? { tune_amount: 35000, right_tune_steps: 3 } : isMidRear ? { tune_amount: 20000, right_tune_steps: 2 } : { tune_amount: 30000, right_tune_steps: 3 };
+
+    subParts = [
+      ...engineSubParts,
+      { prefix: "body_weight_reduction_", tunes: massStrip },
       { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 }, aero_front_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
       { prefix: "body_rear_aero_", tunes: { aero_rear_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
       {
@@ -3088,19 +3266,21 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
           transmission_rear_diff_lock_power: { tune_amount: 0.6, right_tune_steps: 2 },
           transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
           transmission_rear_diff_preload: { tune_amount: 20, right_tune_steps: 2 },
-          transmission_front_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
-          transmission_front_diff_lock_coast: { tune_amount: 0.75, right_tune_steps: 3 },
-          transmission_front_diff_preload: { tune_amount: 35, right_tune_steps: 4 },
+          ...(drivetrain === "awd" ? {
+            transmission_front_diff_lock_power: { tune_amount: 0.8, right_tune_steps: 3 },
+            transmission_front_diff_lock_coast: { tune_amount: 0.5, right_tune_steps: 2 },
+            transmission_front_diff_preload: { tune_amount: 30, right_tune_steps: 3 },
+          } : {})
         }
       },
-      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 30000, right_tune_steps: 2 } } },
-      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 45000, right_tune_steps: 3 } } },
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.0156, left_tune_steps: 2 }, suspension_front_spring_stiffness: fSpring } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: rSpring } },
       {
         prefix: "suspension_shocks_front_",
         tunes: {
-          suspension_front_slow_bump: { tune_amount: 1800, right_tune_steps: 2 },
+          suspension_front_slow_bump: { tune_amount: 2000, right_tune_steps: 2 },
           suspension_front_slow_rebound: { tune_amount: 2400, right_tune_steps: 2 },
-          suspension_front_fast_bump: { tune_amount: 800, right_tune_steps: 2 },
+          suspension_front_fast_bump: { tune_amount: 900, right_tune_steps: 2 },
           suspension_front_fast_rebound: { tune_amount: 1600, right_tune_steps: 2 },
         }
       },
@@ -3113,66 +3293,26 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
           suspension_rear_fast_rebound: { tune_amount: 2200, right_tune_steps: 2 },
         }
       },
-      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
-      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: 30000, right_tune_steps: 3 } } },
+      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: fStab } },
+      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: rStab } },
       {
         prefix: "suspension_arms_front_",
         tunes: {
-          suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 },
-          suspension_front_caster: { tune_amount: -1.8, left_tune_steps: 2 },
+          suspension_front_camber: { tune_amount: -2.5, left_tune_steps: 2 },
+          suspension_front_caster: { tune_amount: 1.8, right_tune_steps: 2 },
           suspension_front_toe: { tune_amount: -0.3, left_tune_steps: 1 },
         }
       },
-      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 }, suspension_rear_toe: { tune_amount: 0.3, right_tune_steps: 1 } } },
       { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 4000, right_tune_steps: 5 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
-      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
-      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
-    ]
-  },
-  balanced: {
-    name: "Balanced Street",
-    tagline: "Smooth Midrange Torque · Club Cornering Stance · Predictable Diff & Agile Steering",
-    recommendedDrivetrain: "rwd",
-    recommendedTire: "wheel_tires_set_3",
-    subParts: [
-      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 20, right_tune_steps: 3 } } },
-      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 11.47, right_tune_steps: 2 } } },
-      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 150, right_tune_steps: 3 }, engine_turbo_pressure: { tune_amount: 0.04, right_tune_steps: 2 } } },
-      { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 }, aero_front_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
-      { prefix: "body_rear_aero_", tunes: { aero_rear_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
-      { prefix: "transmission_gearbox_", tunes: { gear_final_drive: { tune_amount: -0.4, left_tune_steps: 2 }, transmission_loss_coef: { tune_amount: -0.015, left_tune_steps: 3 } } },
-      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.08, left_tune_steps: 4 } } },
-      {
-        prefix: "transmission_differential_",
-        tunes: {
-          transmission_rear_diff_lock_power: { tune_amount: 0.6, right_tune_steps: 2 },
-          transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
-          transmission_rear_diff_preload: { tune_amount: 20, right_tune_steps: 2 },
-        }
-      },
-      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 16400, right_tune_steps: 2 } } },
-      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 30000, right_tune_steps: 2 } } },
-      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
-      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
-      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 }, suspension_front_lock: { tune_amount: 10, right_tune_steps: 4 }, suspension_front_ackerman: { tune_amount: 25, right_tune_steps: 1 } } },
-      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
-      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 2500, right_tune_steps: 3 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
-      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
-      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
-    ]
-  },
-  drag: {
-    name: "Drag / Top Speed",
-    tagline: "-75kg Mass Shed · Low Aero Drag · Max Boost + ECU · Long High-Speed Gears · Launch Bite",
-    recommendedDrivetrain: "awd",
-    recommendedTire: "wheel_tires_set_4",
-    subParts: [
-      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 30, right_tune_steps: 4 } } },
-      { prefix: "engine_camshaft_", tunes: { engine_torque_curve_high: { tune_amount: 18.68, right_tune_steps: 6 } } },
-      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 38.12, right_tune_steps: 6 } } },
-      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 170, right_tune_steps: 4 }, engine_turbo_pressure: { tune_amount: 0.045, right_tune_steps: 3 } } },
-      { prefix: "engine_intake_manifold_", tunes: { engine_torque_curve_fall: { tune_amount: 530.401, right_tune_steps: 5 } } },
-      { prefix: "body_weight_reduction_", tunes: { mass: { tune_amount: -75.0601, left_tune_steps: 3 }, mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 }, mass_front_percent: { tune_amount: -0.4, left_tune_steps: 2 } } },
+      // Racing: moderate-low grip pressure both axles for maximum cornering contact patch
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: -50000, left_tune_steps: 1 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: -50000, left_tune_steps: 1 } } },
+    ];
+  } else if (mode === "drag") {
+    subParts = [
+      ...engineSubParts,
+      { prefix: "body_weight_reduction_", tunes: massStrip },
       { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 } } },
       {
         prefix: "transmission_gearbox_",
@@ -3190,32 +3330,27 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
       {
         prefix: "transmission_differential_",
         tunes: {
-          transmission_rear_diff_lock_power: { tune_amount: 1, right_tune_steps: 3 },
+          transmission_rear_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
           transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
-          transmission_rear_diff_preload: { tune_amount: 35, right_tune_steps: 3 },
-          transmission_front_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
-          transmission_front_diff_preload: { tune_amount: 35, right_tune_steps: 4 },
+          transmission_rear_diff_preload: { tune_amount: 35, right_tune_steps: 4 },
+          ...(drivetrain === "awd" ? {
+            transmission_front_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
+            transmission_front_diff_preload: { tune_amount: 35, right_tune_steps: 4 },
+          } : {})
         }
       },
       { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 35000, right_tune_steps: 2 } } },
-      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 30000, right_tune_steps: 2 } } },
-      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 } } },
-      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: -20000, left_tune_steps: 1 } } },
+      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: 0, right_tune_steps: 0 } } },
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: 0, right_tune_steps: 0 }, suspension_rear_toe: { tune_amount: 0.3, right_tune_steps: 1 } } },
+      // Drag: high front PSI (low rolling drag), low rear PSI (maximum launch traction!)
       { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
       { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: -100000, left_tune_steps: 2 } } },
-    ]
-  },
-  touge: {
-    name: "Touge / Grip Switchback",
-    tagline: "Close Cornering Gears · Sharp Front Turn-In + Aero · High Rebound Shocks · 4000Nm Brakes",
-    recommendedDrivetrain: "awd",
-    recommendedTire: "wheel_tires_set_3",
-    subParts: [
-      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 30, right_tune_steps: 4 } } },
-      { prefix: "engine_camshaft_", tunes: { engine_torque_curve_high: { tune_amount: 13.63, right_tune_steps: 6 } } },
-      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 25, right_tune_steps: 4 } } },
-      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 150, right_tune_steps: 3 }, engine_turbo_pressure: { tune_amount: 0.04, right_tune_steps: 2 } } },
-      { prefix: "body_weight_reduction_", tunes: { mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 }, mass_front_percent: { tune_amount: 0.1, right_tune_steps: 2 } } },
+    ];
+  } else if (mode === "touge") {
+    subParts = [
+      ...engineSubParts,
+      { prefix: "body_weight_reduction_", tunes: massStrip },
       { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 }, aero_front_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
       { prefix: "body_rear_aero_", tunes: { aero_rear_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
       {
@@ -3228,6 +3363,37 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
           transmission_loss_coef: { tune_amount: -0.02, left_tune_steps: 4 },
         }
       },
+      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.1, left_tune_steps: 4 } } },
+      {
+        prefix: "transmission_differential_",
+        tunes: {
+          transmission_rear_diff_lock_power: { tune_amount: 0.6, right_tune_steps: 2 },
+          transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
+          transmission_rear_diff_preload: { tune_amount: 25, right_tune_steps: 2 },
+          ...(drivetrain === "awd" ? {
+            transmission_front_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
+            transmission_front_diff_lock_coast: { tune_amount: 0.75, right_tune_steps: 3 },
+          } : {})
+        }
+      },
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: isHeavy ? 40000 : 28000, right_tune_steps: 2 } } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: isHeavy ? 40000 : 35000, right_tune_steps: 2 } } },
+      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
+      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: 30000, right_tune_steps: 3 } } },
+      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2.5, left_tune_steps: 2 }, suspension_front_lock: { tune_amount: 10, right_tune_steps: 4 }, suspension_front_ackerman: { tune_amount: -25, left_tune_steps: 1 }, suspension_front_toe: { tune_amount: -0.3, left_tune_steps: 1 } } },
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
+      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 4000, right_tune_steps: 5 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: -50000, left_tune_steps: 1 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: -50000, left_tune_steps: 1 } } },
+    ];
+  } else {
+    // balanced street
+    subParts = [
+      ...engineSubParts,
+      { prefix: "body_weight_reduction_", tunes: massStrip },
+      { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 }, aero_front_downforce: { tune_amount: 2, right_tune_steps: 3 } } },
+      { prefix: "body_rear_aero_", tunes: { aero_rear_downforce: { tune_amount: 2, right_tune_steps: 3 } } },
+      { prefix: "transmission_gearbox_", tunes: { gear_final_drive: { tune_amount: -0.4, left_tune_steps: 2 }, transmission_loss_coef: { tune_amount: -0.015, left_tune_steps: 3 } } },
       { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.08, left_tune_steps: 4 } } },
       {
         prefix: "transmission_differential_",
@@ -3235,22 +3401,32 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
           transmission_rear_diff_lock_power: { tune_amount: 0.6, right_tune_steps: 2 },
           transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
           transmission_rear_diff_preload: { tune_amount: 20, right_tune_steps: 2 },
-          transmission_front_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
-          transmission_front_diff_lock_coast: { tune_amount: 0.75, right_tune_steps: 3 },
         }
       },
-      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 30000, right_tune_steps: 2 } } },
-      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 45000, right_tune_steps: 3 } } },
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: isHeavy ? 30000 : 16400, right_tune_steps: 2 } } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 25000, right_tune_steps: 2 } } },
       { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
-      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: 30000, right_tune_steps: 3 } } },
-      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 }, suspension_front_lock: { tune_amount: 10, right_tune_steps: 4 }, suspension_front_ackerman: { tune_amount: 25, right_tune_steps: 1 }, suspension_front_toe: { tune_amount: -0.3, left_tune_steps: 1 } } },
+      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
+      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 }, suspension_front_lock: { tune_amount: 10, right_tune_steps: 4 }, suspension_front_ackerman: { tune_amount: 0, right_tune_steps: 0 } } },
       { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
-      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 4000, right_tune_steps: 5 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
-      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
-      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
-    ]
+      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 3000, right_tune_steps: 3 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: -50000, left_tune_steps: 1 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: -50000, left_tune_steps: 1 } } },
+    ];
   }
-};
+
+  return {
+    chassisLabel: label,
+    drivetrain,
+    diffPartId,
+    tireSet,
+    tyreSizeFront,
+    tyreSizeRear,
+    spacerFront,
+    spacerRear,
+    subParts,
+  };
+}
 
 export const PROFILE_ACHIEVEMENT_BADGES = [
   { id: "statistic_cars_count", label: "Car Collector" },
@@ -3368,12 +3544,12 @@ function upsertSubPart(subCells: Record<string, any>, prefix: string, targetPart
   return created;
 }
 
-function setSubPartTunes(subCells: Record<string, any>, prefix: string, tunes: StatTuneEntry) {
+function setSubPartTunes(subCells: Record<string, any>, prefix: string, tunes: StatTuneEntry, resetExisting = false) {
   for (const sc of Object.values(subCells)) {
     if (typeof sc?.stack?.id === "string" && sc.stack.id.startsWith(prefix)) {
       sc.stack._lv = sc.stack._lv || { value: {} };
       sc.stack._lv.value = sc.stack._lv.value || {};
-      const existing = sc.stack._lv.value.stat_tunes && typeof sc.stack._lv.value.stat_tunes === "object"
+      const existing = (!resetExisting && sc.stack._lv.value.stat_tunes && typeof sc.stack._lv.value.stat_tunes === "object")
         ? sc.stack._lv.value.stat_tunes
         : {};
       sc.stack._lv.value.stat_tunes = { ...existing, ...structuredClone(tunes) };
@@ -3429,6 +3605,11 @@ export function modifyGarageCarsTuning(
       }
     }
 
+    // Build per-car physics plan if Self-Tuning is requested
+    const adaptivePlan = opts.selfTune
+      ? buildCarAdaptiveTunePlan(car.__desc_id || "", opts.selfTune, opts.drivetrain, opts.tireSet)
+      : null;
+
     // Determine categories to upgrade (explicit + autoUpgrade if self-tuning)
     const catsToUpgrade = new Set<UpgradeCategory>(opts.upgradeCategories || []);
     if (opts.selfTune && opts.autoUpgradeForSelfTune !== false) {
@@ -3439,7 +3620,7 @@ export function modifyGarageCarsTuning(
       catsToUpgrade.add("wheels");
     }
 
-    // 2. Category Max Upgrades
+    // 2. Category Max Upgrades (preserving adaptive diff/tyre/spacers when self-tuning)
     for (const cat of catsToUpgrade) {
       const parentPrefix = cat === "wheels" ? "default_wheels" : `${cat}_`;
       const fallbackIdx = cat === "engine" ? "0" : cat === "body" ? "1" : cat === "transmission" ? "2" : cat === "suspension" ? "3" : "4";
@@ -3449,10 +3630,17 @@ export function modifyGarageCarsTuning(
         cells[cellKey].stack._lv.value = cells[cellKey].stack._lv.value || {};
         cells[cellKey].stack._lv.value.cells = cells[cellKey].stack._lv.value.cells || {};
         const subCells = cells[cellKey].stack._lv.value.cells;
-        for (const [partPrefix, maxId] of MAX_PARTS_BY_CATEGORY[cat]) {
-          upsertSubPart(subCells, partPrefix, maxId);
+        for (const [partPrefix, defaultMaxId] of MAX_PARTS_BY_CATEGORY[cat]) {
+          let resolvedId = defaultMaxId;
+          if (adaptivePlan) {
+            if (partPrefix === "transmission_differential_") resolvedId = adaptivePlan.diffPartId;
+            else if (partPrefix === "wheel_tyre_front_") resolvedId = adaptivePlan.tyreSizeFront;
+            else if (partPrefix === "wheel_tyre_rear_") resolvedId = adaptivePlan.tyreSizeRear;
+            else if (partPrefix === "wheel_spacers_front_") resolvedId = adaptivePlan.spacerFront;
+            else if (partPrefix === "wheel_spacers_rear_") resolvedId = adaptivePlan.spacerRear;
+          }
+          upsertSubPart(subCells, partPrefix, resolvedId);
         }
-        // Reset engine wear limits cleanly when engine/body upgraded
         if (cells[cellKey].stack._lv.value.resources) {
           cells[cellKey].stack._lv.value.resources = { resource: {}, repair_limit: {} };
         }
@@ -3462,44 +3650,48 @@ export function modifyGarageCarsTuning(
       actions.push(`Upgraded Categories (${opts.upgradeCategories.join(", ")})`);
     }
 
-    // 3. Drivetrain Conversion (RWD / AWD / FWD)
-    if (opts.drivetrain && DRIVETRAIN_MAP[opts.drivetrain]) {
+    // 3. Drivetrain Conversion (explicit user choice OR adaptive mode choice)
+    const effectiveDrive = opts.drivetrain || adaptivePlan?.drivetrain;
+    if (effectiveDrive && DRIVETRAIN_MAP[effectiveDrive]) {
       const transKey = findTuningCellKeyByPrefix(cells, "transmission_", "2");
       if (transKey && cells[transKey]?.stack?._lv?.value?.cells) {
-        upsertSubPart(cells[transKey].stack._lv.value.cells, "transmission_gear_drive_", DRIVETRAIN_MAP[opts.drivetrain]);
+        upsertSubPart(cells[transKey].stack._lv.value.cells, "transmission_gear_drive_", DRIVETRAIN_MAP[effectiveDrive]);
       }
-      if (!actions.includes(`Drivetrain -> ${opts.drivetrain.toUpperCase()}`)) {
-        actions.push(`Drivetrain -> ${opts.drivetrain.toUpperCase()}`);
+      if (!actions.includes(`Drivetrain -> ${effectiveDrive.toUpperCase()}`)) {
+        actions.push(`Drivetrain -> ${effectiveDrive.toUpperCase()}`);
       }
     }
 
-    // 4. Tire Compound Set
-    if (opts.tireSet && TIRE_COMPOUND_SETS.some(t => t.id === opts.tireSet)) {
+    // 4. Tire Compound Set (explicit user choice OR adaptive mode/car compound)
+    const effectiveTireSet = (opts.tireSet && TIRE_COMPOUND_SETS.some(t => t.id === opts.tireSet))
+      ? opts.tireSet
+      : adaptivePlan?.tireSet;
+    if (effectiveTireSet && TIRE_COMPOUND_SETS.some(t => t.id === effectiveTireSet)) {
       const tireNodeKey = findTuningCellKeyByPrefix(cells, "wheel_tires");
       if (tireNodeKey && cells[tireNodeKey]?.stack) {
         cells[tireNodeKey].stack._lv = cells[tireNodeKey].stack._lv || { value: {} };
         cells[tireNodeKey].stack._lv.value = cells[tireNodeKey].stack._lv.value || {};
         cells[tireNodeKey].stack._lv.value.cells = cells[tireNodeKey].stack._lv.value.cells || {};
-        upsertSubPart(cells[tireNodeKey].stack._lv.value.cells, "wheel_tires_set_", opts.tireSet);
+        upsertSubPart(cells[tireNodeKey].stack._lv.value.cells, "wheel_tires_set_", effectiveTireSet);
       }
-      if (!actions.includes(`Tire Set -> ${opts.tireSet}`)) {
-        actions.push(`Tire Set -> ${opts.tireSet}`);
+      if (!actions.includes(`Tire Set -> ${effectiveTireSet}`)) {
+        actions.push(`Tire Set -> ${effectiveTireSet}`);
       }
     }
 
-    // 5. Self-Tuning Dyno & Handling Preset (Drifting / Racing / Balanced)
-    if (opts.selfTune && SELF_TUNE_PRESETS[opts.selfTune]) {
-      const preset = SELF_TUNE_PRESETS[opts.selfTune];
-      for (const spec of preset.subParts) {
+    // 5. Car-Adaptive Self-Tuning Dyno (replaces old conflicting sliders cleanly)
+    if (opts.selfTune && adaptivePlan) {
+      for (const spec of adaptivePlan.subParts) {
         for (const nodeCell of Object.values(cells)) {
           const subCells = (nodeCell as any)?.stack?._lv?.value?.cells;
           if (subCells && typeof subCells === "object") {
-            setSubPartTunes(subCells, spec.prefix, spec.tunes);
+            setSubPartTunes(subCells, spec.prefix, spec.tunes, true);
           }
         }
       }
-      if (!actions.includes(`Self-Tune: ${preset.name}`)) {
-        actions.push(`Self-Tune: ${preset.name}`);
+      const tag = `Self-Tune: ${SELF_TUNE_PRESETS[opts.selfTune].name} [${adaptivePlan.chassisLabel}]`;
+      if (!actions.includes(tag)) {
+        actions.push(tag);
       }
     }
 

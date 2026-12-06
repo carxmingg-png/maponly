@@ -6044,38 +6044,38 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   {[
                     {
                       id: "drifting" as const,
-                      title: "🔥 DRIFTING PRO TUNE",
-                      badge: "ANGLE + LOCK",
+                      title: "🔥 DRIFTING PRO TUNE (CAR-ADAPTIVE)",
+                      badge: "LIGHTWEIGHT + WELDED",
                       color: "border-orange-500/60 bg-orange-500/15 text-orange-200",
-                      specs: "+12.5° Lock · Ackermann 50 · -5°/+2° Camber · 100% Diff Lock · Soft Rear / High Front Tire PSI · Short Gears"
+                      specs: "-75/-95kg Mass Strip · Low F / High R Tire PSI · Ackermann -50 · -5°/0° Camber · Welded Diff · Stage-5 Engine & Nitro"
                     },
                     {
                       id: "racing" as const,
-                      title: "🏁 RACING TIME-ATTACK",
-                      badge: "GRIP + AERO",
+                      title: "🏁 RACING TIME-ATTACK (CAR-ADAPTIVE)",
+                      badge: "GRIP + AERO + AWD/RWD",
                       color: "border-sky-500/60 bg-sky-500/15 text-sky-200",
-                      specs: "+3 F/R Aero Downforce · Low CG · 4000Nm Brakes · -2°/-1° Track Camber · Long High-Speed Gears · Max ECU"
+                      specs: "Max Lightweight · +3 F/R Aero · Grip Race PSI & Semi-Slicks · 4000Nm Brakes · 2-Way Clutch LSD · Chassis Springs"
                     },
                     {
                       id: "drag" as const,
-                      title: "🚀 DRAG / TOP SPEED",
-                      badge: "SPRINT + VMAX",
+                      title: "🚀 DRAG / TOP SPEED (CAR-ADAPTIVE)",
+                      badge: "SPRINT + LAUNCH BITE",
                       color: "border-rose-500/60 bg-rose-500/15 text-rose-200",
-                      specs: "-75kg Mass Shed · Low Aero Drag · Max Boost & Rev Limiter · Long Top-Speed Gears · Hard Launch Diff & Bite"
+                      specs: "-95kg Mass Strip · Low Aero Drag · Soft Rear Launch PSI · Hard Launch Diff · Long High-Speed Gears + Nitro"
                     },
                     {
                       id: "touge" as const,
-                      title: "⛰️ TOUGE / CLUB GRIP",
+                      title: "⛰️ TOUGE / CLUB GRIP (CAR-ADAPTIVE)",
                       badge: "CORNER ATTACK",
                       color: "border-indigo-500/60 bg-indigo-500/15 text-indigo-200",
-                      specs: "Close Switchback Gears · +10° Turn-In Lock · +3 Aero Downforce · High Rebound Shocks · 4000Nm Brakes"
+                      specs: "Lightweight Turn-In · Close Switchback Gears · +10° Lock · Ackermann -25 · 4000Nm Brakes · Chassis ARBs"
                     },
                     {
                       id: "balanced" as const,
-                      title: "⚖️ BALANCED STREET",
+                      title: "⚖️ BALANCED STREET (CAR-ADAPTIVE)",
                       badge: "DAILY + CLUB",
                       color: "border-emerald-500/60 bg-emerald-500/15 text-emerald-200",
-                      specs: "Smooth Midrange ECU · 60%/30% Street Diff · +10° Quick Steering · Even Track Tire PSI · Crisp Club Cornering"
+                      specs: "Lightweight Street Strip · Clean Midrange ECU · Predictable 2-Way Diff · Balanced Street/Track Tire PSI"
                     },
                   ].map((mode) => {
                     const active = selectedSelfTune === mode.id;
@@ -6147,23 +6147,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     engineId: "",
                     upgradeCategories: [],
                     selfTune: selectedSelfTune,
-                    tireSet: selectedTireSet || (
-                      selectedSelfTune === "drifting" ? "wheel_tires_set_2" :
-                      (selectedSelfTune === "racing" || selectedSelfTune === "drag") ? "wheel_tires_set_4" :
-                      "wheel_tires_set_3"
-                    ),
+                    tireSet: selectedTireSet || undefined,
                     drivetrain: selectedDrivetrain || undefined,
                   })}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
                 >
                   🎛️ APPLY SELECTED SELF-TUNE ({selectedSelfTune ? selectedSelfTune.toUpperCase() : "PICK MODE"})
                 </button>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                   {[
-                    { id: "drifting" as const, label: "🔥 Drift", tire: "wheel_tires_set_2", cls: "bg-orange-500/20 border-orange-500/40 text-orange-300 hover:bg-orange-500/30" },
-                    { id: "racing" as const, label: "🏁 Racing", tire: "wheel_tires_set_4", cls: "bg-sky-500/20 border-sky-500/40 text-sky-300 hover:bg-sky-500/30" },
-                    { id: "drag" as const, label: "🚀 Drag", tire: "wheel_tires_set_4", cls: "bg-rose-500/20 border-rose-500/40 text-rose-300 hover:bg-rose-500/30" },
-                    { id: "balanced" as const, label: "⚖️ Balanced", tire: "wheel_tires_set_3", cls: "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30" },
+                    { id: "drifting" as const, label: "🔥 Drift", cls: "bg-orange-500/20 border-orange-500/40 text-orange-300 hover:bg-orange-500/30" },
+                    { id: "racing" as const, label: "🏁 Racing", cls: "bg-sky-500/20 border-sky-500/40 text-sky-300 hover:bg-sky-500/30" },
+                    { id: "drag" as const, label: "🚀 Drag", cls: "bg-rose-500/20 border-rose-500/40 text-rose-300 hover:bg-rose-500/30" },
+                    { id: "touge" as const, label: "⛰️ Touge", cls: "bg-indigo-500/20 border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/30" },
+                    { id: "balanced" as const, label: "⚖️ Street", cls: "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30" },
                   ].map((q) => (
                     <button
                       key={q.id}
@@ -6175,7 +6172,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                           engineId: "",
                           upgradeCategories: [],
                           selfTune: q.id,
-                          tireSet: selectedTireSet || q.tire,
+                          tireSet: selectedTireSet || undefined,
                           drivetrain: selectedDrivetrain || undefined,
                         });
                       }}
