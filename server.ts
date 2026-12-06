@@ -2631,23 +2631,24 @@ export function injectEliteNeonsAndStyling(profile: any): any {
 
 export function injectExtremeMapsAndRealEstate(profile: any): any {
   const ext = EXTREME_PROFILE;
-  if (!ext) return profile;
-  if (ext.game_world_parts) {
-    profile.game_world_parts = structuredClone(ext.game_world_parts);
-  }
-  if (ext.real_estates) {
-    profile.real_estates = profile.real_estates || {};
-    for (const [k, v] of Object.entries(ext.real_estates)) {
-      profile.real_estates[k] = profile.real_estates[k] || structuredClone(v);
+  if (ext) {
+    if (ext.game_world_parts) {
+      profile.game_world_parts = { ...structuredClone(ext.game_world_parts), ...(profile.game_world_parts || {}) };
+    }
+    if (ext.real_estates) {
+      profile.real_estates = profile.real_estates || {};
+      for (const [k, v] of Object.entries(ext.real_estates)) {
+        profile.real_estates[k] = profile.real_estates[k] || structuredClone(v);
+      }
+    }
+    if (ext.real_estate_slots) {
+      profile.real_estate_slots = profile.real_estate_slots || {};
+      for (const [k, v] of Object.entries(ext.real_estate_slots)) {
+        profile.real_estate_slots[k] = profile.real_estate_slots[k] || structuredClone(v);
+      }
     }
   }
-  if (ext.real_estate_slots) {
-    profile.real_estate_slots = profile.real_estate_slots || {};
-    for (const [k, v] of Object.entries(ext.real_estate_slots)) {
-      profile.real_estate_slots[k] = profile.real_estate_slots[k] || structuredClone(v);
-    }
-  }
-  return profile;
+  return unlockMapsUltimate(profile);
 }
 
 export function injectCompleteElitePack(profile: any): any {
@@ -8429,20 +8430,55 @@ export async function executeStreetPassNreSync(
   return { ...syncRes, spVerified };
 }
 
-// ── Core Map Unlock Pipeline (Unified Nexus-X v76 >= 5s sync flow) ──────────
-export async function executePythonMapUnlock(rawToken: string, userId?: string, deviceId?: string, uniqueId?: string, email?: string, password?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+// ── Core Map Unlock Pipeline (macjs-main_1 Ultimate + 1-by-1 Maps powered by NRE-Safe v76 Sync) ──
+export async function executePythonMapUnlock(
+  rawToken: string,
+  userId?: string,
+  deviceId?: string,
+  uniqueId?: string,
+  email?: string,
+  password?: string,
+  opts?: { oneByOne?: boolean; mapName?: string; includeClubs?: boolean }
+): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  const label = opts?.oneByOne ? `MAP_UNLOCK_1X1:${opts.mapName || "NEXT"}` : "MAP_UNLOCK_ALL";
   return await CarXClient.runNexusV76Sync(
-    { token: rawToken, userId, deviceId, uniqueId, email, password, label: "MAP_UNLOCK" },
-    (profile) => ({
-      profile: unlockMapsUltimate(profile),
-      message: "✅ Done."
-    })
+    { token: rawToken, userId, deviceId, uniqueId, email, password, allowFreshInit: true, label },
+    (profile) => {
+      let modified = sanitizeAndHealProfile(profile, userId, email);
+      if (opts?.oneByOne) {
+        const res1 = unlockMapOneByOne(modified, opts.mapName === "next" ? undefined : opts.mapName);
+        modified = res1.profile;
+        ensureRealEstateSlotsValid(modified);
+        return {
+          profile: modified,
+          message: res1.unlockedMap === "none"
+            ? `✅ All 6/6 World Maps already unlocked via NRE-Safe v76 sync!`
+            : `🗺️ Unlocked map "${res1.unlockedMap.toUpperCase()}" (${res1.totalUnlocked}/6 active) via NRE-Safe v76 sync!`
+        };
+      }
+      modified = unlockMapsUltimate(modified);
+      if (opts?.includeClubs) {
+        modified = injectCustomClubs(modified);
+      }
+      return {
+        profile: modified,
+        message: "✅ Done. All 6 Maps, 52 Houses (156 Slots) & Race Generators synced via NRE-Safe v76!"
+      };
+    }
   );
 }
 
-export async function handleMapUnlockCore(token: string, userId?: string, deviceId?: string, uniqueId?: string, email?: string, password?: string): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
-  console.log(`[MAP INJECT] Starting map unlock via Nexus-X v76 sync...`);
-  return await executePythonMapUnlock(token, userId, deviceId, uniqueId, email, password);
+export async function handleMapUnlockCore(
+  token: string,
+  userId?: string,
+  deviceId?: string,
+  uniqueId?: string,
+  email?: string,
+  password?: string,
+  opts?: { oneByOne?: boolean; mapName?: string; includeClubs?: boolean }
+): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  console.log(`[MAP INJECT] Starting map unlock (${opts?.oneByOne ? `1-by-1:${opts.mapName || "next"}` : "ultimate_all"}) via CarXClient.runNexusV76Sync...`);
+  return await executePythonMapUnlock(token, userId, deviceId, uniqueId, email, password, opts);
 }
 
 // ── Core Clubs Unlock Pipeline (Unified Nexus-X v76 >= 5s sync flow) ────────
@@ -8463,9 +8499,13 @@ export async function handleClubsUnlockCore(token: string, userId?: string, devi
 
 // ── Dedicated Map & Club Endpoints (Per pathways spec) ───────────────────────
 app.post(["/api/profile/unlock-maps", "/api/carx/unlock-maps", "/api/profile/unlock-maps-houses", "/api/carx/unlock-maps-houses"], authMiddleware, async (req, res) => {
-  const { token, userId, deviceId, uniqueId } = req.body;
+  const { token, userId, deviceId, uniqueId, email, password, mapName, map, oneByOne, includeClubs } = req.body;
   if (!token) return res.status(400).json({ success: false, message: "No token provided." });
-  const result = await handleMapUnlockCore(token, userId, deviceId, uniqueId);
+  const result = await handleMapUnlockCore(token, userId, deviceId, uniqueId, email, password, {
+    oneByOne: Boolean(oneByOne || mapName || map),
+    mapName: mapName || map,
+    includeClubs: Boolean(includeClubs)
+  });
   if (result.success) {
     return res.json({ success: true, message: result.message, stats: result.stats || (result.profile ? extractProfileStats(result.profile, false) : undefined) });
   }
@@ -8803,8 +8843,24 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     ].includes(service_type);
 
     if (isMapService) {
-      console.log(`[MAP INJECT] Processing map service via handleMapUnlockCore...`);
-      const mapResult = await handleMapUnlockCore(token, userId, deviceId, uniqueId);
+      const wantOneByOne =
+        Boolean(req.body.oneByOne) ||
+        (["unlock_map", "inject_map", "unlock_maps"].includes(service_type) && Boolean(req.body.mapName || req.body.map || req.body.selectedMap));
+      const targetMapName = req.body.mapName || req.body.map || req.body.selectedMap;
+      console.log(`[MAP INJECT] Processing map service (${service_type}) via CarXClient.runNexusV76Sync...`);
+      const mapResult = await handleMapUnlockCore(
+        token,
+        userId,
+        deviceId,
+        uniqueId,
+        req.body.email,
+        req.body.password,
+        {
+          oneByOne: wantOneByOne,
+          mapName: targetMapName ? String(targetMapName) : undefined,
+          includeClubs: Boolean(unlock_clubs)
+        }
+      );
       if (mapResult.success) {
         deductCreditOnSuccess();
         const remCredits = await getRemainingCredits();

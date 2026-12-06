@@ -4547,6 +4547,161 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       {/* ── ELITE PACK TIER SECTION ── */}
       {activeTier === "elite" && (
         <div className="space-y-4">
+          {/* TOP OPTION IN ELITE PACK: World Map & Real Estate (macjs-main_1 Maps + NRE-Safe v76 Sync) */}
+          <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-6 space-y-4 border-2 border-cyan-400/60 bg-gradient-to-br from-cyan-950/45 via-slate-950/80 to-zinc-900/90 shadow-[0_0_30px_rgba(6,182,212,0.22)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-cyan-500/30">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
+                  <Map className="w-5 h-5 text-cyan-300" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-gaming font-black text-white tracking-wider uppercase flex flex-wrap items-center gap-2">
+                    <span>🗺️ WORLD MAPS, 52 HOUSES &amp; RACE ZONES</span>
+                    <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-bold uppercase">
+                      6 ZONES · 52 HOUSES · 156 SLOTS
+                    </span>
+                  </h3>
+                  <p className="text-xs font-chakra text-cyan-300/80">
+                    Unlocks Industrial, Midtown, Suburb, Port, Mountain &amp; Sunset zones + all 52 houses &amp; race generators
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold uppercase tracking-wider shrink-0">
+                ⚡ NRE-Safe v76 Sync
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+              {([
+                { id: "industrial", label: "🏭 Industrial" },
+                { id: "midtown", label: "🌆 Midtown" },
+                { id: "suburb", label: "🏘️ Suburb" },
+                { id: "port", label: "⚓ Port" },
+                { id: "mountain", label: "⛰️ Mountain" },
+                { id: "sunset", label: "🌅 Sunset" },
+              ] as const).map((zone) => {
+                const isUnlocked = Array.isArray(profile?.unlocked_maps) && profile.unlocked_maps.includes(zone.id);
+                return (
+                  <button
+                    key={zone.id}
+                    type="button"
+                    onClick={() => setSelectedMap(zone.id)}
+                    className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                      selectedMap === zone.id
+                        ? "bg-cyan-500/25 border-cyan-400 text-white shadow-[0_0_12px_rgba(6,182,212,0.3)]"
+                        : isUnlocked
+                          ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300"
+                          : "bg-black/50 border-zinc-800 text-zinc-400 hover:border-zinc-600"
+                    }`}
+                  >
+                    <div className="text-[11px] font-gaming font-bold truncate">{zone.label}</div>
+                    <div className="text-[9px] font-mono mt-0.5">{isUnlocked ? "UNLOCKED" : "LOCKED"}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch pt-1">
+              <div className="lg:col-span-4 grid grid-cols-2 gap-2">
+                <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-2.5 text-center">
+                  <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase">World Maps</div>
+                  <div className="text-sm font-black text-cyan-300 font-mono">
+                    {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
+                  </div>
+                </div>
+                <div className="bg-black/60 border border-purple-500/30 rounded-xl p-2.5 text-center">
+                  <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase">Houses &amp; Clubs</div>
+                  <div className="text-sm font-black text-purple-300 font-mono">
+                    {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 20C"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-4 flex gap-2">
+                <select
+                  value={selectedMap}
+                  onChange={(e) => setSelectedMap(e.target.value)}
+                  className="px-2.5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white min-w-0 flex-1"
+                >
+                  <option value="next">Next Locked Map</option>
+                  <option value="industrial">Industrial</option>
+                  <option value="midtown">Midtown</option>
+                  <option value="suburb">Suburb</option>
+                  <option value="port">Port</option>
+                  <option value="mountain">Mountain</option>
+                  <option value="sunset">Sunset Speedway</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={anyPending}
+                  onClick={() => unlockMaps.mutate({
+                    data: {
+                      token: session.token,
+                      userId: session.carxId,
+                      email: session.email,
+                      password: session.password || localStorage.getItem("carx_default_password") || "CARXMING",
+                      deviceId: session.deviceId,
+                      uniqueId: session.uniqueId,
+                      service_type: "unlock_maps",
+                      oneByOne: true,
+                      mapName: selectedMap,
+                      userToken
+                    }
+                  })}
+                  className="px-3.5 py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-cyan-500/40 text-cyan-300 font-gaming font-bold text-[11px] uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shrink-0"
+                >
+                  {unlockMaps.isPending ? "SYNCING..." : "1-BY-1 ZONE"}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                data-testid="button-unlock-maps-houses"
+                onClick={() => unlockMapsHouses.mutate({
+                  data: {
+                    token: session.token,
+                    userId: session.carxId,
+                    email: session.email,
+                    password: session.password || localStorage.getItem("carx_default_password") || "CARXMING",
+                    deviceId: session.deviceId,
+                    uniqueId: session.uniqueId,
+                    service_type: "unlock_maps_houses",
+                    unlock_houses: true,
+                    unlock_maps: true,
+                    userToken
+                  }
+                })}
+                disabled={anyPending}
+                className="lg:col-span-4 py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 via-teal-400 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(6,182,212,0.3)]"
+              >
+                {unlockMapsHouses.isPending ? (
+                  <span className="flex items-center justify-center gap-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS &amp; HOUSES...
+                  </span>
+                ) : (
+                  "🗺️ UNLOCK ALL 6 MAPS & 52 HOUSES"
+                )}
+              </button>
+            </div>
+
+            {(results.mapsHouses || results.maps) && (
+              <div className="space-y-1">
+                {results.mapsHouses && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{results.mapsHouses.msg}</span>
+                  </div>
+                )}
+                {results.maps && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.maps.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.maps.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{results.maps.msg}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Elite Pack Hero: Inject Complete Elite Pack */}
           <div className="cyber-card rounded-3xl p-6 border-2 border-cyan-500/60 bg-gradient-to-br from-cyan-950/40 via-teal-950/20 to-zinc-900/90 shadow-[0_0_35px_rgba(6,182,212,0.2)]">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-cyan-500/30">
@@ -4922,79 +5077,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_extreme_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
                     {results.inject_extreme_clubs.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
                     {results.inject_extreme_clubs.msg}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Card 7: World Map & Real Estate */}
-            <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
-                      <Map className="w-4 h-4 text-cyan-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
-                      <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
-                    1-Click Unlock
-                  </span>
-                </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 club garage locations.
-                </p>
-
-                <div className="grid grid-cols-2 gap-2 py-1">
-                  <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
-                    <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
-                    <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
-                      {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
-                    </div>
-                  </div>
-                  <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
-                    <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
-                    <div className="text-base font-black text-purple-300 font-mono mt-0.5">
-                      {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  data-testid="button-unlock-maps-houses"
-                  onClick={() => unlockMapsHouses.mutate({
-                    data: {
-                      token: session.token,
-                      userId: session.carxId,
-                      deviceId: session.deviceId,
-                      uniqueId: session.uniqueId,
-                      service_type: "unlock_maps_houses",
-                      unlock_houses: true,
-                      unlock_maps: true,
-                      userToken
-                    }
-                  })}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-teal-400 to-cyan-400 hover:from-cyan-400 hover:to-teal-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(6,182,212,0.25)]"
-                >
-                  {unlockMapsHouses.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS & HOUSES...
-                    </span>
-                  ) : (
-                    "🗺️ UNLOCK ALL MAPS & HOUSES (1-CLICK)"
-                  )}
-                </button>
-                {results.mapsHouses && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.mapsHouses.msg}
                   </div>
                 )}
               </div>
