@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   useLoginCarX,
@@ -341,8 +341,9 @@ function BatchForm({ userToken }: { userToken: string }) {
             <button
               key={v}
               onClick={() => setCarsMode(v)}
-              className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${carsMode === v ? "bg-purple-600 border-purple-400 text-white shadow-[0_0_15px_rgba(168,85,247,0.3)] font-bold" : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
-                }`}
+              className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${
+                carsMode === v ? "bg-purple-600 border-purple-400 text-white shadow-[0_0_15px_rgba(168,85,247,0.3)] font-bold" : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
+              }`}
             >
               <span className="text-xs font-chakra">{l}</span>
               <span className={`text-[9px] font-mono mt-0.5 ${carsMode === v ? "text-purple-200" : "text-zinc-500"}`}>{sub}</span>
@@ -626,7 +627,7 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     try {
       const savedIds = localStorage.getItem(`carx_device_ids_${email}`);
       if (savedIds) storedDeviceIds = JSON.parse(savedIds);
-    } catch { }
+    } catch {}
 
     if (!storedDeviceIds) {
       const randHex = (len: number) => {
@@ -686,14 +687,15 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
             <button
               key={m}
               onClick={() => handleModeChange(m)}
-              className={`flex items-center gap-1 justify-center py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold uppercase tracking-wider transition-all cursor-pointer ${mode === m
+              className={`flex items-center gap-1 justify-center py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                mode === m
                   ? (m === "delete"
-                    ? "bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]"
-                    : m === "rebuild"
+                      ? "bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]"
+                      : m === "rebuild"
                       ? "bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.4)]"
                       : "bg-emerald-500 text-black shadow-[0_0_15px_rgba(16,185,129,0.4)]")
                   : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/40"
-                }`}
+              }`}
             >
               {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "rebuild" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
               {m === "login" ? "Login" : m === "register" ? "Register" : m === "rebuild" ? "Rebuild" : m === "delete" ? "Purge" : "Batch"}
@@ -713,16 +715,17 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
           <button
             key={m}
             onClick={() => handleModeChange(m)}
-            className={`flex items-center gap-1 justify-center py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold uppercase tracking-wider transition-all cursor-pointer ${mode === m
+            className={`flex items-center gap-1 justify-center py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold uppercase tracking-wider transition-all cursor-pointer ${
+              mode === m
                 ? (m === "delete"
-                  ? "bg-red-600 text-white shadow-[0_0_20px_rgba(239,68,68,0.5)] border border-red-400/50"
-                  : m === "rebuild"
+                    ? "bg-red-600 text-white shadow-[0_0_20px_rgba(239,68,68,0.5)] border border-red-400/50"
+                    : m === "rebuild"
                     ? "bg-gradient-to-r from-amber-500 to-yellow-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.5)] font-extrabold"
                     : m === "register"
-                      ? "bg-gradient-to-r from-cyan-500 to-teal-400 text-black shadow-[0_0_20px_rgba(6,182,212,0.4)] font-extrabold"
-                      : "bg-gradient-to-r from-amber-500 to-yellow-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.4)] font-extrabold")
+                    ? "bg-gradient-to-r from-cyan-500 to-teal-400 text-black shadow-[0_0_20px_rgba(6,182,212,0.4)] font-extrabold"
+                    : "bg-gradient-to-r from-amber-500 to-yellow-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.4)] font-extrabold")
                 : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900/50"
-              }`}
+            }`}
           >
             {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "rebuild" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
             {m === "login" ? "Login" : m === "register" ? "Register" : m === "rebuild" ? "Rebuild" : m === "delete" ? "Purge" : "Batch"}
@@ -910,10 +913,11 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
               data-testid="button-carx-submit"
               type="submit"
               disabled={isPending || !email || !password}
-              className={`w-full py-3.5 rounded-xl font-gaming font-bold text-xs tracking-widest uppercase transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${mode === "login"
+              className={`w-full py-3.5 rounded-xl font-gaming font-bold text-xs tracking-widest uppercase transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+                mode === "login"
                   ? "bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 text-black hover:from-amber-400 hover:to-yellow-300 shadow-[0_0_25px_rgba(245,158,11,0.35)] hover:shadow-[0_0_35px_rgba(245,158,11,0.5)]"
                   : "bg-gradient-to-r from-cyan-500 via-teal-400 to-emerald-400 text-black hover:from-cyan-400 hover:to-emerald-300 shadow-[0_0_25px_rgba(6,182,212,0.35)] hover:shadow-[0_0_35px_rgba(6,182,212,0.5)]"
-                }`}
+              }`}
             >
               {isPending ? (
                 <span className="flex items-center justify-center gap-2">
@@ -992,9 +996,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [selectedSelfTune, setSelectedSelfTune] = useState<"drifting" | "racing" | "balanced" | "drag" | "touge" | "">("drifting");
   const [autoUpgradeForSelfTune, setAutoUpgradeForSelfTune] = useState<boolean>(true);
   const [overclockTankInTune, setOverclockTankInTune] = useState<boolean>(true);
-  const [weightMode, setWeightMode] = useState<"auto" | "light" | "balanced" | "heavy" | "custom">("auto");
-  const [customWeightKg, setCustomWeightKg] = useState<number>(25);
-  const [customWeightBias, setCustomWeightBias] = useState<number>(-0.1);
 
   const [cardNickname, setCardNickname] = useState<string>("");
   const [cardAvatar, setCardAvatar] = useState<string>("avatar_18");
@@ -1022,8 +1023,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [styleRimMaterial, setStyleRimMaterial] = useState<number>(6);
   const [styleCaliperColor, setStyleCaliperColor] = useState<string>("#FF007F");
   const [styleRotorId, setStyleRotorId] = useState<string>("brake_rotor_5");
-  const [styleSidewallId, setStyleSidewallId] = useState<string>("tire_side_wall_donuts");
-  const [styleFlamePackId, setStyleFlamePackId] = useState<string>("");
   const [styleBackfireId, setStyleBackfireId] = useState<string>("exhaust_flame_back_fire_9");
   const [styleNitroId, setStyleNitroId] = useState<string>("exhaust_flame_nitro_3");
   const [stylePlateId, setStylePlateId] = useState<string>("number_plate_akuma_black");
@@ -1077,7 +1076,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             if (onUpdateSession) onUpdateSession(updatedSession);
             try {
               localStorage.setItem("connectedCarXSession", JSON.stringify(updatedSession));
-            } catch { }
+            } catch {}
           }
           fetchProfile();
         } else {
@@ -1397,7 +1396,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
-        if (["tune_studio", "style_studio", "apply_body_kit", "unlock_customization_all", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
+        if (["tune_studio", "style_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
           toast({ title: "NRE Sync Complete!", description: d.message || "Operation synced cleanly." });
         }
         fetchProfile();
@@ -2068,69 +2067,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   ]) as Array<{ id: string; label: string }>;
   const stylingThemes = (tuningCatalogQuery.data?.stylingThemes || []) as Array<any>;
   const stylingWheelRims = (tuningCatalogQuery.data?.wheelRims || []) as string[];
-  const stylingSideWalls = (tuningCatalogQuery.data?.tireSideWalls || [
-    { id: "tire_side_wall_donuts", label: "🍩 White Lettering / Donuts Sidewall" },
-    { id: "tire_side_wall_empty", label: "Clean Black Sidewall (Stock)" },
-  ]) as Array<{ id: string; label: string }>;
   const stylingBackfires = (tuningCatalogQuery.data?.backfireFlames || []) as string[];
   const stylingNitros = (tuningCatalogQuery.data?.nitroFlames || []) as string[];
-  const stylingFlamePacks = (tuningCatalogQuery.data?.flamePacks || []) as Array<{
-    id: string;
-    name: string;
-    desc: string;
-    backfireId: string;
-    nitroId: string;
-    colorHex: string;
-  }>;
   const stylingPlates = (tuningCatalogQuery.data?.licensePlates || []) as Array<{ id: string; label: string }>;
-  const kitsByDescId = (tuningCatalogQuery.data?.kitsByDescId || {}) as Record<string, Array<{ id: string; label: string }>>;
-  const unlockerStats = (tuningCatalogQuery.data?.unlockerStats || {
-    totalRims: stylingWheelRims.length || 101,
-    totalPlates: stylingPlates.length || 71,
-    totalSidewalls: stylingSideWalls.length || 2,
-    totalBackfires: 8,
-    totalNitros: 6,
-    totalFlamePacks: 6,
-    chassisWithKits: 107,
-    chassisWithParts: 107,
-  }) as Record<string, number>;
-
-  const targetCarRow = useMemo(() => {
-    const list = (profile?.cars_list || []) as Array<{ id: string; descId: string; bodyKit?: string; name?: string }>;
-    if (tuneTargetCarId && tuneTargetCarId !== "__CURRENT__" && tuneTargetCarId !== "__ALL__") {
-      return list.find(c => String(c.id) === String(tuneTargetCarId)) || null;
-    }
-    return list.find(c => String(c.id) === String(profile?.current_car_id)) || list[0] || null;
-  }, [profile?.cars_list, profile?.current_car_id, tuneTargetCarId]);
-
-  const targetCarBodyKits = useMemo(() => {
-    const desc = targetCarRow?.descId || "";
-    return desc ? (kitsByDescId[desc] || []) : [];
-  }, [targetCarRow, kitsByDescId]);
-
-  const handleApplyBodyKit = (kitId: string) => {
-    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
-    injectCustomPerk.mutate({
-      data: {
-        token: session.token,
-        userId: session.carxId,
-        email: session.email,
-        password: pw,
-        deviceId: session.deviceId,
-        uniqueId: session.uniqueId,
-        service_type: "apply_body_kit",
-        targetCarId: tuneTargetCarId === "__ALL__" ? "__CURRENT__" : tuneTargetCarId,
-        kitId,
-        userToken
-      }
-    });
-  };
-
-  const applyFlamePack = (pack: { id: string; backfireId: string; nitroId: string }) => {
-    setStyleFlamePackId(pack.id);
-    setStyleBackfireId(pack.backfireId);
-    setStyleNitroId(pack.nitroId);
-  };
 
   const applyShowcarTheme = (theme: any) => {
     setStyleNeonEnabled(true);
@@ -2183,29 +2122,10 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         rimMaterial: styleRimMaterial,
         caliperColor: styleCaliperColor,
         rotorId: styleRotorId || undefined,
-        sidewallId: styleSidewallId || undefined,
-        flamePackId: styleFlamePackId || undefined,
         backfireId: styleBackfireId || undefined,
         nitroId: styleNitroId || undefined,
         plateId: stylePlateId || undefined,
         cloneLiveryFromExtreme: styleCloneLivery,
-        userToken
-      }
-    });
-  };
-
-  const handleUnlockAllCustomization = (scope: "__ALL__" | "selected") => {
-    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
-    injectCustomPerk.mutate({
-      data: {
-        token: session.token,
-        userId: session.carxId,
-        email: session.email,
-        password: pw,
-        deviceId: session.deviceId,
-        uniqueId: session.uniqueId,
-        service_type: "unlock_customization_all",
-        targetCarId: scope === "__ALL__" ? "__ALL__" : tuneTargetCarId,
         userToken
       }
     });
@@ -2266,9 +2186,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         selfTune: overrides?.selfTune !== undefined ? overrides.selfTune : (selectedSelfTune || undefined),
         autoUpgradeForSelfTune: overrides?.autoUpgradeForSelfTune ?? autoUpgradeForSelfTune,
         overclockTank: overrides?.overclockTank ?? overclockTankInTune,
-        weightMode,
-        customWeightKg: weightMode === "custom" ? customWeightKg : undefined,
-        customWeightBias: weightMode === "custom" ? customWeightBias : undefined,
         userToken
       }
     });
@@ -2493,10 +2410,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 filteredFleet.map((c, idx) => (
                   <div
                     key={`${c.id}-${idx}`}
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all ${c.id === profile?.current_car_id || c.descId === profile?.current_car
+                    className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
+                      c.id === profile?.current_car_id || c.descId === profile?.current_car
                         ? "bg-purple-950/40 border-purple-500/60 shadow-[0_0_15px_rgba(168,85,247,0.2)]"
                         : "bg-zinc-900/60 border-zinc-800 hover:border-zinc-700"
-                      }`}
+                    }`}
                   >
                     <div className="flex items-center gap-3">
                       <span className="text-lg">🏎️</span>
@@ -2732,10 +2650,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
               )}
               {profile?.isVerified !== undefined && (
-                <span className={`text-[10px] font-chakra font-bold px-2 py-0.5 rounded-full border ${profile.isVerified
+                <span className={`text-[10px] font-chakra font-bold px-2 py-0.5 rounded-full border ${
+                  profile.isVerified
                     ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                     : "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                  }`}>
+                }`}>
                   {profile.isVerified ? "✓ VERIFIED EMAIL" : "⚠️ UNVERIFIED"}
                 </span>
               )}
@@ -2908,10 +2827,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           <button
             type="button"
             onClick={() => setActiveTier("normal")}
-            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${activeTier === "normal"
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
+              activeTier === "normal"
                 ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-[0_0_20px_rgba(168,85,247,0.4)] border border-purple-400/40"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
-              }`}
+            }`}
           >
             <span>🟢 NORMAL</span>
             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/40 text-purple-200">98 CARS</span>
@@ -2920,10 +2840,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           <button
             type="button"
             onClick={() => setActiveTier("special")}
-            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${activeTier === "special"
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
+              activeTier === "special"
                 ? "bg-gradient-to-r from-amber-600 to-pink-600 text-white shadow-[0_0_20px_rgba(245,158,11,0.4)] border border-amber-400/40"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
-              }`}
+            }`}
           >
             <span>⭐ SPECIAL</span>
             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/40 text-amber-200">117 FLEET</span>
@@ -2932,10 +2853,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           <button
             type="button"
             onClick={() => setActiveTier("extreme")}
-            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${activeTier === "extreme"
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
+              activeTier === "extreme"
                 ? "bg-gradient-to-r from-red-600 via-rose-600 to-purple-600 text-white shadow-[0_0_25px_rgba(239,68,68,0.5)] border border-rose-400/40 animate-pulse"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
-              }`}
+            }`}
           >
             <span>🔥 EXTREME</span>
             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/40 text-rose-200">STAGE-5 PRO</span>
@@ -2945,10 +2867,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             type="button"
             data-testid="tab-elite-pack"
             onClick={() => setActiveTier("elite")}
-            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${activeTier === "elite"
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
+              activeTier === "elite"
                 ? "bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 text-black font-black shadow-[0_0_25px_rgba(6,182,212,0.5)] border border-cyan-300"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
-              }`}
+            }`}
           >
             <span>👑 ELITE PACK</span>
             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/40 text-cyan-200">ALL UNLOCKS</span>
@@ -2958,10 +2881,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             type="button"
             data-testid="tab-overdrive-tier"
             onClick={() => setActiveTier("overdrive")}
-            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${activeTier === "overdrive"
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
+              activeTier === "overdrive"
                 ? "bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-black font-black shadow-[0_0_25px_rgba(245,158,11,0.6)] border border-amber-300 animate-pulse"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
-              }`}
+            }`}
           >
             <span>☣️ OVERDRIVE</span>
             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/50 font-bold">⚠️ HAS FLAWS</span>
@@ -2971,10 +2895,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             type="button"
             data-testid="tab-tuning-studio"
             onClick={() => setActiveTier("tuning")}
-            className={`col-span-2 sm:col-span-1 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-row items-center justify-center gap-2 whitespace-nowrap ${activeTier === "tuning"
+            className={`col-span-2 sm:col-span-1 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-row items-center justify-center gap-2 whitespace-nowrap ${
+              activeTier === "tuning"
                 ? "bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 text-black font-black shadow-[0_0_28px_rgba(56,189,248,0.65)] border border-sky-200"
                 : "text-zinc-300 hover:text-white hover:bg-sky-500/15 border border-sky-500/25"
-              }`}
+            }`}
           >
             <span>🔧 TUNING STUDIO</span>
             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/60 text-sky-300 border border-sky-400/40 font-bold">DYNO + SELF-TUNE</span>
@@ -3030,577 +2955,580 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* Currency Module */}
-            <div className="cyber-card cyber-card-glow-amber rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-amber-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
-                      <DollarSign className="w-4 h-4 text-amber-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">RESOURCE ENGINE</h3>
-                      <p className="text-[10px] font-chakra text-amber-300/80">Cash · Gold · EXP</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold uppercase">
-                    Anti-Ban Safe
-                  </span>
+        <div className="cyber-card cyber-card-glow-amber rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-amber-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
+                  <DollarSign className="w-4 h-4 text-amber-400" />
                 </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Inject safe increments directly to account database. Rapid 1-click steppers for fast top-ups.
-                </p>
-
-                {/* 1-At-A-Time Safe Steppers (+1 Silver / +1 Gold) */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={anyPending}
-                    onClick={() => handleInjectCurrency({ service_type: "cash", cash: 1 })}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-400/50 text-emerald-200 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:scale-[1.02]"
-                  >
-                    <span className="text-xs font-mono font-black">💵 +1 Silver</span>
-                    <span className="text-[9px] font-chakra text-emerald-300/90 uppercase font-bold mt-0.5">1 at a time · Bot Sync</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={anyPending}
-                    onClick={() => handleInjectCurrency({ service_type: "gold", gold: 1 })}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-amber-950/60 hover:bg-amber-900/70 border border-amber-400/50 text-amber-200 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.2)] hover:scale-[1.02]"
-                  >
-                    <span className="text-xs font-mono font-black">🪙 +1 Gold</span>
-                    <span className="text-[9px] font-chakra text-amber-300/90 uppercase font-bold mt-0.5">1 at a time · Bot Sync</span>
-                  </button>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">RESOURCE ENGINE</h3>
+                  <p className="text-[10px] font-chakra text-amber-300/80">Cash · Gold · EXP</p>
                 </div>
-
-                {/* Quick 1-Click Steppers */}
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    disabled={anyPending}
-                    onClick={() => handleInjectCurrency({ service_type: "cash", cash: 1000 })}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.15)] hover:scale-[1.02]"
-                  >
-                    <span className="text-xs font-mono font-black">💵 +1,000</span>
-                    <span className="text-[9px] font-chakra text-emerald-400/90 uppercase font-bold mt-0.5">Cash</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={anyPending}
-                    onClick={() => handleInjectCurrency({ service_type: "gold", gold: 1000 })}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 border border-amber-500/40 text-amber-300 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.15)] hover:scale-[1.02]"
-                  >
-                    <span className="text-xs font-mono font-black">🪙 +1,000</span>
-                    <span className="text-[9px] font-chakra text-amber-400/90 uppercase font-bold mt-0.5">Gold</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={anyPending}
-                    onClick={() => handleInjectCurrency({ service_type: "exp", exp: 100 })}
-                    className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(6,182,212,0.15)] hover:scale-[1.02]"
-                  >
-                    <span className="text-xs font-mono font-black">⚡ +100</span>
-                    <span className="text-[9px] font-chakra text-cyan-400/90 uppercase font-bold mt-0.5">EXP</span>
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5 pt-1">
-                  {CURRENCY_PRESETS.map(({ v, l, sub }) => (
-                    <button
-                      key={v}
-                      onClick={() => setCurrencyPreset(v)}
-                      className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${currencyPreset === v
-                          ? "bg-amber-500 border-amber-400 text-black font-bold shadow-[0_0_15px_rgba(245,158,11,0.4)]"
-                          : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
-                        }`}
-                    >
-                      <span className="text-xs font-chakra">{l}</span>
-                      <span className={`text-[9px] font-mono mt-0.5 ${currencyPreset === v ? "text-black/80 font-bold" : "text-zinc-500"}`}>{sub}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <AnimatePresence>
-                  {currencyPreset === CurrencyInputPreset.custom && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="overflow-hidden space-y-2 pt-1"
-                    >
-                      <NumInput label="Cash (Silver)" value={customSilver} onChange={setCustomSilver} min={0} max={999999999} placeholder="50000000" icon="🪙" accent="text-zinc-300" />
-                      <NumInput label="Gold Coins" value={customGold} onChange={setCustomGold} min={0} max={999999999} placeholder="9999" icon="💰" accent="text-amber-400" />
-                      <NumInput label="Player EXP" value={customXp} onChange={setCustomXp} min={0} max={999999999} placeholder="999999" icon="⚡" accent="text-cyan-400" />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold uppercase">
+                Anti-Ban Safe
+              </span>
+            </div>
 
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Inject safe increments directly to account database. Rapid 1-click steppers for fast top-ups.
+            </p>
+
+            {/* 1-At-A-Time Safe Steppers (+1 Silver / +1 Gold) */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={anyPending}
+                onClick={() => handleInjectCurrency({ service_type: "cash", cash: 1 })}
+                className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-400/50 text-emerald-200 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.2)] hover:scale-[1.02]"
+              >
+                <span className="text-xs font-mono font-black">💵 +1 Silver</span>
+                <span className="text-[9px] font-chakra text-emerald-300/90 uppercase font-bold mt-0.5">1 at a time · Bot Sync</span>
+              </button>
+              <button
+                type="button"
+                disabled={anyPending}
+                onClick={() => handleInjectCurrency({ service_type: "gold", gold: 1 })}
+                className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-amber-950/60 hover:bg-amber-900/70 border border-amber-400/50 text-amber-200 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.2)] hover:scale-[1.02]"
+              >
+                <span className="text-xs font-mono font-black">🪙 +1 Gold</span>
+                <span className="text-[9px] font-chakra text-amber-300/90 uppercase font-bold mt-0.5">1 at a time · Bot Sync</span>
+              </button>
+            </div>
+
+            {/* Quick 1-Click Steppers */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                disabled={anyPending}
+                onClick={() => handleInjectCurrency({ service_type: "cash", cash: 1000 })}
+                className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.15)] hover:scale-[1.02]"
+              >
+                <span className="text-xs font-mono font-black">💵 +1,000</span>
+                <span className="text-[9px] font-chakra text-emerald-400/90 uppercase font-bold mt-0.5">Cash</span>
+              </button>
+              <button
+                type="button"
+                disabled={anyPending}
+                onClick={() => handleInjectCurrency({ service_type: "gold", gold: 1000 })}
+                className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 border border-amber-500/40 text-amber-300 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.15)] hover:scale-[1.02]"
+              >
+                <span className="text-xs font-mono font-black">🪙 +1,000</span>
+                <span className="text-[9px] font-chakra text-amber-400/90 uppercase font-bold mt-0.5">Gold</span>
+              </button>
+              <button
+                type="button"
+                disabled={anyPending}
+                onClick={() => handleInjectCurrency({ service_type: "exp", exp: 100 })}
+                className="flex flex-col items-center justify-center p-2.5 rounded-xl bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 font-bold transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_15px_rgba(6,182,212,0.15)] hover:scale-[1.02]"
+              >
+                <span className="text-xs font-mono font-black">⚡ +100</span>
+                <span className="text-[9px] font-chakra text-cyan-400/90 uppercase font-bold mt-0.5">EXP</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              {CURRENCY_PRESETS.map(({ v, l, sub }) => (
                 <button
-                  data-testid="button-inject-currency"
-                  onClick={() => handleInjectCurrency()}
-                  disabled={anyPending}
-                  className="w-full py-3 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)]"
+                  key={v}
+                  onClick={() => setCurrencyPreset(v)}
+                  className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${
+                    currencyPreset === v
+                      ? "bg-amber-500 border-amber-400 text-black font-bold shadow-[0_0_15px_rgba(245,158,11,0.4)]"
+                      : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
+                  }`}
                 >
-                  {injectCurrency.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING RESOURCES...</span>
-                  ) : currencyPreset === "max" ? (
-                    "💎 INJECT MAX (50M SILVER · 9,999 GOLD · 999K XP)"
-                  ) : currencyPreset === "medium" ? (
-                    "🥈 INJECT MEDIUM (10M SILVER · 5K GOLD · 100K XP)"
-                  ) : (
-                    "✍️ INJECT CUSTOM CURRENCY"
-                  )}
+                  <span className="text-xs font-chakra">{l}</span>
+                  <span className={`text-[9px] font-mono mt-0.5 ${currencyPreset === v ? "text-black/80 font-bold" : "text-zinc-500"}`}>{sub}</span>
                 </button>
-                {results.currency && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.currency.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.currency.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.currency.msg}
-                  </div>
-                )}
+              ))}
+            </div>
+
+            <AnimatePresence>
+              {currencyPreset === CurrencyInputPreset.custom && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden space-y-2 pt-1"
+                >
+                  <NumInput label="Cash (Silver)" value={customSilver} onChange={setCustomSilver} min={0} max={999999999} placeholder="50000000" icon="🪙" accent="text-zinc-300" />
+                  <NumInput label="Gold Coins" value={customGold} onChange={setCustomGold} min={0} max={999999999} placeholder="9999" icon="💰" accent="text-amber-400" />
+                  <NumInput label="Player EXP" value={customXp} onChange={setCustomXp} min={0} max={999999999} placeholder="999999" icon="⚡" accent="text-cyan-400" />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              data-testid="button-inject-currency"
+              onClick={() => handleInjectCurrency()}
+              disabled={anyPending}
+              className="w-full py-3 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)]"
+            >
+              {injectCurrency.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING RESOURCES...</span>
+              ) : currencyPreset === "max" ? (
+                "💎 INJECT MAX (50M SILVER · 9,999 GOLD · 999K XP)"
+              ) : currencyPreset === "medium" ? (
+                "🥈 INJECT MEDIUM (10M SILVER · 5K GOLD · 100K XP)"
+              ) : (
+                "✍️ INJECT CUSTOM CURRENCY"
+              )}
+            </button>
+            {results.currency && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.currency.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.currency.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.currency.msg}
+              </div>
+            )}
+          </div>
+        </div>
+                        {/* Maps & Real Estate Module */}
+        <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
+                  <Map className="w-4 h-4 text-cyan-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
+                  <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
+                </div>
+              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
+                1-Click Unlock
+              </span>
+            </div>
+
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2 py-1">
+              <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
+                <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
+                  {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
+                </div>
+              </div>
+              <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
+                <div className="text-base font-black text-purple-300 font-mono mt-0.5">
+                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
+                </div>
               </div>
             </div>
-            {/* Maps & Real Estate Module */}
-            <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
-                      <Map className="w-4 h-4 text-cyan-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
-                      <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
-                    1-Click Unlock
-                  </span>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              data-testid="button-unlock-maps-houses"
+              onClick={() => unlockMapsHouses.mutate({
+                data: {
+                  token: session.token,
+                  userId: session.carxId,
+                  deviceId: session.deviceId,
+                  uniqueId: session.uniqueId,
+                  service_type: "unlock_maps_houses",
+                  unlock_houses: true,
+                  unlock_maps: true,
+                  userToken
+                }
+              })}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-teal-400 to-cyan-400 hover:from-cyan-400 hover:to-teal-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer"
+            >
+              {unlockMapsHouses.isPending ? (
+                <span className="flex items-center justify-center gap-1.5">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS & HOUSES...
+                </span>
+              ) : (
+                "🗺️ UNLOCK ALL MAPS & HOUSES (1-CLICK)"
+              )}
+            </button>
+            {results.mapsHouses && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.mapsHouses.msg}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Custom Real Estate Portfolio Section */}
+        <div className="cyber-card cyber-card-glow-blue rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-blue-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center">
+                  <Bookmark className="w-4 h-4 text-blue-400" />
                 </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
-                </p>
-
-                <div className="grid grid-cols-2 gap-2 py-1">
-                  <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
-                    <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
-                    <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
-                      {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
-                    </div>
-                  </div>
-                  <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
-                    <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
-                    <div className="text-base font-black text-purple-300 font-mono mt-0.5">
-                      {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
-                    </div>
-                  </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM REAL ESTATE PORTFOLIO (52 ESTATES)</h3>
+                  <p className="text-[10px] font-chakra text-blue-300/80">52 Estates · All Garages & Slots Unlocked</p>
                 </div>
               </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 font-bold uppercase">
+                52 HOUSES
+              </span>
+            </div>
 
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Unlocks all 52 luxury apartments across Midtown, Mountain, Speedway, and Industrial with 100% purchased status and active garage slots.
+            </p>
+
+            <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
+              <div className="flex justify-between text-zinc-400">
+                <span>Midtown Apartments:</span>
+                <span className="text-blue-400 font-bold">12 Properties</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Mountain Villas:</span>
+                <span className="text-blue-400 font-bold">19 Properties</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Speedway & Suburb:</span>
+                <span className="text-blue-400 font-bold">15 Properties</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Industrial Condos:</span>
+                <span className="text-blue-400 font-bold">6 Properties</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              onClick={handleInjectCustomRealEstate}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(59,130,246,0.25)] hover:shadow-[0_0_30px_rgba(59,130,246,0.4)] cursor-pointer"
+            >
+              {injectCustomPerk.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING ESTATES...</span>
+              ) : "🏠 UNLOCK ALL 52 REAL ESTATES & SLOTS"}
+            </button>
+            {results.inject_custom_real_estate && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_real_estate.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.inject_custom_real_estate.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.inject_custom_real_estate.msg}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Vehicles Injection */}
+        <div className="cyber-card cyber-card-glow-purple rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-purple-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center">
+                  <Car className="w-4 h-4 text-purple-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">VEHICLE FLEET DECK (98 CARS)</h3>
+                  <p className="text-[10px] font-chakra text-purple-300/80">Original 98 Meta Cars · Pro Tunes</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFleetModalOpen(true)}
+                className="text-[9px] font-chakra font-bold text-purple-400 hover:text-purple-200 underline cursor-pointer uppercase"
+              >
+                Browse Fleet ({profile?.cars || 0}) →
+              </button>
+            </div>
+
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Injects the original 98 CarX meta vehicles into account garage slots with verified CarX physics & ratings.
+            </p>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {CAR_MODES.map(({ v, l, sub }) => (
                 <button
-                  data-testid="button-unlock-maps-houses"
-                  onClick={() => unlockMapsHouses.mutate({
+                  key={v}
+                  onClick={() => setCarsMode(v)}
+                  className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${
+                    carsMode === v
+                      ? "bg-purple-600 border-purple-400 text-white font-bold shadow-[0_0_15px_rgba(168,85,247,0.3)]"
+                      : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
+                  }`}
+                >
+                  <span className="text-xs font-chakra">{l}</span>
+                  <span className={`text-[9px] font-mono mt-0.5 ${carsMode === v ? "text-purple-200" : "text-zinc-500"}`}>{sub}</span>
+                </button>
+              ))}
+            </div>
+
+            <AnimatePresence>
+              {carsMode === CarsInjectInputMode.custom && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden pt-1"
+                >
+                  <NumInput
+                    label="Car Count to Inject"
+                    value={customCarCount}
+                    onChange={setCustomCarCount}
+                    min={1}
+                    max={totalCars || 89}
+                    placeholder="50"
+                    icon="🏎️"
+                    accent="text-purple-300"
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              data-testid="button-inject-cars"
+              onClick={handleInjectCars}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-purple-500 hover:from-purple-500 hover:to-fuchsia-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(168,85,247,0.25)] hover:shadow-[0_0_30px_rgba(168,85,247,0.4)] cursor-pointer"
+            >
+              {injectCars.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING VEHICLES...</span>
+              ) : carsMode === "mega216" ? "⚡ INJECT 216 MEGA FLEET TO GARAGE (99 BASE + 117 CUSTOM)" : carsMode === CarsInjectInputMode.all ? "🚗 INJECT ALL 98 CARS TO GARAGE" : "🚗 INJECT CARS TO GARAGE"}
+            </button>
+            {results.cars && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.cars.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.cars.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.cars.msg}
+              </div>
+            )}
+          </div>
+        </div>
+            {/* Custom Racing Clubs Syndicate Section */}
+        <div className="cyber-card cyber-card-glow-teal rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-teal-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center">
+                  <Users className="w-4 h-4 text-teal-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM CLUBS SYNDICATE (20 CLUBS)</h3>
+                  <p className="text-[10px] font-chakra text-teal-300/80">20 Racing Clubs · Elite Boss Defeats & Records</p>
+                </div>
+              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold uppercase">
+                20 CLUBS
+              </span>
+            </div>
+
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Unlocks complete membership and boss challenge progress for all 20 street clubs (Burnout Rangers, Spitfire, Emeralds, White Tigers, etc.).
+            </p>
+
+            <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
+              <div className="flex justify-between text-zinc-400">
+                <span>Tier 1-3 Clubs:</span>
+                <span className="text-teal-400 font-bold">White Tigers, Pythons, Spitfire</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Tier 4-5 Clubs:</span>
+                <span className="text-teal-400 font-bold">Burnout Rangers, Black Lotus, Emeralds</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              onClick={handleInjectCustomClubs}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 hover:from-teal-500 hover:to-emerald-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(20,184,166,0.25)] hover:shadow-[0_0_30px_rgba(20,184,166,0.4)] cursor-pointer"
+            >
+              {injectCustomPerk.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING CLUBS...</span>
+              ) : "🏆 UNLOCK ALL 20 RACING CLUBS"}
+            </button>
+            {results.inject_custom_clubs && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.inject_custom_clubs.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.inject_custom_clubs.msg}
+              </div>
+            )}
+          </div>
+        </div>
+            {/* Cosmetics Module */}
+        <div className="cyber-card cyber-card-glow-pink rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-pink-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-pink-500/10 border border-pink-500/30 flex items-center justify-center">
+                  <User className="w-4 h-4 text-pink-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">DRIVER IDENTITY & STYLE</h3>
+                  <p className="text-[10px] font-chakra text-pink-300/80">Avatars · Frames · Banners</p>
+                </div>
+              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30 font-bold uppercase">
+                {profile ? `${profile.avatars_count ?? 0}/20 Sets` : "20 Sets"}
+              </span>
+            </div>
+
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Inject custom profile avatars, frames & banners one by one like cars or unlock all 20 sets at once.
+            </p>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {COSMETICS_MODES.map(({ v, l, sub }) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setCosmeticsMode(v)}
+                  className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${
+                    cosmeticsMode === v
+                      ? "bg-pink-600 border-pink-400 text-white font-bold shadow-[0_0_15px_rgba(236,72,153,0.3)]"
+                      : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
+                  }`}
+                >
+                  <span className="text-xs font-chakra">{l}</span>
+                  <span className={`text-[9px] font-mono mt-0.5 ${cosmeticsMode === v ? "text-pink-200" : "text-zinc-500"}`}>{sub}</span>
+                </button>
+              ))}
+            </div>
+
+            <AnimatePresence>
+              {cosmeticsMode === "custom" && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden pt-1"
+                >
+                  <NumInput
+                    label="Sets Count to Unlock"
+                    value={customCosmeticCount}
+                    onChange={setCustomCosmeticCount}
+                    min={1}
+                    max={20}
+                    placeholder="1"
+                    icon="🎨"
+                    accent="text-pink-300"
+                  />
+                </motion.div>
+              )}
+
+              {cosmeticsMode === "specific" && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden space-y-1 pt-1"
+                >
+                  <label className="text-[11px] font-chakra font-bold text-zinc-400 flex items-center justify-between uppercase tracking-wider">
+                    <span>🎯 Choose Specific Set</span>
+                  </label>
+                  <select
+                    value={selectedCosmeticSet}
+                    onChange={(e) => setSelectedCosmeticSet(Number(e.target.value))}
+                    className="w-full bg-zinc-900/90 border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-pink-500/80 transition-all font-mono cursor-pointer"
+                  >
+                    {COSMETIC_SETS_OPTIONS.map(opt => (
+                      <option key={opt.id} value={opt.id} className="bg-zinc-900 text-white">
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              data-testid="button-unlock-avatars"
+              onClick={handleInjectProfileStyle}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-600 via-rose-500 to-pink-500 hover:from-pink-500 hover:to-rose-400 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(236,72,153,0.25)] hover:shadow-[0_0_30px_rgba(236,72,153,0.4)]"
+            >
+              {unlockProfileStyle.isPending ? (
+                <span className="flex items-center justify-center gap-1.5">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  {cosmeticsMode === "next" ? "UNLOCKING NEXT SET..." : "INJECTING COSMETICS..."}
+                </span>
+              ) : (
+                cosmeticsMode === "next"
+                  ? "👤 UNLOCK NEXT AVATAR & FRAME (+1)"
+                  : cosmeticsMode === "custom"
+                  ? `👤 INJECT ${customCosmeticCount || 1} SETS (ONE-BY-ONE)`
+                  : cosmeticsMode === "specific"
+                  ? `👤 EQUIP SET #${selectedCosmeticSet}`
+                  : "👤 UNLOCK ALL 20 AVATARS & FRAMES"
+              )}
+            </button>
+            {results.profileStyle && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.profileStyle.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.profileStyle.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.profileStyle.msg}
+              </div>
+            )}
+          </div>
+        </div>
+            {/* Safe Repair Module */}
+        <div className="cyber-card cyber-card-glow-emerald rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-emerald-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+                  <RefreshCw className="w-4 h-4 text-emerald-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">PIT-STOP SAFE REPAIR</h3>
+                  <p className="text-[10px] font-chakra text-emerald-300/80">Fix "Checking Profile" · Reset Slot Tables</p>
+                </div>
+              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold uppercase">
+                Diagnostic
+              </span>
+            </div>
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Repairs corrupt garage slots, unbinds conflicting ghost cars, and repairs game account tables back to safe verified database defaults.
+            </p>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              data-testid="button-safe-repair"
+              onClick={() => {
+                if (window.confirm("🩹 WARNING: This will reset your garage to 1 starting car, beat all clubs, and repair all slot tables to 100% valid game database values. Use this if your game is stuck on 'Checking profile'. Proceed?")) {
+                  safeRepair.mutate({
                     data: {
                       token: session.token,
                       userId: session.carxId,
                       deviceId: session.deviceId,
                       uniqueId: session.uniqueId,
-                      service_type: "unlock_maps_houses",
-                      unlock_houses: true,
-                      unlock_maps: true,
+                      service_type: "safe_repair",
                       userToken
                     }
-                  })}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-teal-400 to-cyan-400 hover:from-cyan-400 hover:to-teal-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer"
-                >
-                  {unlockMapsHouses.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS & HOUSES...
-                    </span>
-                  ) : (
-                    "🗺️ UNLOCK ALL MAPS & HOUSES (1-CLICK)"
-                  )}
-                </button>
-                {results.mapsHouses && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.mapsHouses.msg}
-                  </div>
-                )}
+                  });
+                }
+              }}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(16,185,129,0.25)] hover:shadow-[0_0_30px_rgba(16,185,129,0.4)] cursor-pointer"
+            >
+              {safeRepair.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> REPAIRING ACCOUNT...</span>
+              ) : "🔧 FIX STUCK / SAFE REPAIR"}
+            </button>
+            {results.safeRepair && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.safeRepair.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.safeRepair.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.safeRepair.msg}
               </div>
-            </div>
-
-            {/* Custom Real Estate Portfolio Section */}
-            <div className="cyber-card cyber-card-glow-blue rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-blue-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center">
-                      <Bookmark className="w-4 h-4 text-blue-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM REAL ESTATE PORTFOLIO (52 ESTATES)</h3>
-                      <p className="text-[10px] font-chakra text-blue-300/80">52 Estates · All Garages & Slots Unlocked</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 font-bold uppercase">
-                    52 HOUSES
-                  </span>
-                </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks all 52 luxury apartments across Midtown, Mountain, Speedway, and Industrial with 100% purchased status and active garage slots.
-                </p>
-
-                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Midtown Apartments:</span>
-                    <span className="text-blue-400 font-bold">12 Properties</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Mountain Villas:</span>
-                    <span className="text-blue-400 font-bold">19 Properties</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Speedway & Suburb:</span>
-                    <span className="text-blue-400 font-bold">15 Properties</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Industrial Condos:</span>
-                    <span className="text-blue-400 font-bold">6 Properties</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  onClick={handleInjectCustomRealEstate}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(59,130,246,0.25)] hover:shadow-[0_0_30px_rgba(59,130,246,0.4)] cursor-pointer"
-                >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING ESTATES...</span>
-                  ) : "🏠 UNLOCK ALL 52 REAL ESTATES & SLOTS"}
-                </button>
-                {results.inject_custom_real_estate && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_real_estate.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.inject_custom_real_estate.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.inject_custom_real_estate.msg}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Vehicles Injection */}
-            <div className="cyber-card cyber-card-glow-purple rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-purple-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-center">
-                      <Car className="w-4 h-4 text-purple-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">VEHICLE FLEET DECK (98 CARS)</h3>
-                      <p className="text-[10px] font-chakra text-purple-300/80">Original 98 Meta Cars · Pro Tunes</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setFleetModalOpen(true)}
-                    className="text-[9px] font-chakra font-bold text-purple-400 hover:text-purple-200 underline cursor-pointer uppercase"
-                  >
-                    Browse Fleet ({profile?.cars || 0}) →
-                  </button>
-                </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Injects the original 98 CarX meta vehicles into account garage slots with verified CarX physics & ratings.
-                </p>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  {CAR_MODES.map(({ v, l, sub }) => (
-                    <button
-                      key={v}
-                      onClick={() => setCarsMode(v)}
-                      className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${carsMode === v
-                          ? "bg-purple-600 border-purple-400 text-white font-bold shadow-[0_0_15px_rgba(168,85,247,0.3)]"
-                          : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
-                        }`}
-                    >
-                      <span className="text-xs font-chakra">{l}</span>
-                      <span className={`text-[9px] font-mono mt-0.5 ${carsMode === v ? "text-purple-200" : "text-zinc-500"}`}>{sub}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <AnimatePresence>
-                  {carsMode === CarsInjectInputMode.custom && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="overflow-hidden pt-1"
-                    >
-                      <NumInput
-                        label="Car Count to Inject"
-                        value={customCarCount}
-                        onChange={setCustomCarCount}
-                        min={1}
-                        max={totalCars || 89}
-                        placeholder="50"
-                        icon="🏎️"
-                        accent="text-purple-300"
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  data-testid="button-inject-cars"
-                  onClick={handleInjectCars}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-purple-500 hover:from-purple-500 hover:to-fuchsia-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(168,85,247,0.25)] hover:shadow-[0_0_30px_rgba(168,85,247,0.4)] cursor-pointer"
-                >
-                  {injectCars.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING VEHICLES...</span>
-                  ) : carsMode === "mega216" ? "⚡ INJECT 216 MEGA FLEET TO GARAGE (99 BASE + 117 CUSTOM)" : carsMode === CarsInjectInputMode.all ? "🚗 INJECT ALL 98 CARS TO GARAGE" : "🚗 INJECT CARS TO GARAGE"}
-                </button>
-                {results.cars && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.cars.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.cars.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.cars.msg}
-                  </div>
-                )}
-              </div>
-            </div>
-            {/* Custom Racing Clubs Syndicate Section */}
-            <div className="cyber-card cyber-card-glow-teal rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-teal-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center">
-                      <Users className="w-4 h-4 text-teal-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM CLUBS SYNDICATE (20 CLUBS)</h3>
-                      <p className="text-[10px] font-chakra text-teal-300/80">20 Racing Clubs · Elite Boss Defeats & Records</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold uppercase">
-                    20 CLUBS
-                  </span>
-                </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks complete membership and boss challenge progress for all 20 street clubs (Burnout Rangers, Spitfire, Emeralds, White Tigers, etc.).
-                </p>
-
-                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Tier 1-3 Clubs:</span>
-                    <span className="text-teal-400 font-bold">White Tigers, Pythons, Spitfire</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Tier 4-5 Clubs:</span>
-                    <span className="text-teal-400 font-bold">Burnout Rangers, Black Lotus, Emeralds</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  onClick={handleInjectCustomClubs}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 hover:from-teal-500 hover:to-emerald-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(20,184,166,0.25)] hover:shadow-[0_0_30px_rgba(20,184,166,0.4)] cursor-pointer"
-                >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING CLUBS...</span>
-                  ) : "🏆 UNLOCK ALL 20 RACING CLUBS"}
-                </button>
-                {results.inject_custom_clubs && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.inject_custom_clubs.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.inject_custom_clubs.msg}
-                  </div>
-                )}
-              </div>
-            </div>
-            {/* Cosmetics Module */}
-            <div className="cyber-card cyber-card-glow-pink rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-pink-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-pink-500/10 border border-pink-500/30 flex items-center justify-center">
-                      <User className="w-4 h-4 text-pink-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">DRIVER IDENTITY & STYLE</h3>
-                      <p className="text-[10px] font-chakra text-pink-300/80">Avatars · Frames · Banners</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30 font-bold uppercase">
-                    {profile ? `${profile.avatars_count ?? 0}/20 Sets` : "20 Sets"}
-                  </span>
-                </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Inject custom profile avatars, frames & banners one by one like cars or unlock all 20 sets at once.
-                </p>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  {COSMETICS_MODES.map(({ v, l, sub }) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setCosmeticsMode(v)}
-                      className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${cosmeticsMode === v
-                          ? "bg-pink-600 border-pink-400 text-white font-bold shadow-[0_0_15px_rgba(236,72,153,0.3)]"
-                          : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
-                        }`}
-                    >
-                      <span className="text-xs font-chakra">{l}</span>
-                      <span className={`text-[9px] font-mono mt-0.5 ${cosmeticsMode === v ? "text-pink-200" : "text-zinc-500"}`}>{sub}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <AnimatePresence>
-                  {cosmeticsMode === "custom" && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="overflow-hidden pt-1"
-                    >
-                      <NumInput
-                        label="Sets Count to Unlock"
-                        value={customCosmeticCount}
-                        onChange={setCustomCosmeticCount}
-                        min={1}
-                        max={20}
-                        placeholder="1"
-                        icon="🎨"
-                        accent="text-pink-300"
-                      />
-                    </motion.div>
-                  )}
-
-                  {cosmeticsMode === "specific" && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="overflow-hidden space-y-1 pt-1"
-                    >
-                      <label className="text-[11px] font-chakra font-bold text-zinc-400 flex items-center justify-between uppercase tracking-wider">
-                        <span>🎯 Choose Specific Set</span>
-                      </label>
-                      <select
-                        value={selectedCosmeticSet}
-                        onChange={(e) => setSelectedCosmeticSet(Number(e.target.value))}
-                        className="w-full bg-zinc-900/90 border border-zinc-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-pink-500/80 transition-all font-mono cursor-pointer"
-                      >
-                        {COSMETIC_SETS_OPTIONS.map(opt => (
-                          <option key={opt.id} value={opt.id} className="bg-zinc-900 text-white">
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  data-testid="button-unlock-avatars"
-                  onClick={handleInjectProfileStyle}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-600 via-rose-500 to-pink-500 hover:from-pink-500 hover:to-rose-400 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(236,72,153,0.25)] hover:shadow-[0_0_30px_rgba(236,72,153,0.4)]"
-                >
-                  {unlockProfileStyle.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      {cosmeticsMode === "next" ? "UNLOCKING NEXT SET..." : "INJECTING COSMETICS..."}
-                    </span>
-                  ) : (
-                    cosmeticsMode === "next"
-                      ? "👤 UNLOCK NEXT AVATAR & FRAME (+1)"
-                      : cosmeticsMode === "custom"
-                        ? `👤 INJECT ${customCosmeticCount || 1} SETS (ONE-BY-ONE)`
-                        : cosmeticsMode === "specific"
-                          ? `👤 EQUIP SET #${selectedCosmeticSet}`
-                          : "👤 UNLOCK ALL 20 AVATARS & FRAMES"
-                  )}
-                </button>
-                {results.profileStyle && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.profileStyle.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.profileStyle.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.profileStyle.msg}
-                  </div>
-                )}
-              </div>
-            </div>
-            {/* Safe Repair Module */}
-            <div className="cyber-card cyber-card-glow-emerald rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-emerald-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
-                      <RefreshCw className="w-4 h-4 text-emerald-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">PIT-STOP SAFE REPAIR</h3>
-                      <p className="text-[10px] font-chakra text-emerald-300/80">Fix "Checking Profile" · Reset Slot Tables</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold uppercase">
-                    Diagnostic
-                  </span>
-                </div>
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Repairs corrupt garage slots, unbinds conflicting ghost cars, and repairs game account tables back to safe verified database defaults.
-                </p>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  data-testid="button-safe-repair"
-                  onClick={() => {
-                    if (window.confirm("🩹 WARNING: This will reset your garage to 1 starting car, beat all clubs, and repair all slot tables to 100% valid game database values. Use this if your game is stuck on 'Checking profile'. Proceed?")) {
-                      safeRepair.mutate({
-                        data: {
-                          token: session.token,
-                          userId: session.carxId,
-                          deviceId: session.deviceId,
-                          uniqueId: session.uniqueId,
-                          service_type: "safe_repair",
-                          userToken
-                        }
-                      });
-                    }
-                  }}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(16,185,129,0.25)] hover:shadow-[0_0_30px_rgba(16,185,129,0.4)] cursor-pointer"
-                >
-                  {safeRepair.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> REPAIRING ACCOUNT...</span>
-                  ) : "🔧 FIX STUCK / SAFE REPAIR"}
-                </button>
-                {results.safeRepair && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.safeRepair.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.safeRepair.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.safeRepair.msg}
-                  </div>
-                )}
-              </div>
-            </div>
+            )}
+          </div>
+        </div>
           </div>
         </div>
       )}
@@ -3653,440 +3581,441 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {/* Custom Vehicles Fleet Injection Section */}
-            <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
-                      <Car className="w-4 h-4 text-cyan-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM FLEET DECK ({totalCustomCars} CARS)</h3>
-                      <p className="text-[10px] font-chakra text-cyan-300/80">Special Extended Fleet · Verified Pro Builds</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCustomFleetModalOpen(true)}
-                    className="text-[9px] font-chakra font-bold text-cyan-400 hover:text-cyan-200 underline cursor-pointer uppercase"
-                  >
-                    Browse Fleet ({totalCustomCars}) →
-                  </button>
+        <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
+                  <Car className="w-4 h-4 text-cyan-400" />
                 </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Injects the dedicated {totalCustomCars}-car custom fleet into your account while keeping all existing cars completely intact.
-                </p>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  {CUSTOM_FLEET_MODES.map(({ v, l, sub }) => (
-                    <button
-                      key={v}
-                      onClick={() => setCustomFleetMode(v)}
-                      className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${customFleetMode === v
-                          ? "bg-cyan-600 border-cyan-400 text-white font-bold shadow-[0_0_15px_rgba(6,182,212,0.3)]"
-                          : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
-                        }`}
-                    >
-                      <span className="text-xs font-chakra">{l}</span>
-                      <span className={`text-[9px] font-mono mt-0.5 ${customFleetMode === v ? "text-cyan-200" : "text-zinc-500"}`}>{sub}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <AnimatePresence>
-                  {customFleetMode === "custom" && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="overflow-hidden pt-1"
-                    >
-                      <NumInput
-                        label="Car Count to Inject"
-                        value={customFleetCarCount}
-                        onChange={setCustomFleetCarCount}
-                        min={1}
-                        max={totalCustomCars}
-                        placeholder="50"
-                        icon="🏎️"
-                        accent="text-cyan-300"
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  data-testid="button-inject-custom-fleet"
-                  onClick={handleInjectCustomFleet}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 via-teal-600 to-cyan-500 hover:from-cyan-500 hover:to-teal-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer"
-                >
-                  {injectCustomCars.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING VEHICLES...</span>
-                  ) : customFleetMode === "mega216" ? "⚡ INJECT 216 MEGA FLEET TO GARAGE (117 CUSTOM + 99 BASE)" : customFleetMode === "all" ? `🚗 INJECT ONLY ${totalCustomCars} CUSTOM FLEET CARS` : "🚗 INJECT CUSTOM CARS TO GARAGE"}
-                </button>
-                {results.customCars && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.customCars.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.customCars.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.customCars.msg}
-                  </div>
-                )}
-              </div>
-            </div>
-            {/* Maps & Real Estate Module */}
-            <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
-                      <Map className="w-4 h-4 text-cyan-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
-                      <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
-                    1-Click Unlock
-                  </span>
-                </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
-                </p>
-
-                <div className="grid grid-cols-2 gap-2 py-1">
-                  <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
-                    <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
-                    <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
-                      {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
-                    </div>
-                  </div>
-                  <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
-                    <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
-                    <div className="text-base font-black text-purple-300 font-mono mt-0.5">
-                      {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
-                    </div>
-                  </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM FLEET DECK ({totalCustomCars} CARS)</h3>
+                  <p className="text-[10px] font-chakra text-cyan-300/80">Special Extended Fleet · Verified Pro Builds</p>
                 </div>
               </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  data-testid="button-unlock-maps-houses"
-                  onClick={() => unlockMapsHouses.mutate({
-                    data: {
-                      token: session.token,
-                      userId: session.carxId,
-                      deviceId: session.deviceId,
-                      uniqueId: session.uniqueId,
-                      service_type: "unlock_maps_houses",
-                      unlock_houses: true,
-                      unlock_maps: true,
-                      userToken
-                    }
-                  })}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-teal-400 to-cyan-400 hover:from-cyan-400 hover:to-teal-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer"
-                >
-                  {unlockMapsHouses.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS & HOUSES...
-                    </span>
-                  ) : (
-                    "🗺️ UNLOCK ALL MAPS & HOUSES (1-CLICK)"
-                  )}
-                </button>
-                {results.mapsHouses && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.mapsHouses.msg}
-                  </div>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() => setCustomFleetModalOpen(true)}
+                className="text-[9px] font-chakra font-bold text-cyan-400 hover:text-cyan-200 underline cursor-pointer uppercase"
+              >
+                Browse Fleet ({totalCustomCars}) →
+              </button>
             </div>
 
-            {/* Custom Fleet Treasury Section */}
-            <div className="cyber-card cyber-card-glow-amber rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-amber-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
-                      <DollarSign className="w-4 h-4 text-amber-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM FLEET TREASURY (SAFE PRESET)</h3>
-                      <p className="text-[10px] font-chakra text-amber-300/80">Full Profile Bank · Level 50 EXP (93,060)</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold uppercase">
-                    MAX TIER
-                  </span>
-                </div>
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Injects the dedicated {totalCustomCars}-car custom fleet into your account while keeping all existing cars completely intact.
+            </p>
 
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Injects the full custom bank vault directly: +50,000 Soft Cash, +5,000 Gold, and safe 93,060 EXP (Lv. 50).
-                </p>
-
-                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Soft Cash:</span>
-                    <span className="text-emerald-400 font-bold">+50,000</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Gold Coins:</span>
-                    <span className="text-amber-400 font-bold">+5,000</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Driver EXP:</span>
-                    <span className="text-purple-400 font-bold">93,060 (Lv. 50)</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <div className="grid grid-cols-2 gap-1.5">
+              {CUSTOM_FLEET_MODES.map(({ v, l, sub }) => (
                 <button
-                  onClick={handleInjectCustomTreasury}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 hover:from-amber-500 hover:to-yellow-500 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] cursor-pointer"
+                  key={v}
+                  onClick={() => setCustomFleetMode(v)}
+                  className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${
+                    customFleetMode === v
+                      ? "bg-cyan-600 border-cyan-400 text-white font-bold shadow-[0_0_15px_rgba(6,182,212,0.3)]"
+                      : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
+                  }`}
                 >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING TREASURY...</span>
-                  ) : "💰 INJECT SAFE CASH, GOLD & LV. 50 (93,060 EXP)"}
+                  <span className="text-xs font-chakra">{l}</span>
+                  <span className={`text-[9px] font-mono mt-0.5 ${customFleetMode === v ? "text-cyan-200" : "text-zinc-500"}`}>{sub}</span>
                 </button>
-                {results.inject_custom_treasury && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_treasury.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.inject_custom_treasury.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.inject_custom_treasury.msg}
-                  </div>
-                )}
-              </div>
+              ))}
             </div>
 
-            {/* Custom Real Estate Portfolio Section */}
-            <div className="cyber-card cyber-card-glow-blue rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-blue-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center">
-                      <Bookmark className="w-4 h-4 text-blue-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM REAL ESTATE PORTFOLIO (52 ESTATES)</h3>
-                      <p className="text-[10px] font-chakra text-blue-300/80">52 Estates · All Garages & Slots Unlocked</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 font-bold uppercase">
-                    52 HOUSES
-                  </span>
-                </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks all 52 luxury apartments across Midtown, Mountain, Speedway, and Industrial with 100% purchased status and active garage slots.
-                </p>
-
-                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Midtown Apartments:</span>
-                    <span className="text-blue-400 font-bold">12 Properties</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Mountain Villas:</span>
-                    <span className="text-blue-400 font-bold">19 Properties</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Speedway & Suburb:</span>
-                    <span className="text-blue-400 font-bold">15 Properties</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Industrial Condos:</span>
-                    <span className="text-blue-400 font-bold">6 Properties</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  onClick={handleInjectCustomRealEstate}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(59,130,246,0.25)] hover:shadow-[0_0_30px_rgba(59,130,246,0.4)] cursor-pointer"
+            <AnimatePresence>
+              {customFleetMode === "custom" && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden pt-1"
                 >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING ESTATES...</span>
-                  ) : "🏠 UNLOCK ALL 52 REAL ESTATES & SLOTS"}
-                </button>
-                {results.inject_custom_real_estate && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_real_estate.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.inject_custom_real_estate.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.inject_custom_real_estate.msg}
-                  </div>
-                )}
+                  <NumInput
+                    label="Car Count to Inject"
+                    value={customFleetCarCount}
+                    onChange={setCustomFleetCarCount}
+                    min={1}
+                    max={totalCustomCars}
+                    placeholder="50"
+                    icon="🏎️"
+                    accent="text-cyan-300"
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              data-testid="button-inject-custom-fleet"
+              onClick={handleInjectCustomFleet}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 via-teal-600 to-cyan-500 hover:from-cyan-500 hover:to-teal-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer"
+            >
+              {injectCustomCars.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING VEHICLES...</span>
+              ) : customFleetMode === "mega216" ? "⚡ INJECT 216 MEGA FLEET TO GARAGE (117 CUSTOM + 99 BASE)" : customFleetMode === "all" ? `🚗 INJECT ONLY ${totalCustomCars} CUSTOM FLEET CARS` : "🚗 INJECT CUSTOM CARS TO GARAGE"}
+            </button>
+            {results.customCars && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.customCars.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.customCars.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.customCars.msg}
               </div>
+            )}
+          </div>
+        </div>
+                        {/* Maps & Real Estate Module */}
+        <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
+                  <Map className="w-4 h-4 text-cyan-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
+                  <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
+                </div>
+              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
+                1-Click Unlock
+              </span>
             </div>
 
-            {/* Custom Vanity & Battle Pass Vault Section */}
-            <div className="cyber-card cyber-card-glow-purple rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-fuchsia-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-fuchsia-500/10 border border-fuchsia-500/30 flex items-center justify-center">
-                      <Trophy className="w-4 h-4 text-fuchsia-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM VANITY VAULT (115+ REWARDS)</h3>
-                      <p className="text-[10px] font-chakra text-fuchsia-300/80">Lunar, Halloween & Championship Plates · 1-18 Avatars</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 font-bold uppercase">
-                    115+ ITEMS
-                  </span>
-                </div>
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
+            </p>
 
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks all 115+ event numberplates, special festival liveries, tire sidewall lettering, and complete Avatars, Banners, and Frames 1-18.
-                </p>
-
-                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Special Plates:</span>
-                    <span className="text-fuchsia-400 font-bold">Lunar Gold, Halloween, Oni, etc.</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Vanity Sets:</span>
-                    <span className="text-fuchsia-400 font-bold">Avatars 1-18, Banners & Frames</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Tires & Emojis:</span>
-                    <span className="text-fuchsia-400 font-bold">Sidewall 9 & StreetPass Emojis</span>
-                  </div>
+            <div className="grid grid-cols-2 gap-2 py-1">
+              <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
+                <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
+                  {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
                 </div>
               </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  onClick={handleInjectCustomVanity}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-fuchsia-500 hover:from-fuchsia-500 hover:to-pink-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(217,70,239,0.25)] hover:shadow-[0_0_30px_rgba(217,70,239,0.4)] cursor-pointer"
-                >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING VANITY...</span>
-                  ) : "🎖️ UNLOCK ALL 115+ VANITY ITEMS"}
-                </button>
-                {results.inject_custom_vanity && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_vanity.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.inject_custom_vanity.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.inject_custom_vanity.msg}
-                  </div>
-                )}
+              <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
+                <div className="text-base font-black text-purple-300 font-mono mt-0.5">
+                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
+                </div>
               </div>
             </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              data-testid="button-unlock-maps-houses"
+              onClick={() => unlockMapsHouses.mutate({
+                data: {
+                  token: session.token,
+                  userId: session.carxId,
+                  deviceId: session.deviceId,
+                  uniqueId: session.uniqueId,
+                  service_type: "unlock_maps_houses",
+                  unlock_houses: true,
+                  unlock_maps: true,
+                  userToken
+                }
+              })}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-teal-400 to-cyan-400 hover:from-cyan-400 hover:to-teal-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer"
+            >
+              {unlockMapsHouses.isPending ? (
+                <span className="flex items-center justify-center gap-1.5">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS & HOUSES...
+                </span>
+              ) : (
+                "🗺️ UNLOCK ALL MAPS & HOUSES (1-CLICK)"
+              )}
+            </button>
+            {results.mapsHouses && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.mapsHouses.msg}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Custom Fleet Treasury Section */}
+        <div className="cyber-card cyber-card-glow-amber rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-amber-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
+                  <DollarSign className="w-4 h-4 text-amber-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM FLEET TREASURY (SAFE PRESET)</h3>
+                  <p className="text-[10px] font-chakra text-amber-300/80">Full Profile Bank · Level 50 EXP (93,060)</p>
+                </div>
+              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold uppercase">
+                MAX TIER
+              </span>
+            </div>
+
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Injects the full custom bank vault directly: +50,000 Soft Cash, +5,000 Gold, and safe 93,060 EXP (Lv. 50).
+            </p>
+
+            <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
+              <div className="flex justify-between text-zinc-400">
+                <span>Soft Cash:</span>
+                <span className="text-emerald-400 font-bold">+50,000</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Gold Coins:</span>
+                <span className="text-amber-400 font-bold">+5,000</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Driver EXP:</span>
+                <span className="text-purple-400 font-bold">93,060 (Lv. 50)</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              onClick={handleInjectCustomTreasury}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 hover:from-amber-500 hover:to-yellow-500 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] cursor-pointer"
+            >
+              {injectCustomPerk.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> INJECTING TREASURY...</span>
+              ) : "💰 INJECT SAFE CASH, GOLD & LV. 50 (93,060 EXP)"}
+            </button>
+            {results.inject_custom_treasury && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_treasury.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.inject_custom_treasury.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.inject_custom_treasury.msg}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Custom Real Estate Portfolio Section */}
+        <div className="cyber-card cyber-card-glow-blue rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-blue-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center">
+                  <Bookmark className="w-4 h-4 text-blue-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM REAL ESTATE PORTFOLIO (52 ESTATES)</h3>
+                  <p className="text-[10px] font-chakra text-blue-300/80">52 Estates · All Garages & Slots Unlocked</p>
+                </div>
+              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 font-bold uppercase">
+                52 HOUSES
+              </span>
+            </div>
+
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Unlocks all 52 luxury apartments across Midtown, Mountain, Speedway, and Industrial with 100% purchased status and active garage slots.
+            </p>
+
+            <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
+              <div className="flex justify-between text-zinc-400">
+                <span>Midtown Apartments:</span>
+                <span className="text-blue-400 font-bold">12 Properties</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Mountain Villas:</span>
+                <span className="text-blue-400 font-bold">19 Properties</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Speedway & Suburb:</span>
+                <span className="text-blue-400 font-bold">15 Properties</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Industrial Condos:</span>
+                <span className="text-blue-400 font-bold">6 Properties</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              onClick={handleInjectCustomRealEstate}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(59,130,246,0.25)] hover:shadow-[0_0_30px_rgba(59,130,246,0.4)] cursor-pointer"
+            >
+              {injectCustomPerk.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING ESTATES...</span>
+              ) : "🏠 UNLOCK ALL 52 REAL ESTATES & SLOTS"}
+            </button>
+            {results.inject_custom_real_estate && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_real_estate.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.inject_custom_real_estate.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.inject_custom_real_estate.msg}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Custom Vanity & Battle Pass Vault Section */}
+        <div className="cyber-card cyber-card-glow-purple rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-fuchsia-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-fuchsia-500/10 border border-fuchsia-500/30 flex items-center justify-center">
+                  <Trophy className="w-4 h-4 text-fuchsia-400" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM VANITY VAULT (115+ REWARDS)</h3>
+                  <p className="text-[10px] font-chakra text-fuchsia-300/80">Lunar, Halloween & Championship Plates · 1-18 Avatars</p>
+                </div>
+              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 font-bold uppercase">
+                115+ ITEMS
+              </span>
+            </div>
+
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Unlocks all 115+ event numberplates, special festival liveries, tire sidewall lettering, and complete Avatars, Banners, and Frames 1-18.
+            </p>
+
+            <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
+              <div className="flex justify-between text-zinc-400">
+                <span>Special Plates:</span>
+                <span className="text-fuchsia-400 font-bold">Lunar Gold, Halloween, Oni, etc.</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Vanity Sets:</span>
+                <span className="text-fuchsia-400 font-bold">Avatars 1-18, Banners & Frames</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Tires & Emojis:</span>
+                <span className="text-fuchsia-400 font-bold">Sidewall 9 & StreetPass Emojis</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              onClick={handleInjectCustomVanity}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-fuchsia-500 hover:from-fuchsia-500 hover:to-pink-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(217,70,239,0.25)] hover:shadow-[0_0_30px_rgba(217,70,239,0.4)] cursor-pointer"
+            >
+              {injectCustomPerk.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING VANITY...</span>
+              ) : "🎖️ UNLOCK ALL 115+ VANITY ITEMS"}
+            </button>
+            {results.inject_custom_vanity && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_vanity.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.inject_custom_vanity.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.inject_custom_vanity.msg}
+              </div>
+            )}
+          </div>
+        </div>
             {/* Custom Tuning Armory & Tires Section */}
-            <div className="cyber-card cyber-card-glow-orange rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-orange-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center">
-                      <Wrench className="w-4 h-4 text-orange-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM ARMORY (99x TIRES & PRO NODES)</h3>
-                      <p className="text-[10px] font-chakra text-orange-300/80">99x Sets 1-4 Tires · 29+ T5 Engine/Trans/Suspension Parts</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/40 font-bold uppercase">
-                    PRO STOCK
-                  </span>
+        <div className="cyber-card cyber-card-glow-orange rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-orange-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center">
+                  <Wrench className="w-4 h-4 text-orange-400" />
                 </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Refills your account inventory with 99x of each tire tier (Stock, Sets 1-4) plus 29+ top-tier engine blocks, gearboxes, ECUs, and aero parts.
-                </p>
-
-                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Tire Sets:</span>
-                    <span className="text-orange-400 font-bold">99x Stock, Set 1, 2, 3, 4</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Tuning Parts:</span>
-                    <span className="text-orange-400 font-bold">29 Pro Parts (ECU 6, Block 4, etc.)</span>
-                  </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM ARMORY (99x TIRES & PRO NODES)</h3>
+                  <p className="text-[10px] font-chakra text-orange-300/80">99x Sets 1-4 Tires · 29+ T5 Engine/Trans/Suspension Parts</p>
                 </div>
               </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/40 font-bold uppercase">
+                PRO STOCK
+              </span>
+            </div>
 
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  onClick={handleInjectCustomArmory}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-600 to-orange-500 hover:from-orange-500 hover:to-amber-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(249,115,22,0.25)] hover:shadow-[0_0_30px_rgba(249,115,22,0.4)] cursor-pointer"
-                >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> STOCKING ARMORY...</span>
-                  ) : "🔧 STOCK 99x TIRES & 29+ PRO TUNING PARTS"}
-                </button>
-                {results.inject_custom_armory && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_armory.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.inject_custom_armory.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.inject_custom_armory.msg}
-                  </div>
-                )}
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Refills your account inventory with 99x of each tire tier (Stock, Sets 1-4) plus 29+ top-tier engine blocks, gearboxes, ECUs, and aero parts.
+            </p>
+
+            <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
+              <div className="flex justify-between text-zinc-400">
+                <span>Tire Sets:</span>
+                <span className="text-orange-400 font-bold">99x Stock, Set 1, 2, 3, 4</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Tuning Parts:</span>
+                <span className="text-orange-400 font-bold">29 Pro Parts (ECU 6, Block 4, etc.)</span>
               </div>
             </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              onClick={handleInjectCustomArmory}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-orange-600 via-amber-600 to-orange-500 hover:from-orange-500 hover:to-amber-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(249,115,22,0.25)] hover:shadow-[0_0_30px_rgba(249,115,22,0.4)] cursor-pointer"
+            >
+              {injectCustomPerk.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> STOCKING ARMORY...</span>
+              ) : "🔧 STOCK 99x TIRES & 29+ PRO TUNING PARTS"}
+            </button>
+            {results.inject_custom_armory && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_armory.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.inject_custom_armory.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.inject_custom_armory.msg}
+              </div>
+            )}
+          </div>
+        </div>
             {/* Custom Racing Clubs Syndicate Section */}
-            <div className="cyber-card cyber-card-glow-teal rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-teal-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center">
-                      <Users className="w-4 h-4 text-teal-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM CLUBS SYNDICATE (20 CLUBS)</h3>
-                      <p className="text-[10px] font-chakra text-teal-300/80">20 Racing Clubs · Elite Boss Defeats & Records</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold uppercase">
-                    20 CLUBS
-                  </span>
+        <div className="cyber-card cyber-card-glow-teal rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-teal-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center">
+                  <Users className="w-4 h-4 text-teal-400" />
                 </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks complete membership and boss challenge progress for all 20 street clubs (Burnout Rangers, Spitfire, Emeralds, White Tigers, etc.).
-                </p>
-
-                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Tier 1-3 Clubs:</span>
-                    <span className="text-teal-400 font-bold">White Tigers, Pythons, Spitfire</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Tier 4-5 Clubs:</span>
-                    <span className="text-teal-400 font-bold">Burnout Rangers, Black Lotus, Emeralds</span>
-                  </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM CLUBS SYNDICATE (20 CLUBS)</h3>
+                  <p className="text-[10px] font-chakra text-teal-300/80">20 Racing Clubs · Elite Boss Defeats & Records</p>
                 </div>
               </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold uppercase">
+                20 CLUBS
+              </span>
+            </div>
 
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  onClick={handleInjectCustomClubs}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 hover:from-teal-500 hover:to-emerald-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(20,184,166,0.25)] hover:shadow-[0_0_30px_rgba(20,184,166,0.4)] cursor-pointer"
-                >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING CLUBS...</span>
-                  ) : "🏆 UNLOCK ALL 20 RACING CLUBS"}
-                </button>
-                {results.inject_custom_clubs && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.inject_custom_clubs.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.inject_custom_clubs.msg}
-                  </div>
-                )}
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Unlocks complete membership and boss challenge progress for all 20 street clubs (Burnout Rangers, Spitfire, Emeralds, White Tigers, etc.).
+            </p>
+
+            <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
+              <div className="flex justify-between text-zinc-400">
+                <span>Tier 1-3 Clubs:</span>
+                <span className="text-teal-400 font-bold">White Tigers, Pythons, Spitfire</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Tier 4-5 Clubs:</span>
+                <span className="text-teal-400 font-bold">Burnout Rangers, Black Lotus, Emeralds</span>
               </div>
             </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              onClick={handleInjectCustomClubs}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 hover:from-teal-500 hover:to-emerald-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(20,184,166,0.25)] hover:shadow-[0_0_30px_rgba(20,184,166,0.4)] cursor-pointer"
+            >
+              {injectCustomPerk.isPending ? (
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING CLUBS...</span>
+              ) : "🏆 UNLOCK ALL 20 RACING CLUBS"}
+            </button>
+            {results.inject_custom_clubs && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.inject_custom_clubs.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.inject_custom_clubs.msg}
+              </div>
+            )}
+          </div>
+        </div>
           </div>
         </div>
       )}
@@ -4170,10 +4099,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       key={v}
                       type="button"
                       onClick={() => setExtremeFleetMode(v)}
-                      className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${extremeFleetMode === v
+                      className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${
+                        extremeFleetMode === v
                           ? "bg-rose-600 border-rose-400 text-white font-bold shadow-[0_0_15px_rgba(244,63,94,0.3)]"
                           : "bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
-                        }`}
+                      }`}
                     >
                       <span className="text-xs font-chakra">{l}</span>
                       <span className={`text-[9px] font-mono mt-0.5 ${extremeFleetMode === v ? "text-rose-200" : "text-zinc-500"}`}>{sub}</span>
@@ -4216,80 +4146,80 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
             </div>
 
-            {/* Maps & Real Estate Module */}
-            <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
-                      <Map className="w-4 h-4 text-cyan-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
-                      <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
-                    1-Click Unlock
-                  </span>
+                        {/* Maps & Real Estate Module */}
+        <div className="cyber-card cyber-card-glow-cyan rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-cyan-500/30">
+          <div className="space-y-3.5">
+            <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center">
+                  <Map className="w-4 h-4 text-cyan-400" />
                 </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
-                </p>
-
-                <div className="grid grid-cols-2 gap-2 py-1">
-                  <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
-                    <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
-                    <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
-                      {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
-                    </div>
-                  </div>
-                  <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
-                    <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
-                    <div className="text-base font-black text-purple-300 font-mono mt-0.5">
-                      {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
-                    </div>
-                  </div>
+                <div>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
+                  <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
                 </div>
               </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  data-testid="button-unlock-maps-houses"
-                  onClick={() => unlockMapsHouses.mutate({
-                    data: {
-                      token: session.token,
-                      userId: session.carxId,
-                      deviceId: session.deviceId,
-                      uniqueId: session.uniqueId,
-                      service_type: "unlock_maps_houses",
-                      unlock_houses: true,
-                      unlock_maps: true,
-                      userToken
-                    }
-                  })}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-teal-400 to-cyan-400 hover:from-cyan-400 hover:to-teal-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer"
-                >
-                  {unlockMapsHouses.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS & HOUSES...
-                    </span>
-                  ) : (
-                    "🗺️ UNLOCK ALL MAPS & HOUSES (1-CLICK)"
-                  )}
-                </button>
-                {results.mapsHouses && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.mapsHouses.msg}
-                  </div>
-                )}
-              </div>
+              <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
+                1-Click Unlock
+              </span>
             </div>
 
-            {/* Extreme Shop Owned Packs */}
+            <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
+              Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2 py-1">
+              <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
+                <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
+                  {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
+                </div>
+              </div>
+              <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
+                <div className="text-base font-black text-purple-300 font-mono mt-0.5">
+                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+            <button
+              data-testid="button-unlock-maps-houses"
+              onClick={() => unlockMapsHouses.mutate({
+                data: {
+                  token: session.token,
+                  userId: session.carxId,
+                  deviceId: session.deviceId,
+                  uniqueId: session.uniqueId,
+                  service_type: "unlock_maps_houses",
+                  unlock_houses: true,
+                  unlock_maps: true,
+                  userToken
+                }
+              })}
+              disabled={anyPending}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-teal-400 to-cyan-400 hover:from-cyan-400 hover:to-teal-300 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(6,182,212,0.25)] hover:shadow-[0_0_30px_rgba(6,182,212,0.4)] cursor-pointer"
+            >
+              {unlockMapsHouses.isPending ? (
+                <span className="flex items-center justify-center gap-1.5">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING MAPS & HOUSES...
+                </span>
+              ) : (
+                "🗺️ UNLOCK ALL MAPS & HOUSES (1-CLICK)"
+              )}
+            </button>
+            {results.mapsHouses && (
+              <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
+                {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                {results.mapsHouses.msg}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Extreme Shop Owned Packs */}
             <div className="cyber-card cyber-card-glow-amber rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-amber-500/30">
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
@@ -6019,10 +5949,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <button
                     type="button"
                     onClick={() => setTuneTargetCarId("__CURRENT__")}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-2 ${tuneTargetCarId === "__CURRENT__"
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-2 ${
+                      tuneTargetCarId === "__CURRENT__"
                         ? "bg-sky-500 text-black border-sky-300 shadow-[0_0_15px_rgba(56,189,248,0.45)]"
                         : "bg-zinc-900/80 text-zinc-300 border-zinc-700 hover:border-sky-400/50"
-                      }`}
+                    }`}
                   >
                     {resolveCarVisual(profile?.current_car).image && (
                       <img
@@ -6036,10 +5967,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <button
                     type="button"
                     onClick={() => setTuneTargetCarId("__ALL__")}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer ${tuneTargetCarId === "__ALL__"
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer ${
+                      tuneTargetCarId === "__ALL__"
                         ? "bg-emerald-500 text-black border-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.45)]"
                         : "bg-zinc-900/80 text-zinc-300 border-zinc-700 hover:border-emerald-400/50"
-                      }`}
+                    }`}
                   >
                     🌐 Entire Garage ({profile?.cars_list?.length || 0} Cars)
                   </button>
@@ -6068,10 +6000,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                         key={c.id}
                         type="button"
                         onClick={() => setTuneTargetCarId(String(c.id))}
-                        className={`p-2 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-2 overflow-hidden ${isSelected
+                        className={`p-2 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-2 overflow-hidden ${
+                          isSelected
                             ? "bg-sky-500/20 border-sky-400 shadow-[0_0_18px_rgba(56,189,248,0.35)]"
                             : "bg-zinc-900/80 border-zinc-800 hover:border-zinc-600"
-                          }`}
+                        }`}
                       >
                         <div className="relative w-full h-24 rounded-xl overflow-hidden bg-zinc-950 border border-white/10">
                           {vis.image ? (
@@ -6200,9 +6133,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     {
                       id: "drifting" as const,
                       title: "🔥 DRIFTING PRO TUNE (CAR-ADAPTIVE)",
-                      badge: "PLANTED DRIFT MASS + WELDED",
+                      badge: "LIGHTWEIGHT + WELDED",
                       color: "border-orange-500/60 bg-orange-500/15 text-orange-200",
-                      specs: "Balanced +15/+35kg Drift Mass (keeps bite!) · Low F / High R Tire PSI · Ackermann -50 · -5°/0° Camber · Welded Diff · Stage-5 Engine"
+                      specs: "-75/-95kg Mass Strip · Low F / High R Tire PSI · Ackermann -50 · -5°/0° Camber · Welded Diff · Stage-5 Engine & Nitro"
                     },
                     {
                       id: "racing" as const,
@@ -6239,8 +6172,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                         key={mode.id}
                         type="button"
                         onClick={() => setSelectedSelfTune(active ? "" : mode.id)}
-                        className={`w-full p-2.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${active ? `${mode.color} shadow-[0_0_20px_rgba(16,185,129,0.2)]` : "bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-600"
-                          }`}
+                        className={`w-full p-2.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${
+                          active ? `${mode.color} shadow-[0_0_20px_rgba(16,185,129,0.2)]` : "bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-600"
+                        }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-gaming font-bold">{mode.title}</span>
@@ -6290,84 +6224,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       <option value="fwd">FWD (Front Drive)</option>
                     </select>
                   </div>
-                </div>
-
-                {/* Weight Balance Studio (Fixes overly-light drifting & gives full mass control) */}
-                <div className="p-3 rounded-2xl bg-zinc-900/80 border border-emerald-500/30 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-gaming font-bold text-emerald-300 uppercase tracking-wider">⚖️ CAR WEIGHT &amp; BALANCE CONTROL</span>
-                    <span className="text-[9px] font-mono text-zinc-400">
-                      {weightMode === "custom" ? `${customWeightKg >= 0 ? "+" : ""}${customWeightKg} kg` : weightMode.toUpperCase()}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-5 gap-1">
-                    {[
-                      { id: "auto" as const, label: "Auto" },
-                      { id: "light" as const, label: "Light" },
-                      { id: "balanced" as const, label: "Drift+" },
-                      { id: "heavy" as const, label: "Heavy" },
-                      { id: "custom" as const, label: "Custom" },
-                    ].map(wm => (
-                      <button
-                        key={wm.id}
-                        type="button"
-                        onClick={() => setWeightMode(wm.id)}
-                        className={`py-1.5 px-1 rounded-lg text-[10px] font-mono font-bold border transition-all cursor-pointer ${weightMode === wm.id
-                            ? "bg-emerald-500/25 border-emerald-400 text-emerald-200"
-                            : "bg-black/40 border-zinc-800 text-zinc-400 hover:border-zinc-600"
-                          }`}
-                      >
-                        {wm.label}
-                      </button>
-                    ))}
-                  </div>
-                  {weightMode === "custom" && (
-                    <div className="space-y-2 pt-1">
-                      <div>
-                        <div className="flex justify-between text-[10px] font-mono text-zinc-300">
-                          <span>Chassis Weight ({customWeightKg >= 0 ? `+${customWeightKg}kg Ballast` : `${customWeightKg}kg Light`})</span>
-                          <span className="text-emerald-300">{customWeightKg} kg</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={-90}
-                          max={90}
-                          step={5}
-                          value={customWeightKg}
-                          onChange={(e) => setCustomWeightKg(Number(e.target.value))}
-                          className="w-full accent-emerald-400 cursor-pointer"
-                        />
-                        <div className="flex justify-between text-[9px] font-mono text-zinc-500">
-                          <span>-90kg (Ultra Light)</span>
-                          <span>0kg</span>
-                          <span>+90kg (Max Ballast)</span>
-                        </div>
-                      </div>
-                      <div>
-                        <div className="flex justify-between text-[10px] font-mono text-zinc-300">
-                          <span>Front / Rear Weight Bias</span>
-                          <span className="text-cyan-300">{customWeightBias > 0 ? `+${customWeightBias} Front` : customWeightBias < 0 ? `${customWeightBias} Rear` : "50/50 Center"}</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={-0.5}
-                          max={0.5}
-                          step={0.05}
-                          value={customWeightBias}
-                          onChange={(e) => setCustomWeightBias(Number(e.target.value))}
-                          className="w-full accent-cyan-400 cursor-pointer"
-                        />
-                      </div>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    disabled={anyPending || weightMode === "auto"}
-                    onClick={() => runTuneStudio({ engineId: "", upgradeCategories: [], selfTune: "" as any })}
-                    className="w-full py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 text-[10px] font-mono font-bold uppercase disabled:opacity-40 cursor-pointer"
-                  >
-                    ⚖️ Apply Weight Adjustment Only ({weightMode === "custom" ? `${customWeightKg >= 0 ? "+" : ""}${customWeightKg}kg` : weightMode.toUpperCase()})
-                  </button>
                 </div>
               </div>
 
@@ -6455,10 +6311,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       key={cat.k}
                       type="button"
                       onClick={() => setTuneEngineCat(cat.k)}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer transition-all ${tuneEngineCat === cat.k
+                      className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer transition-all ${
+                        tuneEngineCat === cat.k
                           ? "bg-amber-500 text-black border-amber-300"
                           : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white"
-                        }`}
+                      }`}
                     >
                       {cat.l}
                     </button>
@@ -6484,10 +6341,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                         key={eng.id}
                         type="button"
                         onClick={() => setSelectedEngineId(active ? "" : eng.id)}
-                        className={`w-full p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 ${active
+                        className={`w-full p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
+                          active
                             ? "bg-amber-500/20 border-amber-400 text-white shadow-[0_0_12px_rgba(245,158,11,0.3)]"
                             : "bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-600"
-                          }`}
+                        }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           {thumb ? (
@@ -6555,11 +6413,13 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                         key={cat.id}
                         type="button"
                         onClick={() => toggleUpgradeCategory(cat.id)}
-                        className={`w-full p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${checked ? "bg-purple-500/15 border-purple-400 text-white" : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:border-zinc-600"
-                          }`}
+                        className={`w-full p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                          checked ? "bg-purple-500/15 border-purple-400 text-white" : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:border-zinc-600"
+                        }`}
                       >
-                        <div className={`w-4 h-4 mt-0.5 rounded flex items-center justify-center border text-[10px] shrink-0 ${checked ? "bg-purple-500 border-purple-300 text-black font-bold" : "border-zinc-600"
-                          }`}>
+                        <div className={`w-4 h-4 mt-0.5 rounded flex items-center justify-center border text-[10px] shrink-0 ${
+                          checked ? "bg-purple-500 border-purple-300 text-black font-bold" : "border-zinc-600"
+                        }`}>
                           {checked ? "✓" : ""}
                         </div>
                         <div>
@@ -6677,50 +6537,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               ))}
             </div>
 
-            {/* Special Exhaust Flame Packs */}
-            {stylingFlamePacks.length > 0 && (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-mono text-amber-300 uppercase tracking-wider font-bold">
-                    🔥 SPECIAL EXHAUST FLAME PACKS ({stylingFlamePacks.length} BUNDLES · BACKFIRE #1-10 &amp; NITRO #1-8)
-                  </label>
-                  {styleFlamePackId && (
-                    <button
-                      type="button"
-                      onClick={() => setStyleFlamePackId("")}
-                      className="text-[10px] font-mono text-zinc-400 hover:text-white cursor-pointer"
-                    >
-                      Clear Pack ({styleFlamePackId})
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                  {stylingFlamePacks.map((fp) => {
-                    const active = styleFlamePackId === fp.id;
-                    return (
-                      <button
-                        key={fp.id}
-                        type="button"
-                        onClick={() => applyFlamePack(fp)}
-                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${active
-                            ? "bg-amber-500/20 border-amber-400 text-white shadow-[0_0_15px_rgba(245,158,11,0.3)]"
-                            : "bg-zinc-900/80 border-zinc-800 text-zinc-300 hover:border-amber-500/50"
-                          }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-gaming font-bold truncate">{fp.name}</span>
-                          <span className="w-3 h-3 rounded-full shrink-0 border border-white/30" style={{ backgroundColor: fp.colorHex }} />
-                        </div>
-                        <div className="text-[9px] font-mono text-zinc-400 truncate">{fp.desc}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Materials, Tints, Wheel Rims, Tire Sidewalls, Flames & License Plates */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+            {/* Materials, Tints, Wheel Rims, Flames & License Plates */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
               <div>
                 <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Body Paint Finish</label>
                 <div className="flex items-center gap-1.5">
@@ -6760,25 +6578,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
 
               <div>
-                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Tire Sidewalls</label>
-                <select
-                  value={styleSidewallId}
-                  onChange={(e) => setStyleSidewallId(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
-                >
-                  <option value="">Keep Sidewalls</option>
-                  {stylingSideWalls.map(sw => (
-                    <option key={sw.id} value={sw.id}>{sw.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
                 <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Backfire + Nitro Flames</label>
                 <div className="grid grid-cols-2 gap-1.5">
                   <select
                     value={styleBackfireId}
-                    onChange={(e) => { setStyleFlamePackId(""); setStyleBackfireId(e.target.value); }}
+                    onChange={(e) => setStyleBackfireId(e.target.value)}
                     className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
                   >
                     {stylingBackfires.map(b => (
@@ -6787,7 +6591,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   </select>
                   <select
                     value={styleNitroId}
-                    onChange={(e) => { setStyleFlamePackId(""); setStyleNitroId(e.target.value); }}
+                    onChange={(e) => setStyleNitroId(e.target.value)}
                     className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
                   >
                     {stylingNitros.map(n => (
@@ -6824,7 +6628,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
 
               <div>
-                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Event Plate ({stylingPlates.length})</label>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Event License Plate</label>
                 <select
                   value={stylePlateId}
                   onChange={(e) => setStylePlateId(e.target.value)}
@@ -6873,94 +6677,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               <div className={`flex items-center gap-2 text-xs font-mono p-3 rounded-2xl border ${results.style_studio.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
                 {results.style_studio.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
                 <span>{results.style_studio.msg}</span>
-              </div>
-            )}
-          </div>
-
-          {/* 1-BY-1 BODY KIT INSTALLER & SAVE REPAIR / UNLOCKER */}
-          <div className="cyber-card rounded-3xl p-5 sm:p-6 space-y-4 border-2 border-amber-400/50 bg-gradient-to-br from-amber-950/35 via-orange-950/20 to-zinc-950">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[10px] font-gaming font-bold uppercase tracking-wider">
-                    🚘 1-BY-1 BODY KIT INSTALLER &amp; UNLOCKER (CRASH-SAFE)
-                  </span>
-                  <span className="text-[10px] font-mono text-zinc-400">
-                    {unlockerStats.totalRims} Rims · {unlockerStats.totalSidewalls} Sidewalls · {unlockerStats.totalBackfires + unlockerStats.totalNitros} Flames · {unlockerStats.chassisWithKits} Verified Car Kits
-                  </span>
-                </div>
-                <h3 className="text-sm sm:text-base font-gaming font-black text-white uppercase tracking-wider">
-                  ADD &amp; SYNC BODY KITS ONE CAR AT A TIME ({targetCarRow ? resolveCarVisual(targetCarRow.descId).name : "ACTIVE CAR"})
-                </h3>
-                <p className="text-xs font-chakra text-zinc-300">
-                  Installs ONLY verified chassis body kits (<code className="text-amber-300">{targetCarRow?.descId || "car"}_*_bkit</code>) &amp; authentic exterior parts one car at a time via NRE-Safe v76 sync—and automatically scrubs any broken kit/part IDs or invalid paint preset arrays that cause loading freezes.
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={anyPending}
-                  onClick={() => handleUnlockAllCustomization("selected")}
-                  className="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:from-amber-300 hover:to-rose-400 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_24px_rgba(245,158,11,0.45)]"
-                >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> SYNCING CAR...</span>
-                  ) : "🎯 UNLOCK & CLEAN TARGET CAR (1-BY-1)"}
-                </button>
-                <button
-                  type="button"
-                  disabled={anyPending}
-                  onClick={() => handleUnlockAllCustomization("__ALL__")}
-                  className="px-4 py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-amber-400/50 text-amber-300 font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
-                >
-                  🔓 Repair &amp; Unlock All Cars
-                </button>
-              </div>
-            </div>
-
-            {/* Per-Car Body Kit Cards (1-by-1 install & sync) */}
-            <div className="p-3.5 rounded-2xl bg-black/50 border border-amber-500/25 space-y-2.5">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <span className="text-[11px] font-gaming font-bold text-amber-300 uppercase tracking-wider">
-                  AVAILABLE VERIFIED BODY KITS FOR {targetCarRow ? `${resolveCarVisual(targetCarRow.descId).name} (${targetCarRow.descId})` : "SELECTED CAR"}
-                </span>
-                <span className="text-[10px] font-mono text-zinc-400">
-                  Select a car in Garage above, then click any kit to install + sync cleanly
-                </span>
-              </div>
-              {targetCarBodyKits.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                  {targetCarBodyKits.map((kit) => (
-                    <button
-                      key={kit.id}
-                      type="button"
-                      disabled={anyPending}
-                      onClick={() => handleApplyBodyKit(kit.id)}
-                      className="p-3 rounded-xl bg-zinc-900/90 hover:bg-amber-500/20 border border-zinc-700 hover:border-amber-400 text-left transition-all cursor-pointer disabled:opacity-40 space-y-1"
-                    >
-                      <div className="text-xs font-gaming font-bold text-white truncate">{kit.label}</div>
-                      <div className="text-[10px] font-mono text-amber-300/90 truncate">{kit.id}</div>
-                      <div className="text-[9px] font-mono text-zinc-400">Click to Install &amp; Sync 1-by-1</div>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-xs font-mono text-zinc-400 py-1">
-                  Click &quot;REFRESH GARAGE&quot; above and select any car to browse its exact verified Body Kits and install them one by one!
-                </div>
-              )}
-              {results.apply_body_kit && (
-                <div className={`flex items-center gap-2 text-xs font-mono p-2.5 rounded-xl border ${results.apply_body_kit.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
-                  {results.apply_body_kit.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-                  <span>{results.apply_body_kit.msg}</span>
-                </div>
-              )}
-            </div>
-
-            {results.unlock_customization_all && (
-              <div className={`flex items-center gap-2 text-xs font-mono p-3 rounded-2xl border ${results.unlock_customization_all.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
-                {results.unlock_customization_all.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-                <span>{results.unlock_customization_all.msg}</span>
               </div>
             )}
           </div>
@@ -7183,10 +6899,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <p className="text-[10px] font-chakra text-red-300/80">Active Token Probe · Restriction Test</p>
                 </div>
               </div>
-              <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase ${profile?.isBanned || banCheckResult?.isBanned
+              <span className={`text-[9px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase ${
+                profile?.isBanned || banCheckResult?.isBanned
                   ? "bg-red-500/20 text-red-300 border-red-500/40 animate-pulse"
                   : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                }`}>
+              }`}>
                 {profile?.isBanned || banCheckResult?.isBanned ? "🚨 BANNED" : "🛡️ ACTIVE / CLEAN"}
               </span>
             </div>
@@ -7221,10 +6938,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               <motion.div
                 initial={{ opacity: 0, scale: 0.98 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className={`p-4 rounded-2xl border-2 text-xs font-chakra space-y-2.5 shadow-2xl ${banCheckResult.isBanned
+                className={`p-4 rounded-2xl border-2 text-xs font-chakra space-y-2.5 shadow-2xl ${
+                  banCheckResult.isBanned
                     ? "bg-zinc-950 border-red-500 text-white shadow-[0_0_30px_rgba(239,68,68,0.45)] ring-1 ring-red-500/50"
                     : "bg-zinc-950 border-emerald-400 text-white shadow-[0_0_30px_rgba(52,211,153,0.35)] ring-1 ring-emerald-500/50"
-                  }`}
+                }`}
               >
                 <div className="flex items-center justify-between font-bold pb-2 border-b border-zinc-800">
                   <span className="flex items-center gap-2 text-sm uppercase font-gaming tracking-wide">
@@ -7298,14 +7016,16 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       {/* High-Visibility Ban Check Popup Modal */}
       {banModalOpen && banCheckResult && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
-          <div className={`cyber-card rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-[0_0_60px_rgba(0,0,0,0.95)] border-2 space-y-5 ${banCheckResult.isBanned
+          <div className={`cyber-card rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-[0_0_60px_rgba(0,0,0,0.95)] border-2 space-y-5 ${
+            banCheckResult.isBanned
               ? "border-red-500 shadow-[0_0_45px_rgba(239,68,68,0.5)] bg-zinc-950"
               : "border-emerald-400 shadow-[0_0_45px_rgba(52,211,153,0.45)] bg-zinc-950"
-            }`}>
+          }`}>
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
               <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center border ${banCheckResult.isBanned ? "bg-red-500/20 border-red-500/50 text-red-400" : "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
-                  }`}>
+                <div className={`w-10 h-10 rounded-2xl flex items-center justify-center border ${
+                  banCheckResult.isBanned ? "bg-red-500/20 border-red-500/50 text-red-400" : "bg-emerald-500/20 border-emerald-500/50 text-emerald-400"
+                }`}>
                   {banCheckResult.isBanned ? <ShieldAlert className="w-6 h-6 animate-pulse" /> : <ShieldCheck className="w-6 h-6 text-emerald-400" />}
                 </div>
                 <div>
@@ -7325,10 +7045,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
 
             {/* Status Banner */}
-            <div className={`p-4 rounded-2xl border-2 flex items-center justify-between gap-3 ${banCheckResult.isBanned
+            <div className={`p-4 rounded-2xl border-2 flex items-center justify-between gap-3 ${
+              banCheckResult.isBanned
                 ? "bg-red-600/20 border-red-500 text-white shadow-[0_0_20px_rgba(239,68,68,0.3)]"
                 : "bg-emerald-600/20 border-emerald-400 text-white shadow-[0_0_20px_rgba(52,211,153,0.3)]"
-              }`}>
+            }`}>
               <div className="flex items-center gap-2.5">
                 <span className="text-2xl">{banCheckResult.isBanned ? "🚨" : "🛡️"}</span>
                 <div>
@@ -7340,8 +7061,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   </div>
                 </div>
               </div>
-              <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${banCheckResult.isBanned ? "bg-red-600 text-white border-red-400" : "bg-emerald-500 text-black border-emerald-300"
-                }`}>
+              <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border ${
+                banCheckResult.isBanned ? "bg-red-600 text-white border-red-400" : "bg-emerald-500 text-black border-emerald-300"
+              }`}>
                 {banCheckResult.statusText || (banCheckResult.isBanned ? "BANNED" : "CLEAN")}
               </span>
             </div>
@@ -7444,7 +7166,7 @@ export default function InjectSite({ adminOverrideToken, hideHeader }: { adminOv
       } else {
         localStorage.removeItem("connectedCarXSession");
       }
-    } catch { }
+    } catch {}
   };
 
   const userToken = adminOverrideToken || token || "";
@@ -7499,10 +7221,11 @@ export default function InjectSite({ adminOverrideToken, hideHeader }: { adminOv
 
         <div className="mb-4">
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-            <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-chakra font-bold border transition-all ${session
+            <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-chakra font-bold border transition-all ${
+              session
                 ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
                 : "bg-zinc-900/80 border-zinc-800 text-zinc-500"
-              }`}>
+            }`}>
               <div className={`w-2 h-2 rounded-full ${session ? "bg-emerald-400 animate-pulse" : "bg-zinc-600"}`} />
               {session ? `DRIVER LINKED: ${session.email}` : "DRIVER DISCONNECTED // AWAITING TELEMETRY"}
             </div>
