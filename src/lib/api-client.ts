@@ -76,6 +76,7 @@ export function getGetStringsQueryKey() { return ["/api/admin/strings"]; }
 export function getGetCarsQueryKey() { return ["/api/cars"]; }
 export function getGetCustomCarsQueryKey() { return ["/api/cars/custom"]; }
 export function getGetExtremeCarsQueryKey() { return ["/api/cars/extreme"]; }
+export function getGetTuningCatalogQueryKey() { return ["/api/cars/tuning-catalog"]; }
 
 export function useVerifyKey(options?: any) {
   return useMutation({
@@ -241,6 +242,14 @@ export function useGetExtremeCars(params?: any, options?: any) {
   return useQuery({
     queryKey: getGetExtremeCarsQueryKey(),
     queryFn: () => fetchApi("/api/cars/extreme"),
+    ...(options?.query || {}),
+  });
+}
+
+export function useGetTuningCatalog(params?: any, options?: any) {
+  return useQuery({
+    queryKey: getGetTuningCatalogQueryKey(),
+    queryFn: () => fetchApi("/api/cars/tuning-catalog"),
     ...(options?.query || {}),
   });
 }

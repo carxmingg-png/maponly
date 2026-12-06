@@ -23,6 +23,8 @@ import {
   getGetCustomCarsQueryKey,
   useGetExtremeCars,
   getGetExtremeCarsQueryKey,
+  useGetTuningCatalog,
+  getGetTuningCatalogQueryKey,
   useCheckBan,
 } from "@/lib/api-client";
 import { CurrencyInputPreset, CarsInjectInputMode } from "@/lib/api-client";
@@ -32,7 +34,8 @@ import {
   LogOut, DollarSign, Map, Car, Star, Zap, Trophy,
   User, UserPlus, Eye, EyeOff, RefreshCw, CheckCircle2, AlertCircle, Users,
   Trash2, ShieldAlert, ShieldCheck, Copy, Check, Bookmark, Wrench,
-  Flame, Layers, Sparkles, PackageCheck, Gift, Smile, ShoppingBag, Fuel, AlertTriangle
+  Flame, Layers, Sparkles, PackageCheck, Gift, Smile, ShoppingBag, Fuel, AlertTriangle,
+  Gauge, Sliders, Cog, Award
 } from "lucide-react";
 
 interface CarXSession {
@@ -66,7 +69,21 @@ interface ProfileStats {
   avatars_count?: number;
   frames_count?: number;
   banners_count?: number;
-  cars_list?: Array<{ id: string; descId: string; mileage?: number; rating?: number }>;
+  cars_list?: Array<{
+    id: string;
+    descId: string;
+    mileage?: number;
+    rating?: number;
+    engineId?: string;
+    drivetrain?: string;
+    tireSet?: string;
+    upgradedCount?: number;
+    hasSelfTune?: boolean;
+  }>;
+  favorite_achievements?: string[];
+  fast_travel_usage_count?: number;
+  ad_reward_cooldowns_count?: number;
+  vip_subscription_active?: boolean;
 }
 
 function StatBadge({ label, value, icon, accent, extraBtn }: { label: string; value: string | number; icon: string; accent?: string; extraBtn?: React.ReactNode }) {
@@ -958,7 +975,27 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const [results, setResults] = useState<Record<string, { ok: boolean; msg: string }>>({});
 
-  const [activeTier, setActiveTier] = useState<"normal" | "special" | "extreme" | "elite" | "overdrive">("normal");
+  const [activeTier, setActiveTier] = useState<"normal" | "special" | "extreme" | "elite" | "overdrive" | "tuning">("normal");
+
+  // ── Pro Dyno Tuning Studio & Dump Utilities State ─────────────────────────
+  const [tuneTargetCarId, setTuneTargetCarId] = useState<string>("__CURRENT__");
+  const [tuneEngineCat, setTuneEngineCat] = useState<string>("all");
+  const [tuneEngineSearch, setTuneEngineSearch] = useState<string>("");
+  const [selectedEngineId, setSelectedEngineId] = useState<string>("");
+  const [selectedUpgradeCats, setSelectedUpgradeCats] = useState<string[]>(["engine", "body", "transmission", "suspension", "wheels"]);
+  const [selectedDrivetrain, setSelectedDrivetrain] = useState<string>("");
+  const [selectedTireSet, setSelectedTireSet] = useState<string>("");
+  const [selectedSelfTune, setSelectedSelfTune] = useState<"drifting" | "racing" | "balanced" | "">("drifting");
+  const [autoUpgradeForSelfTune, setAutoUpgradeForSelfTune] = useState<boolean>(true);
+  const [overclockTankInTune, setOverclockTankInTune] = useState<boolean>(true);
+
+  const [cardNickname, setCardNickname] = useState<string>("");
+  const [cardAvatar, setCardAvatar] = useState<string>("avatar_18");
+  const [cardBanner, setCardBanner] = useState<string>("banner_18");
+  const [cardFrame, setCardFrame] = useState<string>("frame_18");
+  const [cardAchievement, setCardAchievement] = useState<string>("achievement_leaderboard_rang_10");
+  const [customVinylCategories, setCustomVinylCategories] = useState<string>("");
+  const [vipDays, setVipDays] = useState<string>("365");
 
   const [fleetModalOpen, setFleetModalOpen] = useState(false);
   const [fleetSearch, setFleetSearch] = useState("");
@@ -1087,7 +1124,15 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             frames_count: d.stats.frames_count !== undefined ? d.stats.frames_count : 0,
             banners_count: d.stats.banners_count !== undefined ? d.stats.banners_count : 0,
             cars_list: d.stats.cars_list || [],
+            favorite_achievements: d.stats.favorite_achievements || [],
+            fast_travel_usage_count: d.stats.fast_travel_usage_count || 0,
+            ad_reward_cooldowns_count: d.stats.ad_reward_cooldowns_count || 0,
+            vip_subscription_active: !!d.stats.vip_subscription_active,
           });
+          if (d.stats.name && !cardNickname) setCardNickname(String(d.stats.name));
+          if (d.stats.avatar) setCardAvatar(String(d.stats.avatar));
+          if (d.stats.banner) setCardBanner(String(d.stats.banner));
+          if (d.stats.frame) setCardFrame(String(d.stats.frame));
           if (isBannedAcc) {
             toast({
               title: "🚨 Ban Detected!",
@@ -1253,6 +1298,10 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             current_car: d.stats.current_car || p.current_car,
             current_car_id: d.stats.current_car_id || p.current_car_id,
             cars_list: d.stats.cars_list || p.cars_list,
+            favorite_achievements: d.stats.favorite_achievements || p.favorite_achievements,
+            fast_travel_usage_count: d.stats.fast_travel_usage_count !== undefined ? d.stats.fast_travel_usage_count : p.fast_travel_usage_count,
+            ad_reward_cooldowns_count: d.stats.ad_reward_cooldowns_count !== undefined ? d.stats.ad_reward_cooldowns_count : p.ad_reward_cooldowns_count,
+            vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
         fetchProfile();
@@ -1276,6 +1325,10 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             current_car: d.stats.current_car || p.current_car,
             current_car_id: d.stats.current_car_id || p.current_car_id,
             cars_list: d.stats.cars_list || p.cars_list,
+            favorite_achievements: d.stats.favorite_achievements || p.favorite_achievements,
+            fast_travel_usage_count: d.stats.fast_travel_usage_count !== undefined ? d.stats.fast_travel_usage_count : p.fast_travel_usage_count,
+            ad_reward_cooldowns_count: d.stats.ad_reward_cooldowns_count !== undefined ? d.stats.ad_reward_cooldowns_count : p.ad_reward_cooldowns_count,
+            vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
         fetchProfile();
@@ -1304,7 +1357,14 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             current_car: d.stats.current_car || p.current_car,
             current_car_id: d.stats.current_car_id || p.current_car_id,
             cars_list: d.stats.cars_list || p.cars_list,
+            favorite_achievements: d.stats.favorite_achievements || p.favorite_achievements,
+            fast_travel_usage_count: d.stats.fast_travel_usage_count !== undefined ? d.stats.fast_travel_usage_count : p.fast_travel_usage_count,
+            ad_reward_cooldowns_count: d.stats.ad_reward_cooldowns_count !== undefined ? d.stats.ad_reward_cooldowns_count : p.ad_reward_cooldowns_count,
+            vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
+        }
+        if (["tune_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
+          toast({ title: "NRE Sync Complete!", description: d.message || "Operation synced cleanly." });
         }
         fetchProfile();
       },
@@ -1922,6 +1982,151 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
         service_type: "inject_syndicate_vault",
+        userToken
+      }
+    });
+  };
+
+  // ── Tuning Studio & Dump Utilities Catalog + Handlers ─────────────────────
+  const tuningCatalogQuery = useGetTuningCatalog({ query: { queryKey: getGetTuningCatalogQueryKey(), enabled: true } });
+  const catalogEngines = (tuningCatalogQuery.data?.engines || []) as Array<{
+    id: string;
+    label: string;
+    category: string;
+    sourceCar: string;
+    partsCount: number;
+  }>;
+  const catalogTireSets = (tuningCatalogQuery.data?.tireSets || [
+    { id: "wheel_tires_set_0", label: "Street Compound", desc: "Balanced street durability" },
+    { id: "wheel_tires_set_1", label: "Sport Compound", desc: "Responsive street grip" },
+    { id: "wheel_tires_set_2", label: "Sport+ Drift", desc: "Smooth predictable drift transitions" },
+    { id: "wheel_tires_set_3", label: "Racing Semi-Slick", desc: "High cornering grip & launch bite" },
+    { id: "wheel_tires_set_4", label: "Pro Racing / Drag", desc: "Maximum mechanical grip" },
+  ]) as Array<{ id: string; label: string; desc: string }>;
+  const catalogAchievements = (tuningCatalogQuery.data?.achievements || [
+    { id: "statistic_cars_count", label: "Car Collector" },
+    { id: "achievement_leaderboard_rang_10", label: "Top 10 World Leaderboard" },
+    { id: "achievement_leaderboard_rang_50", label: "Top 50 Leaderboard" },
+    { id: "statistic_club_elite_races_compeleted", label: "Club Elite Races" },
+    { id: "statistic_duel_won", label: "Duel Champion" },
+    { id: "statistic_car_published", label: "Car Market Creator" },
+    { id: "statistic_livery_published", label: "Livery Artist" },
+  ]) as Array<{ id: string; label: string }>;
+
+  const filteredCatalogEngines = catalogEngines.filter(e => {
+    const matchCat = tuneEngineCat === "all" || e.category === tuneEngineCat;
+    const matchSearch = !tuneEngineSearch.trim() ||
+      e.label.toLowerCase().includes(tuneEngineSearch.toLowerCase()) ||
+      e.id.toLowerCase().includes(tuneEngineSearch.toLowerCase()) ||
+      e.sourceCar.toLowerCase().includes(tuneEngineSearch.toLowerCase());
+    return matchCat && matchSearch;
+  });
+
+  const toggleUpgradeCategory = (cat: string) => {
+    setSelectedUpgradeCats(prev =>
+      prev.includes(cat) ? prev.filter(c => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const runTuneStudio = (overrides?: {
+    engineId?: string;
+    upgradeCategories?: string[];
+    drivetrain?: string;
+    tireSet?: string;
+    selfTune?: "drifting" | "racing" | "balanced" | "";
+    autoUpgradeForSelfTune?: boolean;
+    overclockTank?: boolean;
+  }) => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "tune_studio",
+        targetCarId: tuneTargetCarId,
+        engineId: overrides?.engineId !== undefined ? overrides.engineId : (selectedEngineId || undefined),
+        upgradeCategories: overrides?.upgradeCategories !== undefined ? overrides.upgradeCategories : selectedUpgradeCats,
+        drivetrain: overrides?.drivetrain !== undefined ? overrides.drivetrain : (selectedDrivetrain || undefined),
+        tireSet: overrides?.tireSet !== undefined ? overrides.tireSet : (selectedTireSet || undefined),
+        selfTune: overrides?.selfTune !== undefined ? overrides.selfTune : (selectedSelfTune || undefined),
+        autoUpgradeForSelfTune: overrides?.autoUpgradeForSelfTune ?? autoUpgradeForSelfTune,
+        overclockTank: overrides?.overclockTank ?? overclockTankInTune,
+        userToken
+      }
+    });
+  };
+
+  const handleResetFastTravelAds = () => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "reset_fast_travel_ads",
+        userToken
+      }
+    });
+  };
+
+  const handleCustomizeProfileCard = () => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "customize_profile_card",
+        nickname: cardNickname,
+        avatar: cardAvatar,
+        banner: cardBanner,
+        frame: cardFrame,
+        favoriteAchievement: cardAchievement,
+        userToken
+      }
+    });
+  };
+
+  const handleUnlockVinylPacksCustom = () => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "unlock_vinyl_packs_custom",
+        targetCarId: tuneTargetCarId,
+        customCategories: customVinylCategories,
+        userToken
+      }
+    });
+  };
+
+  const handleInjectVipSubscription = () => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "inject_vip_subscription",
+        days: Number(vipDays) || 365,
         userToken
       }
     });
@@ -2545,7 +2750,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             type="button"
             data-testid="tab-overdrive-tier"
             onClick={() => setActiveTier("overdrive")}
-            className={`col-span-2 sm:col-span-1 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-row items-center justify-center gap-2 whitespace-nowrap ${
+            className={`px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 whitespace-nowrap ${
               activeTier === "overdrive"
                 ? "bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-black font-black shadow-[0_0_25px_rgba(245,158,11,0.6)] border border-amber-300 animate-pulse"
                 : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
@@ -2553,6 +2758,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           >
             <span>☣️ OVERDRIVE</span>
             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/50 font-bold">⚠️ HAS FLAWS</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="tab-tuning-studio"
+            onClick={() => setActiveTier("tuning")}
+            className={`col-span-2 sm:col-span-1 px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-gaming font-bold tracking-wider uppercase transition-all cursor-pointer flex flex-row items-center justify-center gap-2 whitespace-nowrap ${
+              activeTier === "tuning"
+                ? "bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 text-black font-black shadow-[0_0_28px_rgba(56,189,248,0.65)] border border-sky-200"
+                : "text-zinc-300 hover:text-white hover:bg-sky-500/15 border border-sky-500/25"
+            }`}
+          >
+            <span>🔧 TUNING STUDIO</span>
+            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/60 text-sky-300 border border-sky-400/40 font-bold">DYNO + SELF-TUNE</span>
           </button>
         </div>
       </div>
@@ -5548,6 +5767,641 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_syndicate_vault.ok ? "text-emerald-400" : "text-red-400"}`}>
                     {results.inject_syndicate_vault.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
                     {results.inject_syndicate_vault.msg}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── TUNING STUDIO & PROFILE LAB TIER SECTION ── */}
+      {activeTier === "tuning" && (
+        <div className="space-y-4">
+          {/* Tuning Studio Hero Banner */}
+          <div className="cyber-card rounded-3xl p-5 sm:p-6 border-2 border-sky-400/50 bg-gradient-to-br from-sky-950/40 via-zinc-950 to-emerald-950/35 shadow-[0_0_40px_rgba(56,189,248,0.22)] space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-sky-500/30">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-sky-300 shadow-[0_0_18px_rgba(56,189,248,0.35)]">
+                  <Gauge className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-gaming font-black text-white tracking-wider uppercase flex flex-wrap items-center gap-2">
+                    <span>PRO DYNO & SELF-TUNING STUDIO</span>
+                    <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-sky-500/25 text-sky-300 border border-sky-400/40 font-bold uppercase">
+                      {catalogEngines.length || 103} ENGINES · 3 AUTO-TUNES · NRE-SAFE
+                    </span>
+                  </h3>
+                  <p className="text-xs font-chakra text-sky-200/75">
+                    Swap Engines · Upgrade Individual Categories · Select Tire Compounds · Axiom Auto-Tune (Drifting / Racing / Balanced)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={fetchProfile}
+                disabled={loadingProfile}
+                className="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 text-[11px] font-mono font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingProfile ? "animate-spin" : ""}`} />
+                REFRESH GARAGE ({profile?.cars_list?.length || profile?.cars || 0})
+              </button>
+            </div>
+
+            {/* Target Car Picker */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] font-gaming font-bold text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <Car className="w-3.5 h-3.5" /> 1. SELECT TARGET CAR(S) TO BUILD & TUNE
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTuneTargetCarId("__CURRENT__")}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer ${
+                      tuneTargetCarId === "__CURRENT__"
+                        ? "bg-sky-500 text-black border-sky-300 shadow-[0_0_15px_rgba(56,189,248,0.45)]"
+                        : "bg-zinc-900/80 text-zinc-300 border-zinc-700 hover:border-sky-400/50"
+                    }`}
+                  >
+                    🎯 Active Car ({profile?.current_car || "Auto"})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTuneTargetCarId("__ALL__")}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer ${
+                      tuneTargetCarId === "__ALL__"
+                        ? "bg-emerald-500 text-black border-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.45)]"
+                        : "bg-zinc-900/80 text-zinc-300 border-zinc-700 hover:border-emerald-400/50"
+                    }`}
+                  >
+                    🌐 Entire Garage ({profile?.cars_list?.length || 0} Cars)
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Garage Car Inspector Cards */}
+              {profile?.cars_list && profile.cars_list.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 max-h-48 overflow-y-auto pr-1">
+                  {profile.cars_list.map((c) => {
+                    const isSelected = tuneTargetCarId === String(c.id);
+                    const isCurrent = String(c.id) === String(profile.current_car_id || "");
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setTuneTargetCarId(String(c.id))}
+                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
+                          isSelected
+                            ? "bg-sky-500/20 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.3)]"
+                            : "bg-zinc-900/70 border-zinc-800 hover:border-zinc-600"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-gaming font-bold text-white truncate uppercase">
+                            {c.descId}
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {isCurrent && (
+                              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                                ACTIVE
+                              </span>
+                            )}
+                            {c.hasSelfTune && (
+                              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                                TUNED
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-[10px] font-mono text-zinc-400 truncate">
+                          Eng: <span className="text-sky-300">{c.engineId ? c.engineId.replace(/^engine_/, "") : "stock"}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[9px] font-mono text-zinc-500">
+                          <span>{c.drivetrain ? c.drivetrain.replace("transmission_gear_drive_", "").replace("_stock", "").toUpperCase() : "STOCK"}</span>
+                          <span>{c.tireSet ? c.tireSet.replace("wheel_tires_set_", "Tire S") : "Stock Tire"} · {c.upgradedCount || 0} parts</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-3 rounded-2xl bg-black/50 border border-zinc-800 text-xs font-mono text-zinc-400">
+                  Tip: Click "REFRESH GARAGE" to inspect every individual car in your account, or leave 🎯 Active Car selected.
+                </div>
+              )}
+            </div>
+
+            {/* Axiom Master Action Bar */}
+            <div className="pt-2 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between border-t border-sky-500/25">
+              <div className="text-[11px] font-mono text-zinc-300 space-y-0.5">
+                <div>
+                  Target: <span className="text-sky-300 font-bold">{tuneTargetCarId === "__CURRENT__" ? "Active Car" : tuneTargetCarId === "__ALL__" ? "ALL Garage Cars" : `Car #${tuneTargetCarId}`}</span>
+                  {" · "}Engine: <span className="text-amber-300 font-bold">{selectedEngineId ? selectedEngineId.replace(/^engine_/, "").toUpperCase() : "Keep Current"}</span>
+                  {" · "}Self-Tune: <span className="text-emerald-300 font-bold">{selectedSelfTune ? selectedSelfTune.toUpperCase() : "None"}</span>
+                </div>
+                <div className="text-zinc-500 text-[10px]">
+                  Categories ({selectedUpgradeCats.length}): {selectedUpgradeCats.join(", ") || "None"}
+                  {selectedTireSet ? ` · Tire: ${selectedTireSet}` : ""}
+                  {selectedDrivetrain ? ` · Drive: ${selectedDrivetrain.toUpperCase()}` : ""}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => runTuneStudio()}
+                disabled={anyPending}
+                className="px-6 py-3.5 rounded-2xl font-gaming font-black text-xs sm:text-sm tracking-wider uppercase bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400 hover:from-sky-400 hover:to-emerald-300 text-black disabled:opacity-40 transition-all shadow-[0_0_25px_rgba(56,189,248,0.45)] cursor-pointer shrink-0"
+              >
+                {injectCustomPerk.isPending ? (
+                  <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> SYNCING DYNO BUILD...</span>
+                ) : "🚀 APPLY COMPLETE CUSTOM DYNO BUILD"}
+              </button>
+            </div>
+            {results.tune_studio && (
+              <div className={`flex items-center gap-2 text-xs font-mono p-3 rounded-2xl border ${results.tune_studio.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
+                {results.tune_studio.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                <span>{results.tune_studio.msg}</span>
+              </div>
+            )}
+          </div>
+
+          {/* 3-Column Modular Car Tuning Studio */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* Column 1: AXIOM SELF-TUNING (Drifting / Racing / Balanced) */}
+            <div className="cyber-card rounded-3xl p-5 space-y-4 border border-emerald-500/35 bg-gradient-to-b from-emerald-950/20 to-zinc-950 flex flex-col justify-between">
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                      <Sliders className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">AXIOM SELF-TUNING DYNO</h4>
+                      <p className="text-[10px] font-chakra text-emerald-300/80">Physics stat_tunes calibrated like a pro mechanic</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {[
+                    {
+                      id: "drifting" as const,
+                      title: "🔥 DRIFTING PRO TUNE",
+                      badge: "ANGLE + LOCK",
+                      color: "border-orange-500/60 bg-orange-500/15 text-orange-200",
+                      specs: "+12.5° Lock · Ackermann 50 · -5°/+2° Camber · 100% Diff Lock · Soft Rear / High Front Tire PSI · Short Gears"
+                    },
+                    {
+                      id: "racing" as const,
+                      title: "🏁 RACING TIME-ATTACK",
+                      badge: "GRIP + AERO",
+                      color: "border-sky-500/60 bg-sky-500/15 text-sky-200",
+                      specs: "+3 F/R Aero Downforce · Low CG · 4000Nm Brakes · -2°/-1° Track Camber · Long High-Speed Gears · Max ECU"
+                    },
+                    {
+                      id: "balanced" as const,
+                      title: "⚖️ BALANCED STREET",
+                      badge: "DAILY + CLUB",
+                      color: "border-emerald-500/60 bg-emerald-500/15 text-emerald-200",
+                      specs: "Smooth Midrange ECU · 60%/30% Street Diff · +10° Quick Steering · Even Track Tire PSI · Crisp Club Cornering"
+                    },
+                  ].map((mode) => {
+                    const active = selectedSelfTune === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setSelectedSelfTune(active ? "" : mode.id)}
+                        className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${
+                          active ? `${mode.color} shadow-[0_0_20px_rgba(16,185,129,0.2)]` : "bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-600"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-gaming font-bold">{mode.title}</span>
+                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/50 border border-white/10">{mode.badge}</span>
+                        </div>
+                        <p className="text-[10px] font-mono opacity-80 leading-relaxed">{mode.specs}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Auto-upgrade toggle + Tire & Drivetrain */}
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 cursor-pointer">
+                  <span className="text-[11px] font-chakra text-zinc-300">Auto-upgrade required parts to Pro/S5 so all sliders unlock</span>
+                  <input
+                    type="checkbox"
+                    checked={autoUpgradeForSelfTune}
+                    onChange={(e) => setAutoUpgradeForSelfTune(e.target.checked)}
+                    className="accent-emerald-400 w-4 h-4 cursor-pointer"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Tire Compound</label>
+                    <select
+                      value={selectedTireSet}
+                      onChange={(e) => setSelectedTireSet(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                    >
+                      <option value="">Keep Existing Tire</option>
+                      {catalogTireSets.map(t => (
+                        <option key={t.id} value={t.id}>{t.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Drivetrain Swap</label>
+                    <select
+                      value={selectedDrivetrain}
+                      onChange={(e) => setSelectedDrivetrain(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                    >
+                      <option value="">Keep Drivetrain</option>
+                      <option value="rwd">RWD (Drift / Rear)</option>
+                      <option value="awd">AWD (Track Grip)</option>
+                      <option value="fwd">FWD (Front Drive)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={anyPending || !selectedSelfTune}
+                onClick={() => runTuneStudio({
+                  engineId: "",
+                  upgradeCategories: [],
+                  selfTune: selectedSelfTune,
+                  tireSet: selectedTireSet || (selectedSelfTune === "drifting" ? "wheel_tires_set_2" : selectedSelfTune === "racing" ? "wheel_tires_set_4" : "wheel_tires_set_3"),
+                  drivetrain: selectedDrivetrain || undefined,
+                })}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+              >
+                🎛️ RUN AXIOM SELF-TUNE ONLY ({selectedSelfTune ? selectedSelfTune.toUpperCase() : "PICK MODE"})
+              </button>
+            </div>
+
+            {/* Column 2: ENGINE SWAP STUDIO (103 Verified Engines by Category) */}
+            <div className="cyber-card rounded-3xl p-5 space-y-3.5 border border-amber-500/35 bg-gradient-to-b from-amber-950/20 to-zinc-950 flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                      <Cog className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">ENGINE SWAP STUDIO</h4>
+                      <p className="text-[10px] font-chakra text-amber-300/80">{catalogEngines.length} Authentic Donor Engine Stacks</p>
+                    </div>
+                  </div>
+                  {selectedEngineId && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEngineId("")}
+                      className="text-[10px] font-mono text-zinc-400 hover:text-white underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {/* Engine Category Pills */}
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { k: "all", l: "ALL" },
+                    { k: "jdm", l: "🇯🇵 JDM" },
+                    { k: "euro", l: "🇩🇪 EURO" },
+                    { k: "muscle", l: "🇺🇸 V8/MUSCLE" },
+                    { k: "supercar", l: "🏎️ SUPER" },
+                    { k: "other", l: "📦 OTHER" },
+                  ].map(cat => (
+                    <button
+                      key={cat.k}
+                      type="button"
+                      onClick={() => setTuneEngineCat(cat.k)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border cursor-pointer transition-all ${
+                        tuneEngineCat === cat.k
+                          ? "bg-amber-500 text-black border-amber-300"
+                          : "bg-zinc-900 text-zinc-400 border-zinc-800 hover:text-white"
+                      }`}
+                    >
+                      {cat.l}
+                    </button>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  value={tuneEngineSearch}
+                  onChange={(e) => setTuneEngineSearch(e.target.value)}
+                  placeholder="Search engine (e.g. 2jz, m5, r35, aventador)..."
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white placeholder:text-zinc-500"
+                />
+
+                {/* Engine Picker List */}
+                <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+                  {filteredCatalogEngines.map(eng => {
+                    const active = selectedEngineId === eng.id;
+                    return (
+                      <button
+                        key={eng.id}
+                        type="button"
+                        onClick={() => setSelectedEngineId(active ? "" : eng.id)}
+                        className={`w-full px-3 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          active
+                            ? "bg-amber-500/20 border-amber-400 text-white shadow-[0_0_12px_rgba(245,158,11,0.3)]"
+                            : "bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-600"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-gaming font-bold truncate">{eng.label}</div>
+                          <div className="text-[9px] font-mono text-zinc-400 truncate">From: {eng.sourceCar} · {eng.id}</div>
+                        </div>
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/50 text-amber-300 border border-amber-500/30 shrink-0">
+                          {eng.partsCount} upgrades
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={anyPending || !selectedEngineId}
+                onClick={() => runTuneStudio({ engineId: selectedEngineId, upgradeCategories: [], selfTune: "" })}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+              >
+                🔧 SWAP ENGINE NOW ({selectedEngineId ? selectedEngineId.replace(/^engine_/, "").toUpperCase() : "SELECT ENGINE"})
+              </button>
+            </div>
+
+            {/* Column 3: PART UPGRADE CATEGORIES */}
+            <div className="cyber-card rounded-3xl p-5 space-y-3.5 border border-purple-500/35 bg-gradient-to-b from-purple-950/20 to-zinc-950 flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-purple-500/15 border border-purple-500/40 flex items-center justify-center text-purple-400">
+                      <Layers className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">UPGRADE CATEGORIES</h4>
+                      <p className="text-[10px] font-chakra text-purple-300/80">Max Verified Stage Parts Without Wiping Paint</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {[
+                    { id: "engine", title: "⚡ Engine Internals", desc: "Block S4 · Cams S9 · Head S8 · ECU S9 · Intake S7 · Turbo S4 · Nitro S2" },
+                    { id: "body", title: "🪶 Body & Aero", desc: "Weight Reduction S5 · Front & Rear Aero S5 · Fuel Tank S5" },
+                    { id: "transmission", title: "⚙️ Transmission & Diff", desc: "Sequential Gearbox S5 · Clutch S5 · 2-Way Clutch LSD" },
+                    { id: "suspension", title: "🔩 Suspension & Brakes", desc: "Springs/Shocks/Arms/Stabs S5 · Racing Brakes S4" },
+                    { id: "wheels", title: "🛞 Wheels, Spacers & Tires", desc: "Wide Spacers S9 · High-Grip Tyres S14 · Selected Compound" },
+                  ].map(cat => {
+                    const checked = selectedUpgradeCats.includes(cat.id);
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => toggleUpgradeCategory(cat.id)}
+                        className={`w-full p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                          checked ? "bg-purple-500/15 border-purple-400 text-white" : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:border-zinc-600"
+                        }`}
+                      >
+                        <div className={`w-4 h-4 mt-0.5 rounded flex items-center justify-center border text-[10px] shrink-0 ${
+                          checked ? "bg-purple-500 border-purple-300 text-black font-bold" : "border-zinc-600"
+                        }`}>
+                          {checked ? "✓" : ""}
+                        </div>
+                        <div>
+                          <div className="text-[11px] font-gaming font-bold">{cat.title}</div>
+                          <div className="text-[9px] font-mono opacity-80">{cat.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+
+                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900/70 border border-zinc-800 cursor-pointer">
+                    <span className="text-[11px] font-chakra text-zinc-300">Refill 100L Gas & Nitro + Zero Engine Wear</span>
+                    <input
+                      type="checkbox"
+                      checked={overclockTankInTune}
+                      onChange={(e) => setOverclockTankInTune(e.target.checked)}
+                      className="accent-purple-400 w-4 h-4 cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={anyPending || selectedUpgradeCats.length === 0}
+                onClick={() => runTuneStudio({ engineId: "", selfTune: "" })}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+              >
+                ⬆️ UPGRADE SELECTED CATEGORIES ({selectedUpgradeCats.length})
+              </button>
+            </div>
+          </div>
+
+          {/* Profile Utilities & Dump Features Grid (#9, #10, #7, #4, #1) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* #10 Profile Card Customizer */}
+            <div className="cyber-card rounded-3xl p-5 space-y-3.5 border border-cyan-500/35 flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+                      <Award className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">PROFILE CARD CUSTOMIZER (#10)</h4>
+                      <p className="text-[10px] font-chakra text-cyan-300/80">Nickname · Avatar · Banner · Frame · Pinned Badge</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Nickname</label>
+                    <input
+                      type="text"
+                      value={cardNickname}
+                      onChange={(e) => setCardNickname(e.target.value)}
+                      placeholder={profile?.name || "Player Nickname"}
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Pinned Achievement</label>
+                    <select
+                      value={cardAchievement}
+                      onChange={(e) => setCardAchievement(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white"
+                    >
+                      {catalogAchievements.map(a => (
+                        <option key={a.id} value={a.id}>{a.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Avatar</label>
+                    <select
+                      value={cardAvatar}
+                      onChange={(e) => setCardAvatar(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white"
+                    >
+                      <option value="avatar_default">avatar_default</option>
+                      {Array.from({ length: 18 }, (_, i) => `avatar_${i + 1}`).map(v => (
+                        <option key={v} value={v}>{v}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Banner</label>
+                    <select
+                      value={cardBanner}
+                      onChange={(e) => setCardBanner(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white"
+                    >
+                      <option value="banner_default">banner_default</option>
+                      {Array.from({ length: 18 }, (_, i) => `banner_${i + 1}`).map(v => (
+                        <option key={v} value={v}>{v}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Profile Frame</label>
+                    <select
+                      value={cardFrame}
+                      onChange={(e) => setCardFrame(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white"
+                    >
+                      <option value="frame_default">frame_default</option>
+                      {Array.from({ length: 18 }, (_, i) => `frame_${i + 1}`).map(v => (
+                        <option key={v} value={v}>{v}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-zinc-800">
+                <button
+                  type="button"
+                  disabled={anyPending}
+                  onClick={handleCustomizeProfileCard}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                >
+                  🪪 SAVE & SYNC PROFILE CARD
+                </button>
+                {results.customize_profile_card && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.customize_profile_card.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.customize_profile_card.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    {results.customize_profile_card.msg}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column Stack: #9 Fast Travel/Ad Reset + #7 Vinyls + #4 VIP Experimental + #1 Note */}
+            <div className="space-y-4">
+              {/* #9 Fast Travel & Ad-Reward Cooldown Reset */}
+              <div className="cyber-card rounded-3xl p-5 space-y-3 border border-emerald-500/30">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">⚡ FAST TRAVEL & AD COOLDOWN RESET (#9)</h4>
+                    <p className="text-[10px] font-chakra text-zinc-400">
+                      Clears fast_travel_usage, ad_reward_ts & ad_reward_claimed via NRE-Safe sync
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    FT: {profile?.fast_travel_usage_count ?? 0} · Ads: {profile?.ad_reward_cooldowns_count ?? 0}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={anyPending}
+                  onClick={handleResetFastTravelAds}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                >
+                  🔄 RESET FAST TRAVEL & AD COOLDOWNS
+                </button>
+                {results.reset_fast_travel_ads && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.reset_fast_travel_ads.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.reset_fast_travel_ads.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    {results.reset_fast_travel_ads.msg}
+                  </div>
+                )}
+              </div>
+
+              {/* #7 Vinyl Packs & Categories */}
+              <div className="cyber-card rounded-3xl p-5 space-y-3 border border-pink-500/30">
+                <div>
+                  <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">🎨 VINYL PACKS & CATEGORIES (#7)</h4>
+                  <p className="text-[10px] font-chakra text-zinc-400">
+                    Equips styling_vinyl_hard_0..3 & soft_0..3 on cars + optional custom owned_styling_vinyls_categories keys
+                  </p>
+                </div>
+                <input
+                  type="text"
+                  value={customVinylCategories}
+                  onChange={(e) => setCustomVinylCategories(e.target.value)}
+                  placeholder="Optional category keys (comma-separated)..."
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white placeholder:text-zinc-500"
+                />
+                <button
+                  type="button"
+                  disabled={anyPending}
+                  onClick={handleUnlockVinylPacksCustom}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                >
+                  🎨 UNLOCK CAR VINYL PACKS & CATEGORIES
+                </button>
+                {results.unlock_vinyl_packs_custom && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.unlock_vinyl_packs_custom.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.unlock_vinyl_packs_custom.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    {results.unlock_vinyl_packs_custom.msg}
+                  </div>
+                )}
+              </div>
+
+              {/* #4 VIP Subscription Experimental + #1 Note */}
+              <div className="cyber-card rounded-3xl p-5 space-y-2.5 border border-amber-500/30">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">💳 VIP PROFILE FLAG (#4 EXPERIMENTAL)</h4>
+                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    SERVER VALIDATED
+                  </span>
+                </div>
+                <p className="text-[10px] font-chakra text-zinc-400">
+                  Sets <code className="text-amber-300">subscriptions.premium</code> on profile. Note: SubscriptionApi &amp; StylingLiveriesApi (#1) validate receipts / paths server-side (not exposed in dump.cs).
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={3650}
+                    value={vipDays}
+                    onChange={(e) => setVipDays(e.target.value)}
+                    className="w-24 px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white"
+                  />
+                  <button
+                    type="button"
+                    disabled={anyPending}
+                    onClick={handleInjectVipSubscription}
+                    className="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 font-gaming font-bold text-xs uppercase cursor-pointer"
+                  >
+                    SET VIP FLAG ({vipDays}D)
+                  </button>
+                </div>
+                {results.inject_vip_subscription && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_vip_subscription.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.inject_vip_subscription.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    {results.inject_vip_subscription.msg}
                   </div>
                 )}
               </div>

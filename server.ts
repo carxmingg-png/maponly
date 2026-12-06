@@ -2842,6 +2842,648 @@ export function injectSyndicateCustomPaintsAndVault(profile: any): any {
   return profile;
 }
 
+// ── Pro Dyno, Engine Swap, Category Upgrader & Self-Tuning Studio ───────────
+export type EngineCategory = "jdm" | "euro" | "muscle" | "supercar" | "other";
+export type UpgradeCategory = "engine" | "body" | "transmission" | "suspension" | "wheels";
+export type SelfTuneMode = "drifting" | "racing" | "balanced";
+
+export interface EngineCatalogEntry {
+  id: string;
+  label: string;
+  category: EngineCategory;
+  sourceCar: string;
+  partsCount: number;
+}
+
+const ENGINE_CATEGORY_HINTS: Array<[EngineCategory, RegExp]> = [
+  ["jdm", /(2jz|supra|nissan|skyline|gtr|silvia|180sx|300zx|350z|370z|z400|ae86|rx7|rx8|mx5|miata|civic|s2000|nsx|evo|impreza|wrx|subaru|toyota|mazda|honda|lexus|infiniti|datsun|mark2|chaser|crown|celica|eclipse|3000gt)/i],
+  ["euro", /(bmw|m2|m3|m4|m5|m6|e30|e34|e36|e39|e46|e60|f90|g81|g82|g87|audi|rs6|rs7|r8|porsche|911|gt3|cayman|taycan|mercedes|amg|c63|g63|golf|vw|volvo|alfa|giulia|lotus|mini|peugeot|renault|opel)/i],
+  ["muscle", /(corvette|camaro|chevy|chevrolet|chevelle|charger|challenger|viper|mustang|ford|gt40|buick|gnx|pontiac|firebird|gto|hotrod|plymouth|dodge|cadillac|ctsv|jeep|bronco|ram)/i],
+  ["supercar", /(lamborghini|aventador|huracan|diablo|murcielago|gallardo|ferrari|458|488|f40|f8|mclaren|720s|p1|bugatti|pagani|koenigsegg|aston|vantage|db11|maserati|mc20|noble)/i],
+];
+
+function classifyEngineCategory(engineId: string): EngineCategory {
+  for (const [cat, re] of ENGINE_CATEGORY_HINTS) {
+    if (re.test(engineId)) return cat;
+  }
+  return "other";
+}
+
+function formatEngineLabel(engineId: string): string {
+  return engineId
+    .replace(/^engine_/, "")
+    .replace(/[-_]+/g, " ")
+    .toUpperCase();
+}
+
+const MAX_PARTS_BY_CATEGORY: Record<UpgradeCategory, Array<[string, string]>> = {
+  engine: [
+    ["engine_block_", "engine_block_4"],
+    ["engine_camshaft_", "engine_camshaft_9"],
+    ["engine_cylinder_head_", "engine_cylinder_head_8"],
+    ["engine_ecu_", "engine_ecu_9"],
+    ["engine_exhaust_manifold_", "engine_exhaust_manifold_4"],
+    ["engine_exhaust_", "engine_exhaust_4"],
+    ["engine_fuel_system_", "engine_fuel_system_4"],
+    ["engine_intake_manifold_", "engine_intake_manifold_7"],
+    ["engine_turbine_", "engine_turbine_4"],
+    ["engine_nitro_", "engine_nitro_2"],
+  ],
+  body: [
+    ["body_weight_reduction_", "body_weight_reduction_5"],
+    ["body_front_aero_", "body_front_aero_5"],
+    ["body_rear_aero_", "body_rear_aero_5"],
+    ["body_fuel_tank_", "body_fuel_tank_5"],
+    ["body_strengthening_", "body_strengthening_0"],
+  ],
+  transmission: [
+    ["transmission_gearbox_", "transmission_gearbox_5"],
+    ["transmission_clutch_", "transmission_clutch_5"],
+    ["transmission_differential_", "transmission_differential_clutch_2_1"],
+  ],
+  suspension: [
+    ["suspension_springs_front_", "suspension_springs_front_5"],
+    ["suspension_springs_rear_", "suspension_springs_rear_5"],
+    ["suspension_shocks_front_", "suspension_shocks_front_5"],
+    ["suspension_shocks_rear_", "suspension_shocks_rear_5"],
+    ["suspension_stabs_front_", "suspension_stabs_front_5"],
+    ["suspension_stabs_rear_", "suspension_stabs_rear_5"],
+    ["suspension_arms_front_", "suspension_arms_front_5"],
+    ["suspension_arms_rear_", "suspension_arms_rear_5"],
+    ["suspension_brakes_", "suspension_brakes_4"],
+  ],
+  wheels: [
+    ["wheel_spacers_front_", "wheel_spacers_front_9"],
+    ["wheel_spacers_rear_", "wheel_spacers_rear_9"],
+    ["wheel_tyre_front_", "wheel_tyre_front_14"],
+    ["wheel_tyre_rear_", "wheel_tyre_rear_14"],
+  ],
+};
+
+export const DRIVETRAIN_MAP: Record<string, string> = {
+  rwd: "transmission_gear_drive_rwd_stock",
+  awd: "transmission_gear_drive_awd",
+  fwd: "transmission_gear_drive_fwd_stock",
+};
+
+export const TIRE_COMPOUND_SETS = [
+  { id: "wheel_tires_set_0", label: "Street Compound", desc: "Balanced street durability" },
+  { id: "wheel_tires_set_1", label: "Sport Compound", desc: "Responsive street grip" },
+  { id: "wheel_tires_set_2", label: "Sport+ Drift", desc: "Smooth predictable drift transitions" },
+  { id: "wheel_tires_set_3", label: "Racing Semi-Slick", desc: "High cornering grip & launch bite" },
+  { id: "wheel_tires_set_4", label: "Pro Racing / Drag", desc: "Maximum mechanical grip" },
+];
+
+// Grounded 1:1 in verified CarX Street stat_tunes keys & slider structures
+type StatTuneEntry = Record<string, { tune_amount: number; left_tune_steps?: number; right_tune_steps?: number }>;
+
+export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
+  name: string;
+  tagline: string;
+  recommendedDrivetrain: "rwd" | "awd";
+  recommendedTire: string;
+  subParts: Array<{ prefix: string; tunes: StatTuneEntry }>;
+}> = {
+  drifting: {
+    name: "Drifting Pro",
+    tagline: "+12.5° Steering Lock · Ackermann 50 · -5°/+2° Camber · 100% Locked Clutch Diff · Close Ratios",
+    recommendedDrivetrain: "rwd",
+    recommendedTire: "wheel_tires_set_2",
+    subParts: [
+      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 20, right_tune_steps: 3 } } },
+      { prefix: "engine_camshaft_", tunes: { engine_torque_curve_high: { tune_amount: 13.63, right_tune_steps: 6 } } },
+      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 25, right_tune_steps: 4 } } },
+      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 150, right_tune_steps: 3 }, engine_turbo_pressure: { tune_amount: 0.04, right_tune_steps: 2 } } },
+      { prefix: "engine_intake_manifold_", tunes: { engine_torque_curve_fall: { tune_amount: 244.952, right_tune_steps: 5 } } },
+      { prefix: "body_weight_reduction_", tunes: { mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 }, mass_front_percent: { tune_amount: 0.1, right_tune_steps: 2 } } },
+      {
+        prefix: "transmission_gearbox_",
+        tunes: {
+          gear_final_drive: { tune_amount: -0.8, left_tune_steps: 3 },
+          gear_1: { tune_amount: -0.5, left_tune_steps: 2 },
+          gear_2: { tune_amount: -0.3, left_tune_steps: 2 },
+          gear_3: { tune_amount: -0.2, left_tune_steps: 1 },
+          gear_4: { tune_amount: -0.15, left_tune_steps: 1 },
+          transmission_loss_coef: { tune_amount: -0.015, left_tune_steps: 3 },
+        }
+      },
+      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.08, left_tune_steps: 4 } } },
+      {
+        prefix: "transmission_differential_",
+        tunes: {
+          transmission_rear_diff_lock_power: { tune_amount: 1, right_tune_steps: 3 },
+          transmission_rear_diff_lock_coast: { tune_amount: 1, right_tune_steps: 3 },
+          transmission_rear_diff_preload: { tune_amount: 35, right_tune_steps: 3 },
+        }
+      },
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.01, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 35000, right_tune_steps: 2 } } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: 0.03, right_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: -20000, left_tune_steps: 1 } } },
+      {
+        prefix: "suspension_shocks_front_",
+        tunes: {
+          suspension_front_slow_bump: { tune_amount: 2500, right_tune_steps: 3 },
+          suspension_front_slow_rebound: { tune_amount: 1200, right_tune_steps: 1 },
+          suspension_front_fast_bump: { tune_amount: 1000, right_tune_steps: 2 },
+          suspension_front_fast_rebound: { tune_amount: 900, right_tune_steps: 1 },
+        }
+      },
+      {
+        prefix: "suspension_shocks_rear_",
+        tunes: {
+          suspension_rear_slow_bump: { tune_amount: -400, left_tune_steps: 1 },
+          suspension_rear_fast_bump: { tune_amount: 360, right_tune_steps: 1 },
+          suspension_rear_slow_rebound: { tune_amount: 5500, right_tune_steps: 4 },
+          suspension_rear_fast_rebound: { tune_amount: 2800, right_tune_steps: 3 },
+        }
+      },
+      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 40000, right_tune_steps: 3 } } },
+      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: -5000, left_tune_steps: 1 } } },
+      {
+        prefix: "suspension_arms_front_",
+        tunes: {
+          suspension_front_camber: { tune_amount: -5, left_tune_steps: 3 },
+          suspension_front_caster: { tune_amount: 3.6, right_tune_steps: 3 },
+          suspension_front_lock: { tune_amount: 12.5, right_tune_steps: 5 },
+          suspension_front_ackerman: { tune_amount: 50, right_tune_steps: 2 },
+        }
+      },
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: 2, right_tune_steps: 1 }, suspension_rear_toe: { tune_amount: 0.7, right_tune_steps: 3 } } },
+      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 2500, right_tune_steps: 3 }, brake_front_percent: { tune_amount: 15, right_tune_steps: 3 } } },
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: -100000, left_tune_steps: 2 } } },
+      { prefix: "wheel_spacers_front_", tunes: { wheel_front_base_width_offset: { tune_amount: -0.06, left_tune_steps: 2 } } },
+      { prefix: "wheel_spacers_rear_", tunes: { wheel_rear_base_width_offset: { tune_amount: 0.04, right_tune_steps: 2 } } },
+    ]
+  },
+  racing: {
+    name: "Racing Time-Attack",
+    tagline: "Max Aero Downforce +3 · High-Speed Gearing · 4000Nm Brakes · -2°/-1° Track Camber · Semi-Slick Bite",
+    recommendedDrivetrain: "awd",
+    recommendedTire: "wheel_tires_set_4",
+    subParts: [
+      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 30, right_tune_steps: 4 } } },
+      { prefix: "engine_camshaft_", tunes: { engine_torque_curve_high: { tune_amount: 18.68, right_tune_steps: 6 } } },
+      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 38.12, right_tune_steps: 6 } } },
+      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 170, right_tune_steps: 4 }, engine_turbo_pressure: { tune_amount: 0.045, right_tune_steps: 3 } } },
+      { prefix: "engine_intake_manifold_", tunes: { engine_torque_curve_fall: { tune_amount: 244.952, right_tune_steps: 5 } } },
+      { prefix: "body_weight_reduction_", tunes: { mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 }, mass_front_percent: { tune_amount: -0.4, left_tune_steps: 2 } } },
+      { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 }, aero_front_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
+      { prefix: "body_rear_aero_", tunes: { aero_rear_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
+      {
+        prefix: "transmission_gearbox_",
+        tunes: {
+          gear_final_drive: { tune_amount: -0.34, left_tune_steps: 1 },
+          gear_1: { tune_amount: 0.26, right_tune_steps: 1 },
+          gear_2: { tune_amount: 0.1115, right_tune_steps: 1 },
+          gear_3: { tune_amount: 0.0395, right_tune_steps: 1 },
+          gear_5: { tune_amount: -0.0267, left_tune_steps: 1 },
+          gear_6: { tune_amount: -0.0437, left_tune_steps: 1 },
+          transmission_loss_coef: { tune_amount: -0.02, left_tune_steps: 4 },
+        }
+      },
+      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.1, left_tune_steps: 4 } } },
+      {
+        prefix: "transmission_differential_",
+        tunes: {
+          transmission_rear_diff_lock_power: { tune_amount: 0.6, right_tune_steps: 2 },
+          transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
+          transmission_rear_diff_preload: { tune_amount: 20, right_tune_steps: 2 },
+          transmission_front_diff_lock_power: { tune_amount: 1, right_tune_steps: 4 },
+          transmission_front_diff_lock_coast: { tune_amount: 0.75, right_tune_steps: 3 },
+          transmission_front_diff_preload: { tune_amount: 35, right_tune_steps: 4 },
+        }
+      },
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 30000, right_tune_steps: 2 } } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 45000, right_tune_steps: 3 } } },
+      {
+        prefix: "suspension_shocks_front_",
+        tunes: {
+          suspension_front_slow_bump: { tune_amount: 1800, right_tune_steps: 2 },
+          suspension_front_slow_rebound: { tune_amount: 2400, right_tune_steps: 2 },
+          suspension_front_fast_bump: { tune_amount: 800, right_tune_steps: 2 },
+          suspension_front_fast_rebound: { tune_amount: 1600, right_tune_steps: 2 },
+        }
+      },
+      {
+        prefix: "suspension_shocks_rear_",
+        tunes: {
+          suspension_rear_slow_bump: { tune_amount: 2000, right_tune_steps: 2 },
+          suspension_rear_slow_rebound: { tune_amount: 3000, right_tune_steps: 3 },
+          suspension_rear_fast_bump: { tune_amount: 1000, right_tune_steps: 2 },
+          suspension_rear_fast_rebound: { tune_amount: 2200, right_tune_steps: 2 },
+        }
+      },
+      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
+      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: 30000, right_tune_steps: 3 } } },
+      {
+        prefix: "suspension_arms_front_",
+        tunes: {
+          suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 },
+          suspension_front_caster: { tune_amount: -1.8, left_tune_steps: 2 },
+          suspension_front_toe: { tune_amount: -0.3, left_tune_steps: 1 },
+        }
+      },
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
+      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 4000, right_tune_steps: 5 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+    ]
+  },
+  balanced: {
+    name: "Balanced Street",
+    tagline: "Smooth Midrange Torque · Club Cornering Stance · Predictable Diff & Agile Steering",
+    recommendedDrivetrain: "rwd",
+    recommendedTire: "wheel_tires_set_3",
+    subParts: [
+      { prefix: "engine_block_", tunes: { engine_torque_curve_low: { tune_amount: 20, right_tune_steps: 3 } } },
+      { prefix: "engine_cylinder_head_", tunes: { engine_torque_curve_mid: { tune_amount: 11.47, right_tune_steps: 2 } } },
+      { prefix: "engine_ecu_", tunes: { engine_rev_limiter: { tune_amount: 150, right_tune_steps: 3 }, engine_turbo_pressure: { tune_amount: 0.04, right_tune_steps: 2 } } },
+      { prefix: "body_front_aero_", tunes: { aero_sx: { tune_amount: -0.4, left_tune_steps: 4 }, aero_front_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
+      { prefix: "body_rear_aero_", tunes: { aero_rear_downforce: { tune_amount: 3, right_tune_steps: 4 } } },
+      { prefix: "transmission_gearbox_", tunes: { gear_final_drive: { tune_amount: -0.4, left_tune_steps: 2 }, transmission_loss_coef: { tune_amount: -0.015, left_tune_steps: 3 } } },
+      { prefix: "transmission_clutch_", tunes: { gear_shifting_delay: { tune_amount: -0.08, left_tune_steps: 4 } } },
+      {
+        prefix: "transmission_differential_",
+        tunes: {
+          transmission_rear_diff_lock_power: { tune_amount: 0.6, right_tune_steps: 2 },
+          transmission_rear_diff_lock_coast: { tune_amount: 0.3, right_tune_steps: 1 },
+          transmission_rear_diff_preload: { tune_amount: 20, right_tune_steps: 2 },
+        }
+      },
+      { prefix: "suspension_springs_front_", tunes: { suspension_front_spring_way: { tune_amount: -0.012, left_tune_steps: 1 }, suspension_front_spring_stiffness: { tune_amount: 16400, right_tune_steps: 2 } } },
+      { prefix: "suspension_springs_rear_", tunes: { suspension_rear_spring_way: { tune_amount: -0.024, left_tune_steps: 2 }, suspension_rear_spring_stiffness: { tune_amount: 30000, right_tune_steps: 2 } } },
+      { prefix: "suspension_stabs_front_", tunes: { suspension_front_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
+      { prefix: "suspension_stabs_rear_", tunes: { suspension_rear_stabilizer: { tune_amount: 20000, right_tune_steps: 2 } } },
+      { prefix: "suspension_arms_front_", tunes: { suspension_front_camber: { tune_amount: -2, left_tune_steps: 1 }, suspension_front_lock: { tune_amount: 10, right_tune_steps: 4 }, suspension_front_ackerman: { tune_amount: 25, right_tune_steps: 1 } } },
+      { prefix: "suspension_arms_rear_", tunes: { suspension_rear_camber: { tune_amount: -1, left_tune_steps: 1 } } },
+      { prefix: "suspension_brakes_", tunes: { brake_max_torque: { tune_amount: 2500, right_tune_steps: 3 }, brake_front_percent: { tune_amount: 10, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_front_", tunes: { wheel_front_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+      { prefix: "wheel_tyre_rear_", tunes: { wheel_rear_tyre_pressure: { tune_amount: 100000, right_tune_steps: 2 } } },
+    ]
+  }
+};
+
+export const PROFILE_ACHIEVEMENT_BADGES = [
+  { id: "statistic_cars_count", label: "Car Collector" },
+  { id: "achievement_leaderboard_rang_10", label: "Top 10 World Leaderboard" },
+  { id: "achievement_leaderboard_rang_50", label: "Top 50 Leaderboard" },
+  { id: "statistic_club_elite_races_compeleted", label: "Club Elite Races" },
+  { id: "statistic_duel_won", label: "Duel Champion" },
+  { id: "statistic_car_published", label: "Car Market Creator" },
+  { id: "statistic_livery_published", label: "Livery Artist" },
+  { id: "statistic_total_distance", label: "Road Warrior Distance" },
+];
+
+interface CachedTuningCatalog {
+  engines: EngineCatalogEntry[];
+  donorStacks: Record<string, any>;
+}
+let cachedTuningCatalog: CachedTuningCatalog | null = null;
+
+export function getTuningCatalog(): CachedTuningCatalog {
+  if (cachedTuningCatalog) return cachedTuningCatalog;
+
+  const donorStacks: Record<string, any> = {};
+  const metaMap: Record<string, EngineCatalogEntry> = {};
+
+  const scanCars = (carsObj: Record<string, any> | null | undefined) => {
+    if (!carsObj || typeof carsObj !== "object") return;
+    for (const car of Object.values(carsObj)) {
+      if (!car || typeof car !== "object") continue;
+      const cells = car.tuning?.cells;
+      if (!cells || typeof cells !== "object") continue;
+      const engineCell = cells["0"]?.stack?.id?.startsWith("engine_")
+        ? cells["0"]
+        : Object.values(cells).find((c: any) => typeof c?.stack?.id === "string" && c.stack.id.startsWith("engine_"));
+      const engineId = (engineCell as any)?.stack?.id;
+      if (!engineId || typeof engineId !== "string") continue;
+
+      const subCells = (engineCell as any)?.stack?._lv?.value?.cells || {};
+      const partsCount = Object.values(subCells).filter((sc: any) => {
+        const pid = sc?.stack?.id || "";
+        return pid && !pid.includes("_stock");
+      }).length;
+
+      if (!donorStacks[engineId] || partsCount > (metaMap[engineId]?.partsCount ?? -1)) {
+        donorStacks[engineId] = structuredClone((engineCell as any).stack);
+        metaMap[engineId] = {
+          id: engineId,
+          label: formatEngineLabel(engineId),
+          category: classifyEngineCategory(engineId),
+          sourceCar: car.__desc_id || "unknown",
+          partsCount,
+        };
+      }
+    }
+  };
+
+  // Prioritize PRO-tuned builds from EXTREME_PROFILE, then PREMIUM_BUILDS, then BOT_CARS_189
+  scanCars(EXTREME_PROFILE?.cars?.items);
+  scanCars(PREMIUM_BUILDS);
+  scanCars(BOT_CARS_189);
+
+  const engines = Object.values(metaMap).sort((a, b) => a.label.localeCompare(b.label));
+  cachedTuningCatalog = { engines, donorStacks };
+  return cachedTuningCatalog;
+}
+
+function findTuningCellKeyByPrefix(cells: Record<string, any>, prefix: string, fallbackKey?: string): string | null {
+  for (const [k, v] of Object.entries(cells)) {
+    const id = v?.stack?.id;
+    if (typeof id === "string" && id.startsWith(prefix)) return k;
+  }
+  return fallbackKey && cells[fallbackKey] ? fallbackKey : null;
+}
+
+function getOrHydrateCarTuning(car: any): Record<string, any> {
+  if (!car.tuning || typeof car.tuning !== "object" || !car.tuning.cells || Object.keys(car.tuning.cells).length === 0) {
+    const tmpl = getCarTemplate(car.__desc_id || "toyotasupra2020");
+    car.tuning = structuredClone(tmpl.tuning || { cells: {} });
+  }
+  if (!car.tuning.cells || typeof car.tuning.cells !== "object") {
+    car.tuning.cells = {};
+  }
+  return car.tuning.cells as Record<string, any>;
+}
+
+function upsertSubPart(subCells: Record<string, any>, prefix: string, targetPartId: string): any {
+  for (const sc of Object.values(subCells)) {
+    if (typeof sc?.stack?.id === "string" && sc.stack.id.startsWith(prefix)) {
+      sc.stack.id = targetPartId;
+      sc.stack._lv = sc.stack._lv || { value: {} };
+      sc.stack._lv.value = sc.stack._lv.value || {};
+      sc.stack._lv.value.stat_tunes = sc.stack._lv.value.stat_tunes || {};
+      return sc;
+    }
+  }
+  // Sub-part slot missing — add safely at next numeric key
+  let nextIdx = Object.keys(subCells).length;
+  while (subCells[String(nextIdx)]) nextIdx++;
+  const created = { stack: { id: targetPartId, _lv: { value: { stat_tunes: {} } } } };
+  subCells[String(nextIdx)] = created;
+  return created;
+}
+
+function setSubPartTunes(subCells: Record<string, any>, prefix: string, tunes: StatTuneEntry) {
+  for (const sc of Object.values(subCells)) {
+    if (typeof sc?.stack?.id === "string" && sc.stack.id.startsWith(prefix)) {
+      sc.stack._lv = sc.stack._lv || { value: {} };
+      sc.stack._lv.value = sc.stack._lv.value || {};
+      const existing = sc.stack._lv.value.stat_tunes && typeof sc.stack._lv.value.stat_tunes === "object"
+        ? sc.stack._lv.value.stat_tunes
+        : {};
+      sc.stack._lv.value.stat_tunes = { ...existing, ...structuredClone(tunes) };
+    }
+  }
+}
+
+export function modifyGarageCarsTuning(
+  profile: any,
+  opts: {
+    targetCarId?: string; // specific car key in profile.cars.items, "__CURRENT__", or "__ALL__"
+    engineId?: string;
+    upgradeCategories?: UpgradeCategory[];
+    drivetrain?: "rwd" | "awd" | "fwd";
+    tireSet?: string;
+    selfTune?: SelfTuneMode;
+    autoUpgradeForSelfTune?: boolean;
+    overclockTank?: boolean;
+  }
+): { profile: any; tunedCount: number; actions: string[] } {
+  const carsObj = profile?.cars?.items;
+  if (!carsObj || typeof carsObj !== "object" || Object.keys(carsObj).length === 0) {
+    return { profile, tunedCount: 0, actions: ["No cars found in garage"] };
+  }
+
+  let targetKeys: string[] = [];
+  if (opts.targetCarId === "__ALL__") {
+    targetKeys = Object.keys(carsObj);
+  } else if (opts.targetCarId && opts.targetCarId !== "__CURRENT__" && carsObj[opts.targetCarId]) {
+    targetKeys = [opts.targetCarId];
+  } else {
+    const cur = String(profile.current_car_id || "");
+    if (cur && carsObj[cur]) targetKeys = [cur];
+    else targetKeys = [Object.keys(carsObj)[0]];
+  }
+
+  const catalog = getTuningCatalog();
+  const actions: string[] = [];
+  let tunedCount = 0;
+  const now = Math.floor(Date.now() / 1000);
+
+  for (const cid of targetKeys) {
+    const car = carsObj[cid];
+    if (!car || typeof car !== "object") continue;
+    const cells = getOrHydrateCarTuning(car);
+
+    // 1. Engine Swap
+    if (opts.engineId && catalog.donorStacks[opts.engineId]) {
+      const engKey = findTuningCellKeyByPrefix(cells, "engine_", "0") || "0";
+      cells[engKey] = { stack: structuredClone(catalog.donorStacks[opts.engineId]) };
+      if (!actions.includes(`Engine Swap -> ${opts.engineId}`)) {
+        actions.push(`Engine Swap -> ${opts.engineId}`);
+      }
+    }
+
+    // Determine categories to upgrade (explicit + autoUpgrade if self-tuning)
+    const catsToUpgrade = new Set<UpgradeCategory>(opts.upgradeCategories || []);
+    if (opts.selfTune && opts.autoUpgradeForSelfTune !== false) {
+      catsToUpgrade.add("engine");
+      catsToUpgrade.add("body");
+      catsToUpgrade.add("transmission");
+      catsToUpgrade.add("suspension");
+      catsToUpgrade.add("wheels");
+    }
+
+    // 2. Category Max Upgrades
+    for (const cat of catsToUpgrade) {
+      const parentPrefix = cat === "wheels" ? "default_wheels" : `${cat}_`;
+      const fallbackIdx = cat === "engine" ? "0" : cat === "body" ? "1" : cat === "transmission" ? "2" : cat === "suspension" ? "3" : "4";
+      const cellKey = findTuningCellKeyByPrefix(cells, parentPrefix, fallbackIdx);
+      if (cellKey && cells[cellKey]?.stack) {
+        cells[cellKey].stack._lv = cells[cellKey].stack._lv || { value: {} };
+        cells[cellKey].stack._lv.value = cells[cellKey].stack._lv.value || {};
+        cells[cellKey].stack._lv.value.cells = cells[cellKey].stack._lv.value.cells || {};
+        const subCells = cells[cellKey].stack._lv.value.cells;
+        for (const [partPrefix, maxId] of MAX_PARTS_BY_CATEGORY[cat]) {
+          upsertSubPart(subCells, partPrefix, maxId);
+        }
+        // Reset engine wear limits cleanly when engine/body upgraded
+        if (cells[cellKey].stack._lv.value.resources) {
+          cells[cellKey].stack._lv.value.resources = { resource: {}, repair_limit: {} };
+        }
+      }
+    }
+    if (opts.upgradeCategories && opts.upgradeCategories.length > 0 && !actions.some(a => a.startsWith("Upgraded Categories"))) {
+      actions.push(`Upgraded Categories (${opts.upgradeCategories.join(", ")})`);
+    }
+
+    // 3. Drivetrain Conversion (RWD / AWD / FWD)
+    if (opts.drivetrain && DRIVETRAIN_MAP[opts.drivetrain]) {
+      const transKey = findTuningCellKeyByPrefix(cells, "transmission_", "2");
+      if (transKey && cells[transKey]?.stack?._lv?.value?.cells) {
+        upsertSubPart(cells[transKey].stack._lv.value.cells, "transmission_gear_drive_", DRIVETRAIN_MAP[opts.drivetrain]);
+      }
+      if (!actions.includes(`Drivetrain -> ${opts.drivetrain.toUpperCase()}`)) {
+        actions.push(`Drivetrain -> ${opts.drivetrain.toUpperCase()}`);
+      }
+    }
+
+    // 4. Tire Compound Set
+    if (opts.tireSet && TIRE_COMPOUND_SETS.some(t => t.id === opts.tireSet)) {
+      const tireNodeKey = findTuningCellKeyByPrefix(cells, "wheel_tires");
+      if (tireNodeKey && cells[tireNodeKey]?.stack) {
+        cells[tireNodeKey].stack._lv = cells[tireNodeKey].stack._lv || { value: {} };
+        cells[tireNodeKey].stack._lv.value = cells[tireNodeKey].stack._lv.value || {};
+        cells[tireNodeKey].stack._lv.value.cells = cells[tireNodeKey].stack._lv.value.cells || {};
+        upsertSubPart(cells[tireNodeKey].stack._lv.value.cells, "wheel_tires_set_", opts.tireSet);
+      }
+      if (!actions.includes(`Tire Set -> ${opts.tireSet}`)) {
+        actions.push(`Tire Set -> ${opts.tireSet}`);
+      }
+    }
+
+    // 5. Self-Tuning Dyno & Handling Preset (Drifting / Racing / Balanced)
+    if (opts.selfTune && SELF_TUNE_PRESETS[opts.selfTune]) {
+      const preset = SELF_TUNE_PRESETS[opts.selfTune];
+      for (const spec of preset.subParts) {
+        for (const nodeCell of Object.values(cells)) {
+          const subCells = (nodeCell as any)?.stack?._lv?.value?.cells;
+          if (subCells && typeof subCells === "object") {
+            setSubPartTunes(subCells, spec.prefix, spec.tunes);
+          }
+        }
+      }
+      if (!actions.includes(`Self-Tune: ${preset.name}`)) {
+        actions.push(`Self-Tune: ${preset.name}`);
+      }
+    }
+
+    // 6. Optional 100L Tank & Zero Engine Wear Overclock
+    if (opts.overclockTank) {
+      car.consumed_resources = car.consumed_resources || {};
+      car.consumed_resources.gasoline = { ts: now, max_amount: 100, amount: 100 };
+      car.consumed_resources.nitro = { ts: now, max_amount: 100, amount: 100 };
+      if (!actions.includes("100L Tank & Zero Wear")) {
+        actions.push("100L Tank & Zero Wear");
+      }
+    }
+
+    tunedCount++;
+  }
+
+  return { profile, tunedCount, actions };
+}
+
+// ── New Dump-Derived Profile Tools (#9 FastTravel/Ads, #10 Profile Card, #7 Vinyls, #4 VIP Flag) ──
+export function injectFastTravelAndAdReset(profile: any): any {
+  profile.fast_travel_usage = {};
+  profile.ad_reward_ts = {};
+  profile.ad_reward_views = {};
+  profile.ad_reward_claimed = {};
+  return profile;
+}
+
+export function injectProfileCardCustomizer(
+  profile: any,
+  opts: {
+    nickname?: string;
+    avatar?: string;
+    banner?: string;
+    frame?: string;
+    favoriteAchievement?: string;
+  }
+): any {
+  profile.profile = profile.profile && typeof profile.profile === "object" ? profile.profile : {};
+  profile.battle_pass_event_rewards = profile.battle_pass_event_rewards || { keys: [] };
+  if (!Array.isArray(profile.battle_pass_event_rewards.keys)) {
+    profile.battle_pass_event_rewards.keys = [];
+  }
+  const rewardSet = new Set<string>(profile.battle_pass_event_rewards.keys);
+
+  if (opts.nickname && opts.nickname.trim()) {
+    profile.profile.nickname = opts.nickname.trim().slice(0, 24);
+  }
+  if (opts.avatar && opts.avatar.trim()) {
+    const av = opts.avatar.trim();
+    profile.profile.avatar = av;
+    const m = av.match(/^avatar_(\d+)$/);
+    if (m) rewardSet.add(`unlock_avatar_${m[1]}`);
+  }
+  if (opts.banner && opts.banner.trim()) {
+    const bn = opts.banner.trim();
+    profile.profile.banner = bn;
+    const m = bn.match(/^banner_(\d+)$/);
+    if (m) rewardSet.add(`unlock_banner_${m[1]}`);
+  }
+  if (opts.frame && opts.frame.trim()) {
+    const fr = opts.frame.trim();
+    profile.profile.frame = fr;
+    const m = fr.match(/^frame_(\d+)$/);
+    if (m) rewardSet.add(`unlock_frame_${m[1]}`);
+  }
+  if (opts.favoriteAchievement && opts.favoriteAchievement.trim()) {
+    const ach = opts.favoriteAchievement.trim();
+    profile.profile.favorite_achievents = { keys: ["0"], values: [ach] };
+    profile.statistics = profile.statistics || {};
+    if (!profile.statistics[ach] && ach.startsWith("achievement_")) {
+      profile.statistics[ach] = { completed: true };
+    }
+  }
+  profile.battle_pass_event_rewards.keys = Array.from(rewardSet);
+  return profile;
+}
+
+export function injectVinylPacksAndCategories(
+  profile: any,
+  opts: {
+    targetCarId?: string;
+    customCategories?: string[];
+  } = {}
+): { profile: any; updatedCars: number } {
+  const defaultPacks = [
+    "styling_vinyl_hard_0", "styling_vinyl_hard_1", "styling_vinyl_hard_2", "styling_vinyl_hard_3",
+    "styling_vinyl_soft_0", "styling_vinyl_soft_1", "styling_vinyl_soft_2", "styling_vinyl_soft_3",
+  ];
+  let updatedCars = 0;
+  const carsObj = profile?.cars?.items;
+  if (carsObj && typeof carsObj === "object") {
+    const targetKeys =
+      opts.targetCarId && opts.targetCarId !== "__ALL__" && opts.targetCarId !== "__CURRENT__" && carsObj[opts.targetCarId]
+        ? [opts.targetCarId]
+        : Object.keys(carsObj);
+    for (const cid of targetKeys) {
+      const car = carsObj[cid];
+      if (!car || typeof car !== "object") continue;
+      const existing = Array.isArray(car.vinyl_pack_set?.keys) ? car.vinyl_pack_set.keys : [];
+      car.vinyl_pack_set = { keys: Array.from(new Set([...existing, ...defaultPacks])) };
+      updatedCars++;
+    }
+  }
+
+  if (Array.isArray(opts.customCategories) && opts.customCategories.length > 0) {
+    const cleanCats = opts.customCategories.map(s => String(s).trim()).filter(Boolean);
+    if (cleanCats.length > 0) {
+      const existingCats = Array.isArray(profile.owned_styling_vinyls_categories?.keys)
+        ? profile.owned_styling_vinyls_categories.keys
+        : [];
+      profile.owned_styling_vinyls_categories = {
+        keys: Array.from(new Set([...existingCats, ...cleanCats]))
+      };
+    }
+  }
+  return { profile, updatedCars };
+}
+
+export function injectExperimentalVipSubscription(profile: any, days = 365): any {
+  const expiryTs = Math.floor(Date.now() / 1000) + Math.max(1, days) * 86400;
+  profile.subscriptions = {
+    keys: ["premium"],
+    values: [expiryTs]
+  };
+  return profile;
+}
+
 export function injectEverythingOverdrive(profile: any): any {
   profile = injectFreerideStunts(profile);
   profile = injectTuningWarehouse(profile);
@@ -3277,15 +3919,57 @@ export function extractProfileStats(profile: any, debug = false) {
   const currentCarDesc = activeCarObj?.__desc_id || "toyotasupra2020";
 
   // Extract Fleet list
-  const carsList: Array<{ id: string; descId: string; mileage?: number; rating?: number }> = [];
+  const carsList: Array<{
+    id: string;
+    descId: string;
+    mileage?: number;
+    rating?: number;
+    engineId?: string;
+    drivetrain?: string;
+    tireSet?: string;
+    upgradedCount?: number;
+    hasSelfTune?: boolean;
+  }> = [];
   for (const cid of carIds) {
     const c = carsObj[cid];
     if (c) {
+      const tCells = c.tuning?.cells || {};
+      const engCell = tCells["0"]?.stack?.id?.startsWith("engine_")
+        ? tCells["0"]
+        : Object.values(tCells).find((x: any) => typeof x?.stack?.id === "string" && x.stack.id.startsWith("engine_"));
+      const engineId = (engCell as any)?.stack?.id || undefined;
+      let drivetrain: string | undefined;
+      let tireSet: string | undefined;
+      let upgradedCount = 0;
+      let hasSelfTune = false;
+      for (const nc of Object.values(tCells) as any[]) {
+        const subCells = nc?.stack?._lv?.value?.cells || {};
+        for (const sc of Object.values(subCells) as any[]) {
+          const pid = sc?.stack?.id;
+          if (typeof pid !== "string") continue;
+          if (pid.startsWith("transmission_gear_drive_")) drivetrain = pid;
+          if (pid.startsWith("wheel_tires_set_")) tireSet = pid;
+          if (!pid.includes("_stock") && !pid.startsWith("wheel_rim_")) upgradedCount++;
+          const st = sc?.stack?._lv?.value?.stat_tunes;
+          if (st && typeof st === "object") {
+            for (const tv of Object.values(st) as any[]) {
+              if (tv && typeof tv === "object" && Object.keys(tv).length > 0) {
+                hasSelfTune = true;
+              }
+            }
+          }
+        }
+      }
       carsList.push({
         id: cid,
         descId: c.__desc_id || "Unknown Car",
         mileage: c.mileage || 0,
-        rating: c.rating || 0
+        rating: c.rating || 0,
+        engineId,
+        drivetrain,
+        tireSet,
+        upgradedCount,
+        hasSelfTune
       });
     }
   }
@@ -3367,7 +4051,15 @@ export function extractProfileStats(profile: any, debug = false) {
     avatars_count: avatarsCount,
     frames_count: framesCount,
     banners_count: bannersCount,
-    cars_list: carsList
+    cars_list: carsList,
+    favorite_achievements: profile.profile?.favorite_achievents?.values || [],
+    fast_travel_usage_count: Array.isArray(profile.fast_travel_usage?.keys)
+      ? profile.fast_travel_usage.keys.length
+      : (profile.fast_travel_usage && typeof profile.fast_travel_usage === "object" ? Object.keys(profile.fast_travel_usage).length : 0),
+    ad_reward_cooldowns_count: Array.isArray(profile.ad_reward_ts?.keys)
+      ? profile.ad_reward_ts.keys.length
+      : (profile.ad_reward_ts && typeof profile.ad_reward_ts === "object" ? Object.keys(profile.ad_reward_ts).length : 0),
+    vip_subscription_active: Boolean(Array.isArray(profile.subscriptions?.keys) && profile.subscriptions.keys.includes("premium")),
   };
 }
 
@@ -6133,6 +6825,27 @@ app.get(["/api/cars/custom", "/cars/custom"], (req, res) => {
   });
 });
 
+// Get Pro Dyno Tuning Studio Catalog (103 Donor Engines, Max Upgrades, Self-Tune Presets, Badges)
+app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
+  const catalog = getTuningCatalog();
+  const selfTuneSummary = Object.entries(SELF_TUNE_PRESETS).map(([id, p]) => ({
+    id,
+    name: p.name,
+    tagline: p.tagline,
+    recommendedDrivetrain: p.recommendedDrivetrain,
+    recommendedTire: p.recommendedTire,
+    tunedPartsCount: p.subParts.length
+  }));
+  res.json({
+    success: true,
+    totalEngines: catalog.engines.length,
+    engines: catalog.engines,
+    tireSets: TIRE_COMPOUND_SETS,
+    selfTunePresets: selfTuneSummary,
+    achievements: PROFILE_ACHIEVEMENT_BADGES,
+  });
+});
+
 // Get extreme pro-tuned fleet cars list
 app.get(["/api/cars/extreme", "/cars/extreme"], (req, res) => {
   const items = EXTREME_PROFILE?.cars?.items || {};
@@ -6147,6 +6860,27 @@ app.get(["/api/cars/extreme", "/cars/extreme"], (req, res) => {
     success: true,
     total: carsList.length,
     cars: carsList
+  });
+});
+
+// Get Pro Dyno Tuning Studio Catalog (103 Donor Engines, Max Upgrades, Self-Tune Presets, Badges)
+app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
+  const catalog = getTuningCatalog();
+  const selfTuneSummary = Object.entries(SELF_TUNE_PRESETS).map(([id, p]) => ({
+    id,
+    name: p.name,
+    tagline: p.tagline,
+    recommendedDrivetrain: p.recommendedDrivetrain,
+    recommendedTire: p.recommendedTire,
+    tunedPartsCount: p.subParts.length
+  }));
+  res.json({
+    success: true,
+    totalEngines: catalog.engines.length,
+    engines: catalog.engines,
+    tireSets: TIRE_COMPOUND_SETS,
+    selfTunePresets: selfTuneSummary,
+    achievements: PROFILE_ACHIEVEMENT_BADGES,
   });
 });
 
@@ -7120,6 +7854,11 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     inject_tuning_warehouse: "get_all_cars",
     inject_event_collectables: "battlepass",
     inject_syndicate_vault: "unlock_clubs",
+    tune_studio: "get_all_cars",
+    reset_fast_travel_ads: "cash_gold",
+    customize_profile_card: "battlepass",
+    unlock_vinyl_packs_custom: "battlepass",
+    inject_vip_subscription: "battlepass",
     premium: "premium",
     inject_max: "cash_gold",
     inject_med: "cash_gold",
@@ -7195,6 +7934,11 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     inject_tuning_warehouse: 3,
     inject_event_collectables: 2,
     inject_syndicate_vault: 3,
+    tune_studio: 2,
+    reset_fast_travel_ads: 1,
+    customize_profile_card: 1,
+    unlock_vinyl_packs_custom: 2,
+    inject_vip_subscription: 2,
     inject_max: 3,
     inject_med: 2,
     currency_max: 3,
@@ -7498,6 +8242,153 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         success: false,
         message: eliteRes.message || "Failed to sync Complete Elite Pack."
       });
+    }
+
+    if (service_type === "tune_studio") {
+      const {
+        targetCarId = "__CURRENT__",
+        engineId,
+        upgradeCategories,
+        drivetrain,
+        tireSet,
+        selfTune,
+        autoUpgradeForSelfTune = true,
+        overclockTank = false
+      } = req.body;
+      console.log(`[TUNING STUDIO] Target=${targetCarId} Engine=${engineId || "keep"} SelfTune=${selfTune || "none"} Cats=${JSON.stringify(upgradeCategories || [])}`);
+      const tuneRes = await CarXClient.runNexusV76Sync(
+        {
+          token,
+          userId,
+          deviceId,
+          uniqueId,
+          email: req.body.email,
+          password: req.body.password,
+          allowFreshInit: true,
+          label: `TUNE_STUDIO:${selfTune || engineId || "UPGRADE"}`
+        },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          const result = modifyGarageCarsTuning(healed, {
+            targetCarId,
+            engineId: engineId || undefined,
+            upgradeCategories: Array.isArray(upgradeCategories) ? upgradeCategories : undefined,
+            drivetrain: drivetrain || undefined,
+            tireSet: tireSet || undefined,
+            selfTune: selfTune || undefined,
+            autoUpgradeForSelfTune,
+            overclockTank
+          });
+          if (result.tunedCount === 0) {
+            return { profile: result.profile, message: "⚠️ No matching car found in garage to tune." };
+          }
+          const actionText = result.actions.length > 0 ? result.actions.join(" · ") : "Tuning verified";
+          return {
+            profile: result.profile,
+            message: `🔧 Tuned ${result.tunedCount} car(s) via Pro Dyno NRE-Safe Sync! [${actionText}]`
+          };
+        }
+      );
+      if (tuneRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({
+          success: true,
+          message: tuneRes.message,
+          stats: tuneRes.stats,
+          ...creditResponse(remCredits)
+        });
+      }
+      return res.status(400).json({ success: false, message: tuneRes.message || "Failed to sync car tuning." });
+    }
+
+    if (service_type === "reset_fast_travel_ads") {
+      const ftRes = await CarXClient.runNexusV76Sync(
+        { token, userId, deviceId, uniqueId, email: req.body.email, password: req.body.password, label: "FAST_TRAVEL_AD_RESET" },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          return {
+            profile: injectFastTravelAndAdReset(healed),
+            message: "⚡ Fast Travel cash-usage limit & Ad Reward cooldowns reset cleanly!"
+          };
+        }
+      );
+      if (ftRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: ftRes.message, stats: ftRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: ftRes.message || "Failed to reset fast travel & ads." });
+    }
+
+    if (service_type === "customize_profile_card") {
+      const { nickname, favoriteAchievement } = req.body;
+      const cardRes = await CarXClient.runNexusV76Sync(
+        { token, userId, deviceId, uniqueId, email: req.body.email, password: req.body.password, label: "PROFILE_CARD_CUSTOMIZE" },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          return {
+            profile: injectProfileCardCustomizer(healed, {
+              nickname,
+              avatar: avatar || undefined,
+              banner: banner || undefined,
+              frame: frame || undefined,
+              favoriteAchievement: favoriteAchievement || undefined
+            }),
+            message: "🪪 Profile Card (Nickname, Avatar, Banner, Frame & Pinned Badge) updated!"
+          };
+        }
+      );
+      if (cardRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: cardRes.message, stats: cardRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: cardRes.message || "Failed to update profile card." });
+    }
+
+    if (service_type === "unlock_vinyl_packs_custom") {
+      const { targetCarId = "__ALL__", customCategories } = req.body;
+      const catList = typeof customCategories === "string"
+        ? customCategories.split(/[,\n]+/).map((s: string) => s.trim()).filter(Boolean)
+        : (Array.isArray(customCategories) ? customCategories : []);
+      const vRes = await CarXClient.runNexusV76Sync(
+        { token, userId, deviceId, uniqueId, email: req.body.email, password: req.body.password, label: "VINYL_PACKS" },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          const out = injectVinylPacksAndCategories(healed, { targetCarId, customCategories: catList });
+          return {
+            profile: out.profile,
+            message: `🎨 Equipped 8 Styling Vinyl Packs on ${out.updatedCars} car(s)${catList.length ? ` + ${catList.length} custom category keys` : ""}!`
+          };
+        }
+      );
+      if (vRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: vRes.message, stats: vRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: vRes.message || "Failed to apply vinyl packs." });
+    }
+
+    if (service_type === "inject_vip_subscription") {
+      const days = Math.max(1, parseInt(String(req.body.days || "365"), 10) || 365);
+      const vipRes = await CarXClient.runNexusV76Sync(
+        { token, userId, deviceId, uniqueId, email: req.body.email, password: req.body.password, label: "VIP_SUBSCRIPTION_EXP" },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          return {
+            profile: injectExperimentalVipSubscription(healed, days),
+            message: `💳 Applied Experimental Profile VIP Flag (subscriptions.premium for ${days}d) via NRE-Safe sync!`
+          };
+        }
+      );
+      if (vipRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: vipRes.message, stats: vipRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: vipRes.message || "Failed to apply VIP profile flag." });
     }
 
     // ── Handle profile-based injections (get profile + modify + upload) ──────────
