@@ -996,6 +996,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [selectedSelfTune, setSelectedSelfTune] = useState<"drifting" | "racing" | "balanced" | "drag" | "touge" | "">("drifting");
   const [autoUpgradeForSelfTune, setAutoUpgradeForSelfTune] = useState<boolean>(true);
   const [overclockTankInTune, setOverclockTankInTune] = useState<boolean>(true);
+  const [weightMode, setWeightMode] = useState<"auto" | "light" | "balanced" | "heavy" | "custom">("auto");
+  const [customWeightKg, setCustomWeightKg] = useState<number>(25);
+  const [customWeightBias, setCustomWeightBias] = useState<number>(-0.1);
 
   const [cardNickname, setCardNickname] = useState<string>("");
   const [cardAvatar, setCardAvatar] = useState<string>("avatar_18");
@@ -1023,6 +1026,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [styleRimMaterial, setStyleRimMaterial] = useState<number>(6);
   const [styleCaliperColor, setStyleCaliperColor] = useState<string>("#FF007F");
   const [styleRotorId, setStyleRotorId] = useState<string>("brake_rotor_5");
+  const [styleSidewallId, setStyleSidewallId] = useState<string>("tire_side_wall_donuts");
+  const [styleFlamePackId, setStyleFlamePackId] = useState<string>("");
   const [styleBackfireId, setStyleBackfireId] = useState<string>("exhaust_flame_back_fire_9");
   const [styleNitroId, setStyleNitroId] = useState<string>("exhaust_flame_nitro_3");
   const [stylePlateId, setStylePlateId] = useState<string>("number_plate_akuma_black");
@@ -1396,7 +1401,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
-        if (["tune_studio", "style_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
+        if (["tune_studio", "style_studio", "unlock_customization_all", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
           toast({ title: "NRE Sync Complete!", description: d.message || "Operation synced cleanly." });
         }
         fetchProfile();
@@ -2067,9 +2072,38 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   ]) as Array<{ id: string; label: string }>;
   const stylingThemes = (tuningCatalogQuery.data?.stylingThemes || []) as Array<any>;
   const stylingWheelRims = (tuningCatalogQuery.data?.wheelRims || []) as string[];
+  const stylingSideWalls = (tuningCatalogQuery.data?.tireSideWalls || [
+    { id: "tire_side_wall_donuts", label: "🍩 White Lettering / Donuts Sidewall" },
+    { id: "tire_side_wall_9", label: "🏁 Street Event Tire Sidewall (#9)" },
+    { id: "tire_side_wall_empty", label: "Clean Black Sidewall (Stock)" },
+  ]) as Array<{ id: string; label: string }>;
   const stylingBackfires = (tuningCatalogQuery.data?.backfireFlames || []) as string[];
   const stylingNitros = (tuningCatalogQuery.data?.nitroFlames || []) as string[];
+  const stylingFlamePacks = (tuningCatalogQuery.data?.flamePacks || []) as Array<{
+    id: string;
+    name: string;
+    desc: string;
+    backfireId: string;
+    nitroId: string;
+    colorHex: string;
+  }>;
   const stylingPlates = (tuningCatalogQuery.data?.licensePlates || []) as Array<{ id: string; label: string }>;
+  const unlockerStats = (tuningCatalogQuery.data?.unlockerStats || {
+    totalRims: stylingWheelRims.length || 101,
+    totalPlates: stylingPlates.length || 71,
+    totalSidewalls: stylingSideWalls.length || 3,
+    totalBackfires: 10,
+    totalNitros: 8,
+    totalFlamePacks: 6,
+    chassisWithKits: 117,
+    chassisWithParts: 117,
+  }) as Record<string, number>;
+
+  const applyFlamePack = (pack: { id: string; backfireId: string; nitroId: string }) => {
+    setStyleFlamePackId(pack.id);
+    setStyleBackfireId(pack.backfireId);
+    setStyleNitroId(pack.nitroId);
+  };
 
   const applyShowcarTheme = (theme: any) => {
     setStyleNeonEnabled(true);
@@ -2122,10 +2156,29 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         rimMaterial: styleRimMaterial,
         caliperColor: styleCaliperColor,
         rotorId: styleRotorId || undefined,
+        sidewallId: styleSidewallId || undefined,
+        flamePackId: styleFlamePackId || undefined,
         backfireId: styleBackfireId || undefined,
         nitroId: styleNitroId || undefined,
         plateId: stylePlateId || undefined,
         cloneLiveryFromExtreme: styleCloneLivery,
+        userToken
+      }
+    });
+  };
+
+  const handleUnlockAllCustomization = (scope: "__ALL__" | "selected") => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "unlock_customization_all",
+        targetCarId: scope === "__ALL__" ? "__ALL__" : tuneTargetCarId,
         userToken
       }
     });
@@ -2186,6 +2239,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         selfTune: overrides?.selfTune !== undefined ? overrides.selfTune : (selectedSelfTune || undefined),
         autoUpgradeForSelfTune: overrides?.autoUpgradeForSelfTune ?? autoUpgradeForSelfTune,
         overclockTank: overrides?.overclockTank ?? overclockTankInTune,
+        weightMode,
+        customWeightKg: weightMode === "custom" ? customWeightKg : undefined,
+        customWeightBias: weightMode === "custom" ? customWeightBias : undefined,
         userToken
       }
     });
@@ -6133,9 +6189,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     {
                       id: "drifting" as const,
                       title: "🔥 DRIFTING PRO TUNE (CAR-ADAPTIVE)",
-                      badge: "LIGHTWEIGHT + WELDED",
+                      badge: "PLANTED DRIFT MASS + WELDED",
                       color: "border-orange-500/60 bg-orange-500/15 text-orange-200",
-                      specs: "-75/-95kg Mass Strip · Low F / High R Tire PSI · Ackermann -50 · -5°/0° Camber · Welded Diff · Stage-5 Engine & Nitro"
+                      specs: "Balanced +15/+35kg Drift Mass (keeps bite!) · Low F / High R Tire PSI · Ackermann -50 · -5°/0° Camber · Welded Diff · Stage-5 Engine"
                     },
                     {
                       id: "racing" as const,
@@ -6224,6 +6280,85 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       <option value="fwd">FWD (Front Drive)</option>
                     </select>
                   </div>
+                </div>
+
+                {/* Weight Balance Studio (Fixes overly-light drifting & gives full mass control) */}
+                <div className="p-3 rounded-2xl bg-zinc-900/80 border border-emerald-500/30 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-gaming font-bold text-emerald-300 uppercase tracking-wider">⚖️ CAR WEIGHT &amp; BALANCE CONTROL</span>
+                    <span className="text-[9px] font-mono text-zinc-400">
+                      {weightMode === "custom" ? `${customWeightKg >= 0 ? "+" : ""}${customWeightKg} kg` : weightMode.toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[
+                      { id: "auto" as const, label: "Auto" },
+                      { id: "light" as const, label: "Light" },
+                      { id: "balanced" as const, label: "Drift+" },
+                      { id: "heavy" as const, label: "Heavy" },
+                      { id: "custom" as const, label: "Custom" },
+                    ].map(wm => (
+                      <button
+                        key={wm.id}
+                        type="button"
+                        onClick={() => setWeightMode(wm.id)}
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-mono font-bold border transition-all cursor-pointer ${
+                          weightMode === wm.id
+                            ? "bg-emerald-500/25 border-emerald-400 text-emerald-200"
+                            : "bg-black/40 border-zinc-800 text-zinc-400 hover:border-zinc-600"
+                        }`}
+                      >
+                        {wm.label}
+                      </button>
+                    ))}
+                  </div>
+                  {weightMode === "custom" && (
+                    <div className="space-y-2 pt-1">
+                      <div>
+                        <div className="flex justify-between text-[10px] font-mono text-zinc-300">
+                          <span>Chassis Weight ({customWeightKg >= 0 ? `+${customWeightKg}kg Ballast` : `${customWeightKg}kg Light`})</span>
+                          <span className="text-emerald-300">{customWeightKg} kg</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-90}
+                          max={90}
+                          step={5}
+                          value={customWeightKg}
+                          onChange={(e) => setCustomWeightKg(Number(e.target.value))}
+                          className="w-full accent-emerald-400 cursor-pointer"
+                        />
+                        <div className="flex justify-between text-[9px] font-mono text-zinc-500">
+                          <span>-90kg (Ultra Light)</span>
+                          <span>0kg</span>
+                          <span>+90kg (Max Ballast)</span>
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[10px] font-mono text-zinc-300">
+                          <span>Front / Rear Weight Bias</span>
+                          <span className="text-cyan-300">{customWeightBias > 0 ? `+${customWeightBias} Front` : customWeightBias < 0 ? `${customWeightBias} Rear` : "50/50 Center"}</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-0.5}
+                          max={0.5}
+                          step={0.05}
+                          value={customWeightBias}
+                          onChange={(e) => setCustomWeightBias(Number(e.target.value))}
+                          className="w-full accent-cyan-400 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    disabled={anyPending || weightMode === "auto"}
+                    onClick={() => runTuneStudio({ engineId: "", upgradeCategories: [], selfTune: "" as any })}
+                    className="w-full py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 text-[10px] font-mono font-bold uppercase disabled:opacity-40 cursor-pointer"
+                  >
+                    ⚖️ Apply Weight Adjustment Only ({weightMode === "custom" ? `${customWeightKg >= 0 ? "+" : ""}${customWeightKg}kg` : weightMode.toUpperCase()})
+                  </button>
                 </div>
               </div>
 
@@ -6537,8 +6672,51 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               ))}
             </div>
 
-            {/* Materials, Tints, Wheel Rims, Flames & License Plates */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            {/* Special Exhaust Flame Packs */}
+            {stylingFlamePacks.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-mono text-amber-300 uppercase tracking-wider font-bold">
+                    🔥 SPECIAL EXHAUST FLAME PACKS ({stylingFlamePacks.length} BUNDLES · BACKFIRE #1-10 &amp; NITRO #1-8)
+                  </label>
+                  {styleFlamePackId && (
+                    <button
+                      type="button"
+                      onClick={() => setStyleFlamePackId("")}
+                      className="text-[10px] font-mono text-zinc-400 hover:text-white cursor-pointer"
+                    >
+                      Clear Pack ({styleFlamePackId})
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  {stylingFlamePacks.map((fp) => {
+                    const active = styleFlamePackId === fp.id;
+                    return (
+                      <button
+                        key={fp.id}
+                        type="button"
+                        onClick={() => applyFlamePack(fp)}
+                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer space-y-1 ${
+                          active
+                            ? "bg-amber-500/20 border-amber-400 text-white shadow-[0_0_15px_rgba(245,158,11,0.3)]"
+                            : "bg-zinc-900/80 border-zinc-800 text-zinc-300 hover:border-amber-500/50"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-gaming font-bold truncate">{fp.name}</span>
+                          <span className="w-3 h-3 rounded-full shrink-0 border border-white/30" style={{ backgroundColor: fp.colorHex }} />
+                        </div>
+                        <div className="text-[9px] font-mono text-zinc-400 truncate">{fp.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Materials, Tints, Wheel Rims, Tire Sidewalls, Flames & License Plates */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
               <div>
                 <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Body Paint Finish</label>
                 <div className="flex items-center gap-1.5">
@@ -6578,11 +6756,25 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
 
               <div>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Tire Sidewalls</label>
+                <select
+                  value={styleSidewallId}
+                  onChange={(e) => setStyleSidewallId(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                >
+                  <option value="">Keep Sidewalls</option>
+                  {stylingSideWalls.map(sw => (
+                    <option key={sw.id} value={sw.id}>{sw.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
                 <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Backfire + Nitro Flames</label>
                 <div className="grid grid-cols-2 gap-1.5">
                   <select
                     value={styleBackfireId}
-                    onChange={(e) => setStyleBackfireId(e.target.value)}
+                    onChange={(e) => { setStyleFlamePackId(""); setStyleBackfireId(e.target.value); }}
                     className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
                   >
                     {stylingBackfires.map(b => (
@@ -6591,7 +6783,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   </select>
                   <select
                     value={styleNitroId}
-                    onChange={(e) => setStyleNitroId(e.target.value)}
+                    onChange={(e) => { setStyleFlamePackId(""); setStyleNitroId(e.target.value); }}
                     className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
                   >
                     {stylingNitros.map(n => (
@@ -6628,7 +6820,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
 
               <div>
-                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Event License Plate</label>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Event Plate ({stylingPlates.length})</label>
                 <select
                   value={stylePlateId}
                   onChange={(e) => setStylePlateId(e.target.value)}
@@ -6677,6 +6869,54 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               <div className={`flex items-center gap-2 text-xs font-mono p-3 rounded-2xl border ${results.style_studio.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
                 {results.style_studio.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
                 <span>{results.style_studio.msg}</span>
+              </div>
+            )}
+          </div>
+
+          {/* IN-GAME CUSTOMIZATION UNLOCKER (ALL CARS: Body Kits, Parts, 165 Rims, Neons, Sidewalls, Flame Packs & 71+ Plates) */}
+          <div className="cyber-card rounded-3xl p-5 sm:p-6 space-y-4 border-2 border-amber-400/50 bg-gradient-to-br from-amber-950/35 via-orange-950/20 to-zinc-950">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-amber-300 text-[10px] font-gaming font-bold uppercase tracking-wider">
+                    🔓 FULL IN-GAME GARAGE UNLOCKER
+                  </span>
+                  <span className="text-[10px] font-mono text-zinc-400">
+                    {unlockerStats.totalRims} Rims · {unlockerStats.totalSidewalls} Sidewalls · {unlockerStats.totalBackfires + unlockerStats.totalNitros} Exhaust Flames · {unlockerStats.totalPlates} Plates · {unlockerStats.chassisWithKits} Car Kit Catalogs
+                  </span>
+                </div>
+                <h3 className="text-sm sm:text-base font-gaming font-black text-white uppercase tracking-wider">
+                  UNLOCK ALL BODY KITS, RIMS, NEONS, SIDEWALLS, FLAME PACKS &amp; PLATES IN-GAME
+                </h3>
+                <p className="text-xs font-chakra text-zinc-300">
+                  Unlocks every car&apos;s verified <code className="text-amber-300">body_kit_set</code> + <code className="text-amber-300">body_part_set</code>, all {unlockerStats.totalRims} wheel rims, 3-way underglow neons (note: CarX Street uses static dual-color neons &amp; Donuts/Event sidewalls), all {unlockerStats.totalFlamePacks} Special Exhaust Flame Packs, {unlockerStats.totalPlates} event license plates, all 8 vinyl packs, 99x tires &amp; Paint Booth presets so you can freely customize any car inside the game!
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={anyPending}
+                  onClick={() => handleUnlockAllCustomization("__ALL__")}
+                  className="px-5 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:from-amber-300 hover:to-rose-400 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_24px_rgba(245,158,11,0.45)]"
+                >
+                  {injectCustomPerk.isPending ? (
+                    <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> UNLOCKING CATALOG...</span>
+                  ) : "🔓 UNLOCK ALL CARS IN-GAME CUSTOMIZATION"}
+                </button>
+                <button
+                  type="button"
+                  disabled={anyPending}
+                  onClick={() => handleUnlockAllCustomization("selected")}
+                  className="px-4 py-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-amber-400/50 text-amber-300 font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                >
+                  🎯 Target Car Only
+                </button>
+              </div>
+            </div>
+            {results.unlock_customization_all && (
+              <div className={`flex items-center gap-2 text-xs font-mono p-3 rounded-2xl border ${results.unlock_customization_all.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
+                {results.unlock_customization_all.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+                <span>{results.unlock_customization_all.msg}</span>
               </div>
             )}
           </div>

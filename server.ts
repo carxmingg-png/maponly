@@ -2986,7 +2986,7 @@ export const SELF_TUNE_PRESETS: Record<SelfTuneMode, {
 }> = {
   drifting: {
     name: "Drifting Pro (Car-Adaptive)",
-    tagline: "-75 to -95kg Lightweight · Ackermann -50 (Parallel Lock) · Low F / High R Tire PSI · Welded Diff · Chassis-Calibrated Springs/Engine",
+    tagline: "Planted Drift Mass (+15/+35kg Light & Neutral Heavy) · Ackermann -50 · Low F / High R PSI · Welded Diff · Calibrated Springs",
     recommendedDrivetrain: "rwd",
     recommendedTire: "wheel_tires_set_2",
     subParts: []
@@ -3040,13 +3040,99 @@ export function classifyCarChassis(descId: string): { chassis: CarChassisClass; 
   return { chassis: "heavy_fr", label: "Heavy Muscle / GT" };
 }
 
+export type WeightControlMode = "auto" | "light" | "balanced" | "heavy" | "custom";
+
+export function buildWeightMassTune(
+  chassis: CarChassisClass,
+  mode: SelfTuneMode | "balanced",
+  weightMode: WeightControlMode = "auto",
+  customWeightKg?: number,
+  customWeightBias?: number
+): { tunes: StatTuneEntry; summary: string } {
+  const isHeavy = chassis === "heavy_fr";
+  const isMidRear = chassis === "mid_rear";
+
+  let massKg = 0;
+  let biasTune = isMidRear ? 0.3 : isHeavy ? -0.4 : (mode === "drifting" ? -0.1 : 0.1);
+  let label = "Auto";
+
+  if (weightMode === "custom") {
+    massKg = Math.max(-90, Math.min(90, Math.round(Number(customWeightKg) || 0)));
+    label = `Custom ${massKg >= 0 ? "+" : ""}${massKg}kg`;
+  } else if (weightMode === "light") {
+    massKg = isHeavy ? -85 : -70;
+    label = `Ultra Light ${massKg}kg`;
+  } else if (weightMode === "balanced") {
+    massKg = isHeavy ? 0 : 15;
+    label = `Balanced Drift +${massKg}kg`;
+  } else if (weightMode === "heavy") {
+    massKg = 60;
+    label = "Heavy Planted +60kg";
+  } else {
+    // Auto per mode + car class:
+    // Drifting keeps real chassis bite & pendulum inertia instead of over-stripping!
+    if (mode === "drifting") {
+      if (isHeavy) {
+        massKg = -20;
+        label = "Drift Heavy-Trim -20kg";
+      } else if (chassis === "awd_turbo" || isMidRear) {
+        massKg = 15;
+        label = "Drift Neutral +15kg";
+      } else {
+        massKg = 35;
+        label = "Drift Planted +35kg";
+      }
+    } else if (mode === "racing" || mode === "drag" || mode === "touge") {
+      massKg = isHeavy ? -90 : -70;
+      label = `Race Light ${massKg}kg`;
+    } else {
+      massKg = isHeavy ? -45 : 0;
+      label = massKg === 0 ? "Street Balanced 0kg" : `Street Trim ${massKg}kg`;
+    }
+  }
+
+  if (customWeightBias !== undefined && Number.isFinite(Number(customWeightBias))) {
+    biasTune = Math.max(-0.5, Math.min(0.5, Number(customWeightBias)));
+  }
+
+  const massSteps = massKg === 0 ? 0 : Math.max(1, Math.min(4, Math.ceil(Math.abs(massKg) / 22.5)));
+  const biasSteps = biasTune === 0 ? 0 : Math.max(1, Math.min(4, Math.ceil(Math.abs(biasTune) / 0.15)));
+
+  const massStat =
+    massKg > 0
+      ? { tune_amount: massKg, right_tune_steps: massSteps }
+      : massKg < 0
+        ? { tune_amount: massKg, left_tune_steps: massSteps }
+        : { tune_amount: 0, right_tune_steps: 0 };
+
+  const biasStat =
+    biasTune > 0
+      ? { tune_amount: Number(biasTune.toFixed(2)), right_tune_steps: biasSteps }
+      : biasTune < 0
+        ? { tune_amount: Number(biasTune.toFixed(2)), left_tune_steps: biasSteps }
+        : { tune_amount: 0, right_tune_steps: 0 };
+
+  return {
+    tunes: {
+      mass: massStat,
+      mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 },
+      mass_front_percent: biasStat,
+    },
+    summary: label,
+  };
+}
+
 function buildCarAdaptiveTunePlan(
   descId: string,
   mode: SelfTuneMode,
   userDrivetrain?: "rwd" | "awd" | "fwd",
-  userTireSet?: string
+  userTireSet?: string,
+  weightMode: WeightControlMode = "auto",
+  customWeightKg?: number,
+  customWeightBias?: number
 ): {
   chassisLabel: string;
+  weightSummary: string;
   drivetrain: "rwd" | "awd" | "fwd";
   diffPartId: string;
   tireSet: string;
@@ -3091,18 +3177,9 @@ function buildCarAdaptiveTunePlan(
   const spacerFront = mode === "drifting" ? "wheel_spacers_front_7" : "wheel_spacers_front_8";
   const spacerRear = mode === "drifting" ? "wheel_spacers_rear_5" : "wheel_spacers_rear_8";
 
-  // Weight & Center of Mass calibrated per car class (makes heavy boats agile & keeps mid-rear stable)
-  const massStrip: StatTuneEntry = {
-    mass: isHeavy
-      ? { tune_amount: -95.0, left_tune_steps: 4 }
-      : { tune_amount: -75.0601, left_tune_steps: 3 },
-    mass_up_percent: { tune_amount: -0.0725, left_tune_steps: 1 },
-    mass_front_percent: isMidRear
-      ? { tune_amount: 0.3, right_tune_steps: 3 }
-      : isHeavy
-        ? { tune_amount: -0.4, left_tune_steps: 2 }
-        : (mode === "drifting" ? { tune_amount: -0.1, left_tune_steps: 1 } : { tune_amount: 0.1, right_tune_steps: 2 }),
-  };
+  // Weight & Center of Mass calibrated per car class + user Weight Studio override
+  const weightResult = buildWeightMassTune(chassis, mode, weightMode, customWeightKg, customWeightBias);
+  const massStrip: StatTuneEntry = weightResult.tunes;
 
   // Engine tuning per mode + car class (responsive low-mid torque on drift & light cars, peak carry on race/drag)
   const engineSubParts: Array<{ prefix: string; tunes: StatTuneEntry }> = [
@@ -3417,6 +3494,7 @@ function buildCarAdaptiveTunePlan(
 
   return {
     chassisLabel: label,
+    weightSummary: weightResult.summary,
     drivetrain,
     diffPartId,
     tireSet,
@@ -3568,6 +3646,9 @@ export function modifyGarageCarsTuning(
     selfTune?: SelfTuneMode;
     autoUpgradeForSelfTune?: boolean;
     overclockTank?: boolean;
+    weightMode?: WeightControlMode;
+    customWeightKg?: number;
+    customWeightBias?: number;
   }
 ): { profile: any; tunedCount: number; actions: string[] } {
   const carsObj = profile?.cars?.items;
@@ -3607,7 +3688,15 @@ export function modifyGarageCarsTuning(
 
     // Build per-car physics plan if Self-Tuning is requested
     const adaptivePlan = opts.selfTune
-      ? buildCarAdaptiveTunePlan(car.__desc_id || "", opts.selfTune, opts.drivetrain, opts.tireSet)
+      ? buildCarAdaptiveTunePlan(
+          car.__desc_id || "",
+          opts.selfTune,
+          opts.drivetrain,
+          opts.tireSet,
+          opts.weightMode || "auto",
+          opts.customWeightKg,
+          opts.customWeightBias
+        )
       : null;
 
     // Determine categories to upgrade (explicit + autoUpgrade if self-tuning)
@@ -3689,7 +3778,20 @@ export function modifyGarageCarsTuning(
           }
         }
       }
-      const tag = `Self-Tune: ${SELF_TUNE_PRESETS[opts.selfTune].name} [${adaptivePlan.chassisLabel}]`;
+      const tag = `Self-Tune: ${SELF_TUNE_PRESETS[opts.selfTune].name} [${adaptivePlan.chassisLabel} · ${adaptivePlan.weightSummary}]`;
+      if (!actions.includes(tag)) {
+        actions.push(tag);
+      }
+    } else if (opts.weightMode && opts.weightMode !== "auto") {
+      // Standalone Weight Studio adjustment even without running a full Self-Tune mode
+      const { chassis, label } = classifyCarChassis(car.__desc_id || "");
+      const wResult = buildWeightMassTune(chassis, "balanced", opts.weightMode, opts.customWeightKg, opts.customWeightBias);
+      const bodyKey = findTuningCellKeyByPrefix(cells, "body_", "1") || "1";
+      if (cells[bodyKey]?.stack?._lv?.value?.cells) {
+        upsertSubPart(cells[bodyKey].stack._lv.value.cells, "body_weight_reduction_", "body_weight_reduction_5");
+        setSubPartTunes(cells[bodyKey].stack._lv.value.cells, "body_weight_reduction_", wResult.tunes, true);
+      }
+      const tag = `Weight Studio: ${wResult.summary} [${label}]`;
       if (!actions.includes(tag)) {
         actions.push(tag);
       }
@@ -3721,7 +3823,65 @@ export const STYLING_BACKFIRE_FLAMES = [
 
 export const STYLING_NITRO_FLAMES = [
   "exhaust_flame_nitro_1", "exhaust_flame_nitro_2", "exhaust_flame_nitro_3",
-  "exhaust_flame_nitro_4", "exhaust_flame_nitro_7", "exhaust_flame_nitro_8"
+  "exhaust_flame_nitro_4", "exhaust_flame_nitro_5", "exhaust_flame_nitro_6",
+  "exhaust_flame_nitro_7", "exhaust_flame_nitro_8"
+];
+
+export const EXHAUST_FLAME_PACKS = [
+  {
+    id: "inferno_gt",
+    name: "🔥 Inferno Dual-Jet Pack",
+    desc: "Stage-9 Wide Backfire + Stage-7 Twin-Core Nitro",
+    backfireId: "exhaust_flame_back_fire_9",
+    nitroId: "exhaust_flame_nitro_7",
+    colorHex: "#FF5500",
+  },
+  {
+    id: "yakuza_dragon",
+    name: "🐉 Yakuza Dragon Scorcher",
+    desc: "Max Stage-10 Backfire + Stage-8 Dragon Nitro",
+    backfireId: "exhaust_flame_back_fire_10",
+    nitroId: "exhaust_flame_nitro_8",
+    colorHex: "#FF0033",
+  },
+  {
+    id: "cyber_plasma",
+    name: "⚡ Cyber Plasma Blue Pack",
+    desc: "Stage-8 Titanium Pops + Stage-3 Plasma Blue Nitro",
+    backfireId: "exhaust_flame_back_fire_8",
+    nitroId: "exhaust_flame_nitro_3",
+    colorHex: "#00F0FF",
+  },
+  {
+    id: "toxic_venom",
+    name: "☣️ Toxic Venom Acid Pack",
+    desc: "Stage-6 Venom Backfire + Stage-4 Acid Nitro",
+    backfireId: "exhaust_flame_back_fire_6",
+    nitroId: "exhaust_flame_nitro_4",
+    colorHex: "#A3FF12",
+  },
+  {
+    id: "gold_apex",
+    name: "🏆 Apex Gold Pop & Bang",
+    desc: "Stage-5 Gold Crackles + Stage-2 High-Flame Nitro",
+    backfireId: "exhaust_flame_back_fire_5",
+    nitroId: "exhaust_flame_nitro_2",
+    colorHex: "#FFD700",
+  },
+  {
+    id: "street_classic",
+    name: "💨 Street Classic Flame Pack",
+    desc: "Stage-3 Street Backfire + Stage-1 Blue Nitro",
+    backfireId: "exhaust_flame_back_fire_3",
+    nitroId: "exhaust_flame_nitro_1",
+    colorHex: "#FF8800",
+  },
+];
+
+export const STYLING_TIRE_SIDE_WALLS = [
+  { id: "tire_side_wall_donuts", label: "🍩 White Lettering / Donuts Sidewall" },
+  { id: "tire_side_wall_9", label: "🏁 Street Event Tire Sidewall (#9)" },
+  { id: "tire_side_wall_empty", label: "Clean Black Sidewall (Stock)" },
 ];
 
 export const STYLING_LICENSE_PLATES = [
@@ -3744,6 +3904,155 @@ export const STYLING_WHEEL_RIMS = [
   "wheel_rim_1362", "wheel_rim_1363", "wheel_rim_1366", "wheel_rim_1367",
   "wheel_rim_1370", "wheel_rim_1373", "wheel_rim_1376", "wheel_rim_1473",
 ];
+
+interface FullStylingCatalog {
+  wheelRims: string[];
+  tireSideWalls: Array<{ id: string; label: string }>;
+  backfireFlames: string[];
+  nitroFlames: string[];
+  licensePlates: Array<{ id: string; label: string }>;
+  universalBodyParts: string[];
+  battlePassKeys: string[];
+  kitsByDescId: Record<string, string[]>;
+  partsByDescId: Record<string, string[]>;
+}
+let cachedFullStylingCatalog: FullStylingCatalog | null = null;
+
+function formatPlateLabel(plateId: string): string {
+  const known = STYLING_LICENSE_PLATES.find(p => p.id === plateId);
+  if (known) return known.label;
+  return plateId
+    .replace(/^number_?plate_/, "")
+    .split("_")
+    .filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+export function getFullStylingCatalog(): FullStylingCatalog {
+  if (cachedFullStylingCatalog) return cachedFullStylingCatalog;
+
+  const rims = new Set<string>(STYLING_WHEEL_RIMS);
+  const sidewalls = new Set<string>(STYLING_TIRE_SIDE_WALLS.map(s => s.id));
+  const backfires = new Set<string>(STYLING_BACKFIRE_FLAMES);
+  const nitros = new Set<string>(STYLING_NITRO_FLAMES);
+  const plates = new Set<string>(STYLING_LICENSE_PLATES.map(p => p.id));
+  const universalParts = new Set<string>([
+    "neon_front_static", "neon_side_static", "neon_rear_static",
+    "neon_front_empty", "neon_side_empty", "neon_rear_empty",
+    "tire_side_wall_donuts", "tire_side_wall_empty", "tire_side_wall_9",
+    "brake_caliper_1", "brake_caliper_2", "brake_caliper_3",
+    "brake_rotor_1", "brake_rotor_2", "brake_rotor_3", "brake_rotor_4", "brake_rotor_5",
+    "suspension_mac_pherson", "suspension_double_wishbone", "suspension_arms_angle",
+    "suspension_arms", "suspension_arms1", "suspension_arms2",
+  ]);
+  const kitsByDescId: Record<string, Set<string>> = {};
+  const partsByDescId: Record<string, Set<string>> = {};
+
+  const scanCarMap = (carsMap: Record<string, any> | null | undefined) => {
+    if (!carsMap || typeof carsMap !== "object") return;
+    for (const car of Object.values(carsMap)) {
+      if (!car || typeof car !== "object") continue;
+      const desc = String(car.__desc_id || "").trim();
+      const kits: string[] = Array.isArray(car.body_kit_set?.keys) ? car.body_kit_set.keys : [];
+      if (desc && kits.length > 0) {
+        kitsByDescId[desc] = kitsByDescId[desc] || new Set<string>();
+        for (const k of kits) if (typeof k === "string") kitsByDescId[desc].add(k);
+      }
+      const parts: string[] = Array.isArray(car.body_part_set?.keys) ? car.body_part_set.keys : [];
+      for (const p of parts) {
+        if (typeof p !== "string") continue;
+        if (p.startsWith("wheel_rim_")) {
+          rims.add(p);
+          universalParts.add(p);
+        } else if (p.startsWith("tire_side_wall_")) {
+          sidewalls.add(p);
+          universalParts.add(p);
+        } else if (p.startsWith("exhaust_flame_back_fire_")) {
+          backfires.add(p);
+          universalParts.add(p);
+        } else if (p.startsWith("exhaust_flame_nitro_")) {
+          nitros.add(p);
+          universalParts.add(p);
+        } else if (p.startsWith("number_plate_")) {
+          plates.add(p);
+          universalParts.add(p);
+        } else if (
+          p.startsWith("neon_") ||
+          p.startsWith("brake_") ||
+          p.startsWith("suspension_")
+        ) {
+          universalParts.add(p);
+        } else if (desc) {
+          partsByDescId[desc] = partsByDescId[desc] || new Set<string>();
+          partsByDescId[desc].add(p);
+        }
+      }
+      // Also check equipped styling cells inside car.tuning.cells["5"]
+      const sc = car?.tuning?.cells?.["5"]?.stack?._lv?.value?.cells;
+      if (sc && typeof sc === "object") {
+        for (const v of Object.values(sc) as any[]) {
+          const sid = v?.stack?.id;
+          if (typeof sid !== "string") continue;
+          if (sid.startsWith("wheel_rim_")) { rims.add(sid); universalParts.add(sid); }
+          else if (sid.startsWith("tire_side_wall_")) { sidewalls.add(sid); universalParts.add(sid); }
+          else if (sid.startsWith("exhaust_flame_back_fire_")) { backfires.add(sid); universalParts.add(sid); }
+          else if (sid.startsWith("exhaust_flame_nitro_")) { nitros.add(sid); universalParts.add(sid); }
+          else if (sid.startsWith("number_plate_")) { plates.add(sid); universalParts.add(sid); }
+        }
+      }
+    }
+  };
+
+  scanCarMap(EXTREME_PROFILE?.cars?.items);
+  scanCarMap(PREMIUM_BUILDS);
+  scanCarMap(BOT_CARS_189);
+  scanCarMap(CUSTOM_CARS_FLEET);
+
+  const bpKeys: string[] = Array.isArray(EXTREME_PROFILE?.battle_pass_event_rewards?.keys)
+    ? EXTREME_PROFILE.battle_pass_event_rewards.keys
+    : [];
+  for (const bpk of bpKeys) {
+    if (typeof bpk !== "string") continue;
+    if (bpk.startsWith("unlock_number_plate_")) {
+      const pid = bpk.replace(/^unlock_/, "");
+      plates.add(pid);
+      universalParts.add(pid);
+    } else if (bpk.startsWith("unlock_numberplate_")) {
+      const pid = "number_plate_" + bpk.replace(/^unlock_numberplate_/, "");
+      plates.add(pid);
+      universalParts.add(pid);
+    } else if (bpk.startsWith("unlock_tire_side_wall_")) {
+      const sw = bpk.replace(/^unlock_/, "");
+      sidewalls.add(sw);
+      universalParts.add(sw);
+    }
+  }
+
+  for (const r of rims) universalParts.add(r);
+  for (const sw of sidewalls) universalParts.add(sw);
+  for (const bf of backfires) universalParts.add(bf);
+  for (const nf of nitros) universalParts.add(nf);
+  for (const pl of plates) universalParts.add(pl);
+
+  const naturalSort = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+
+  cachedFullStylingCatalog = {
+    wheelRims: Array.from(rims).sort(naturalSort),
+    tireSideWalls: Array.from(sidewalls).sort(naturalSort).map(id => {
+      const known = STYLING_TIRE_SIDE_WALLS.find(s => s.id === id);
+      return known || { id, label: id.replace(/^tire_side_wall_/, "Sidewall: ").toUpperCase() };
+    }),
+    backfireFlames: Array.from(backfires).sort(naturalSort),
+    nitroFlames: Array.from(nitros).sort(naturalSort),
+    licensePlates: Array.from(plates).sort(naturalSort).map(id => ({ id, label: formatPlateLabel(id) })),
+    universalBodyParts: Array.from(universalParts),
+    battlePassKeys: bpKeys,
+    kitsByDescId: Object.fromEntries(Object.entries(kitsByDescId).map(([k, s]) => [k, Array.from(s)])),
+    partsByDescId: Object.fromEntries(Object.entries(partsByDescId).map(([k, s]) => [k, Array.from(s)])),
+  };
+  return cachedFullStylingCatalog;
+}
 
 export const SHOWCAR_VISUAL_THEMES = [
   {
@@ -3897,7 +4206,10 @@ export function modifyCarStylingAndNeon(
     caliperColor?: string;
     rotorId?: string;
     backfireId?: string;
+    flamePackId?: string;
+    backfireId?: string;
     nitroId?: string;
+    sidewallId?: string;
     plateId?: string;
     cloneLiveryFromExtreme?: boolean;
   }
@@ -3924,6 +4236,11 @@ export function modifyCarStylingAndNeon(
     if ((item as any)?.__desc_id) extDescMap[(item as any).__desc_id] = item;
   }
 
+  const styleCat = getFullStylingCatalog();
+  const matchedFlamePack = opts.flamePackId ? EXHAUST_FLAME_PACKS.find(fp => fp.id === opts.flamePackId) : null;
+  const resolvedBackfireId = matchedFlamePack?.backfireId || opts.backfireId;
+  const resolvedNitroId = matchedFlamePack?.nitroId || opts.nitroId;
+
   const neonMainHex = toCarxHex(opts.neonMain || "#00F0FF", "FF");
   const neonSecHex = toCarxHex(opts.neonSecondary || opts.neonMain || "#FF007F", "FF");
   const smokeHex = toCarxHex(opts.smokeColor || opts.neonMain || "#00F0FF", "FF");
@@ -3942,21 +4259,15 @@ export function modifyCarStylingAndNeon(
     const car = carsObj[cid];
     if (!car || typeof car !== "object") continue;
 
-    // Ensure unlock sets contain neon, plates, flames, and vinyl packs
+    // Ensure unlock sets contain all 165 rims, sidewalls, neon, plates, flames, and vinyl packs
     car.body_part_set = car.body_part_set || { keys: [] };
     const bpSet = new Set<string>(Array.isArray(car.body_part_set.keys) ? car.body_part_set.keys : []);
-    for (const k of [
-      "neon_front_static", "neon_side_static", "neon_rear_static",
-      "neon_front_empty", "neon_side_empty", "neon_rear_empty",
-      "tire_side_wall_empty", "tire_side_wall_9",
-      ...STYLING_BACKFIRE_FLAMES,
-      ...STYLING_NITRO_FLAMES,
-      ...STYLING_LICENSE_PLATES.map(p => p.id),
-    ]) {
+    for (const k of styleCat.universalBodyParts) {
       bpSet.add(k);
     }
     if (opts.rimId) bpSet.add(opts.rimId);
     if (opts.rotorId) bpSet.add(opts.rotorId);
+    if (opts.sidewallId) bpSet.add(opts.sidewallId);
     car.body_part_set.keys = Array.from(bpSet);
 
     car.vinyl_pack_set = car.vinyl_pack_set || { keys: [] };
@@ -4069,11 +4380,15 @@ export function modifyCarStylingAndNeon(
     if (opts.rotorId) {
       val.cells.styling_brake_rotor = { stack: { id: opts.rotorId, _lv: { value: {} } } };
     }
-    if (opts.backfireId) {
-      val.cells.styling_exhaust_flame_back_fire = { stack: { id: opts.backfireId, _lv: { value: {} } } };
+    if (opts.sidewallId) {
+      val.cells.styling_tire_side_wall_front = { stack: { id: opts.sidewallId, _lv: { value: {} } } };
+      val.cells.styling_tire_side_wall_rear = { stack: { id: opts.sidewallId, _lv: { value: {} } } };
     }
-    if (opts.nitroId) {
-      val.cells.styling_exhaust_flame_nitro = { stack: { id: opts.nitroId, _lv: { value: {} } } };
+    if (resolvedBackfireId) {
+      val.cells.styling_exhaust_flame_back_fire = { stack: { id: resolvedBackfireId, _lv: { value: {} } } };
+    }
+    if (resolvedNitroId) {
+      val.cells.styling_exhaust_flame_nitro = { stack: { id: resolvedNitroId, _lv: { value: {} } } };
     }
     if (opts.plateId) {
       val.cells.styling_number_plate = { stack: { id: opts.plateId, _lv: { value: {} } } };
@@ -4083,6 +4398,128 @@ export function modifyCarStylingAndNeon(
   }
 
   return { profile, styledCount };
+}
+
+// ── Full In-Game Customization Unlocker (All Cars: Kits, Parts, 165 Rims, Neons, Sidewalls, Plates, Flames, Vinyls) ──
+export function injectAllCarsCustomizationUnlocker(
+  profile: any,
+  opts: { targetCarId?: string } = {}
+): {
+  profile: any;
+  unlockedCars: number;
+  rimsCount: number;
+  platesCount: number;
+  flamesCount: number;
+  sidewallsCount: number;
+  kitsUnlocked: number;
+  partsUnlocked: number;
+} {
+  const styleCat = getFullStylingCatalog();
+  const carsObj = profile?.cars?.items || {};
+
+  let targetKeys: string[] = [];
+  if (opts.targetCarId && opts.targetCarId !== "__ALL__" && opts.targetCarId !== "__CURRENT__" && carsObj[opts.targetCarId]) {
+    targetKeys = [opts.targetCarId];
+  } else if (opts.targetCarId === "__CURRENT__") {
+    const cur = String(profile.current_car_id || "");
+    if (cur && carsObj[cur]) targetKeys = [cur];
+    else targetKeys = Object.keys(carsObj);
+  } else {
+    targetKeys = Object.keys(carsObj);
+  }
+
+  let unlockedCars = 0;
+  let kitsUnlocked = 0;
+  let partsUnlocked = 0;
+
+  for (const cid of targetKeys) {
+    const car = carsObj[cid];
+    if (!car || typeof car !== "object") continue;
+    const desc = String(car.__desc_id || "").trim();
+
+    // 1. Body Kit Set for this chassis
+    car.body_kit_set = car.body_kit_set || { keys: [] };
+    const bkSet = new Set<string>(Array.isArray(car.body_kit_set.keys) ? car.body_kit_set.keys : []);
+    bkSet.add("rnt_bkit");
+    bkSet.add("stock_bkit");
+    for (const kit of styleCat.kitsByDescId[desc] || []) {
+      if (!bkSet.has(kit)) kitsUnlocked++;
+      bkSet.add(kit);
+    }
+    car.body_kit_set.keys = Array.from(bkSet);
+
+    // 2. Body Part Set = all verified parts for this car's chassis + ALL 165 rims, neons, sidewalls, 71+ plates, flame packs, brakes
+    car.body_part_set = car.body_part_set || { keys: [] };
+    const bpSet = new Set<string>(Array.isArray(car.body_part_set.keys) ? car.body_part_set.keys : []);
+    for (const part of styleCat.partsByDescId[desc] || []) {
+      if (!bpSet.has(part)) partsUnlocked++;
+      bpSet.add(part);
+    }
+    for (const up of styleCat.universalBodyParts) {
+      if (!bpSet.has(up)) partsUnlocked++;
+      bpSet.add(up);
+    }
+    car.body_part_set.keys = Array.from(bpSet);
+
+    // 3. Vinyl Packs (all 8 Hard + Soft packs)
+    car.vinyl_pack_set = car.vinyl_pack_set || { keys: [] };
+    const vpSet = new Set<string>(Array.isArray(car.vinyl_pack_set.keys) ? car.vinyl_pack_set.keys : []);
+    for (const vp of [
+      "styling_vinyl_hard_0", "styling_vinyl_hard_1", "styling_vinyl_hard_2", "styling_vinyl_hard_3",
+      "styling_vinyl_soft_0", "styling_vinyl_soft_1", "styling_vinyl_soft_2", "styling_vinyl_soft_3",
+    ]) vpSet.add(vp);
+    car.vinyl_pack_set.keys = Array.from(vpSet);
+
+    unlockedCars++;
+  }
+
+  // 4. BattlePass / Event Rewards keys (71 license plates + tire sidewall unlock + event customization keys)
+  profile.battle_pass_event_rewards = profile.battle_pass_event_rewards || { keys: [] };
+  const bpKeys = new Set<string>(Array.isArray(profile.battle_pass_event_rewards.keys) ? profile.battle_pass_event_rewards.keys : []);
+  for (const k of styleCat.battlePassKeys) bpKeys.add(k);
+  bpKeys.add("unlock_tire_side_wall_9");
+  profile.battle_pass_event_rewards.keys = Array.from(bpKeys);
+
+  // 5. Custom Paint Booth Presets (preserve + ensure 10 pro colors)
+  if (!Array.isArray(profile.styling_custom_paints_presets) || profile.styling_custom_paints_presets.length < 5) {
+    const extPresets = Array.isArray(EXTREME_PROFILE?.styling_custom_paints_presets)
+      ? EXTREME_PROFILE.styling_custom_paints_presets
+      : [
+          { color: "#00F0FFFF", material: 6 },
+          { color: "#FF007FFF", material: 6 },
+          { color: "#99001AFF", material: 6 },
+          { color: "#A3FF12FF", material: 5 },
+          { color: "#FFD700FF", material: 7 },
+          { color: "#111116FF", material: 3 },
+          { color: "#FFFFFFFF", material: 7 },
+          { color: "#7C3AEDFF", material: 6 },
+        ];
+    profile.styling_custom_paints_presets = structuredClone(extPresets);
+  }
+
+  // 6. Tires & Styling Warehouse Collections
+  profile.consumed_resources = profile.consumed_resources || {};
+  profile.consumed_resources.tires = Math.max(Number(profile.consumed_resources.tires || 0), 99);
+
+  if (EXTREME_PROFILE?.player_inventory) {
+    profile.player_inventory = profile.player_inventory || {};
+    for (const invKey of ["styling_parts_collection", "styling_bodykits_collection", "tuning_parts_collection"]) {
+      if (!profile.player_inventory[invKey] && EXTREME_PROFILE.player_inventory[invKey]) {
+        profile.player_inventory[invKey] = structuredClone(EXTREME_PROFILE.player_inventory[invKey]);
+      }
+    }
+  }
+
+  return {
+    profile,
+    unlockedCars,
+    rimsCount: styleCat.wheelRims.length,
+    platesCount: styleCat.licensePlates.length,
+    flamesCount: styleCat.backfireFlames.length + styleCat.nitroFlames.length,
+    sidewallsCount: styleCat.tireSideWalls.length,
+    kitsUnlocked,
+    partsUnlocked,
+  };
 }
 
 // ── New Dump-Derived Profile Tools (#9 FastTravel/Ads, #10 Profile Card, #7 Vinyls, #4 VIP Flag) ──
@@ -7573,6 +8010,7 @@ app.get(["/api/cars/extreme", "/cars/extreme"], (req, res) => {
 // Get Pro Dyno Tuning Studio Catalog (108 Donor Engines, Car Names & Photos, Self-Tune Presets)
 app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
   const catalog = getTuningCatalog();
+  const styleCat = getFullStylingCatalog();
   const selfTuneSummary = Object.entries(SELF_TUNE_PRESETS).map(([id, p]) => ({
     id,
     name: p.name,
@@ -7590,10 +8028,22 @@ app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
     selfTunePresets: selfTuneSummary,
     achievements: PROFILE_ACHIEVEMENT_BADGES,
     stylingThemes: SHOWCAR_VISUAL_THEMES,
-    wheelRims: STYLING_WHEEL_RIMS,
-    backfireFlames: STYLING_BACKFIRE_FLAMES,
-    nitroFlames: STYLING_NITRO_FLAMES,
-    licensePlates: STYLING_LICENSE_PLATES,
+    wheelRims: styleCat.wheelRims,
+    tireSideWalls: styleCat.tireSideWalls,
+    backfireFlames: styleCat.backfireFlames,
+    nitroFlames: styleCat.nitroFlames,
+    flamePacks: EXHAUST_FLAME_PACKS,
+    licensePlates: styleCat.licensePlates,
+    unlockerStats: {
+      totalRims: styleCat.wheelRims.length,
+      totalPlates: styleCat.licensePlates.length,
+      totalSidewalls: styleCat.tireSideWalls.length,
+      totalBackfires: styleCat.backfireFlames.length,
+      totalNitros: styleCat.nitroFlames.length,
+      totalFlamePacks: EXHAUST_FLAME_PACKS.length,
+      chassisWithKits: Object.keys(styleCat.kitsByDescId).length,
+      chassisWithParts: Object.keys(styleCat.partsByDescId).length,
+    }
   });
 });
 
@@ -8569,6 +9019,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     inject_syndicate_vault: "unlock_clubs",
     tune_studio: "get_all_cars",
     style_studio: "battlepass",
+    unlock_customization_all: "battlepass",
     reset_fast_travel_ads: "cash_gold",
     customize_profile_card: "battlepass",
     unlock_vinyl_packs_custom: "battlepass",
@@ -8650,6 +9101,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     inject_syndicate_vault: 3,
     tune_studio: 2,
     style_studio: 2,
+    unlock_customization_all: 3,
     reset_fast_travel_ads: 1,
     customize_profile_card: 1,
     unlock_vinyl_packs_custom: 2,
@@ -8968,9 +9420,12 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         tireSet,
         selfTune,
         autoUpgradeForSelfTune = true,
-        overclockTank = false
+        overclockTank = false,
+        weightMode = "auto",
+        customWeightKg,
+        customWeightBias
       } = req.body;
-      console.log(`[TUNING STUDIO] Target=${targetCarId} Engine=${engineId || "keep"} SelfTune=${selfTune || "none"} Cats=${JSON.stringify(upgradeCategories || [])}`);
+      console.log(`[TUNING STUDIO] Target=${targetCarId} Engine=${engineId || "keep"} SelfTune=${selfTune || "none"} Weight=${weightMode}(${customWeightKg ?? "auto"}) Cats=${JSON.stringify(upgradeCategories || [])}`);
       const tuneRes = await CarXClient.runNexusV76Sync(
         {
           token,
@@ -8980,7 +9435,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
           email: req.body.email,
           password: req.body.password,
           allowFreshInit: true,
-          label: `TUNE_STUDIO:${selfTune || engineId || "UPGRADE"}`
+          label: `TUNE_STUDIO:${selfTune || engineId || weightMode || "UPGRADE"}`
         },
         (profile) => {
           const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
@@ -8992,7 +9447,10 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
             tireSet: tireSet || undefined,
             selfTune: selfTune || undefined,
             autoUpgradeForSelfTune,
-            overclockTank
+            overclockTank,
+            weightMode: weightMode || "auto",
+            customWeightKg: customWeightKg !== undefined ? Number(customWeightKg) : undefined,
+            customWeightBias: customWeightBias !== undefined ? Number(customWeightBias) : undefined
           });
           if (result.tunedCount === 0) {
             return { profile: result.profile, message: "⚠️ No matching car found in garage to tune." };
@@ -9037,7 +9495,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
           }
           return {
             profile: styled.profile,
-            message: `🌈 Applied Neon, Paint & Visual Styling Studio to ${styled.styledCount} car(s) via NRE-Safe v76 sync!`
+            message: `🌈 Applied Neon, Paint, Sidewalls, Flame Packs & Visual Styling to ${styled.styledCount} car(s) via NRE-Safe v76 sync!`
           };
         }
       );
@@ -9047,6 +9505,36 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         return res.json({ success: true, message: styleRes.message, stats: styleRes.stats, ...creditResponse(remCredits) });
       }
       return res.status(400).json({ success: false, message: styleRes.message || "Failed to sync car styling." });
+    }
+
+    if (service_type === "unlock_customization_all") {
+      const targetScope = req.body.targetCarId || "__ALL__";
+      const unlockRes = await CarXClient.runNexusV76Sync(
+        {
+          token,
+          userId,
+          deviceId,
+          uniqueId,
+          email: req.body.email,
+          password: req.body.password,
+          allowFreshInit: true,
+          label: `UNLOCK_CUSTOMIZATION:${targetScope}`
+        },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          const unlocked = injectAllCarsCustomizationUnlocker(healed, { targetCarId: targetScope });
+          return {
+            profile: unlocked.profile,
+            message: `🔓 Unlocked ALL in-game customization for ${unlocked.unlockedCars} car(s): ${unlocked.rimsCount} Rims · ${unlocked.sidewallsCount} Sidewalls · ${unlocked.flamesCount} Exhaust Flames · ${unlocked.platesCount} Plates · +${unlocked.kitsUnlocked} Kits & +${unlocked.partsUnlocked} Body Parts!`,
+          };
+        }
+      );
+      if (unlockRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: unlockRes.message, stats: unlockRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: unlockRes.message || "Failed to unlock customization catalog." });
     }
 
     if (service_type === "reset_fast_travel_ads") {
