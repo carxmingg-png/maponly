@@ -60,6 +60,8 @@ interface ProfileStats {
   unlocked_maps?: string[];
   current_car: string;
   current_car_id?: string;
+  current_car_name?: string;
+  current_car_image?: string;
   streetPass: boolean;
   premium: boolean;
   isVerified: boolean;
@@ -72,9 +74,14 @@ interface ProfileStats {
   cars_list?: Array<{
     id: string;
     descId: string;
+    carName?: string;
+    carBrand?: string;
+    carYear?: string;
+    carImage?: string;
     mileage?: number;
     rating?: number;
     engineId?: string;
+    engineLabel?: string;
     drivetrain?: string;
     tireSet?: string;
     upgradedCount?: number;
@@ -979,6 +986,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   // ── Pro Dyno Tuning Studio & Dump Utilities State ─────────────────────────
   const [tuneTargetCarId, setTuneTargetCarId] = useState<string>("__CURRENT__");
+  const [garageSearch, setGarageSearch] = useState<string>("");
   const [tuneEngineCat, setTuneEngineCat] = useState<string>("all");
   const [tuneEngineSearch, setTuneEngineSearch] = useState<string>("");
   const [selectedEngineId, setSelectedEngineId] = useState<string>("");
@@ -1114,6 +1122,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             unlocked_maps: d.stats.unlocked_maps || [],
             current_car: d.stats.current_car || "toyotasupra2020",
             current_car_id: d.stats.current_car_id || "",
+            current_car_name: d.stats.current_car_name || "",
+            current_car_image: d.stats.current_car_image || "",
             streetPass: !!d.stats.street_pass,
             premium: true,
             isVerified: !!d.stats.isVerified,
@@ -1989,11 +1999,31 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   // ── Tuning Studio & Dump Utilities Catalog + Handlers ─────────────────────
   const tuningCatalogQuery = useGetTuningCatalog({ query: { queryKey: getGetTuningCatalogQueryKey(), enabled: true } });
+  const carCatalog = (tuningCatalogQuery.data?.carCatalog || {}) as Record<string, {
+    id: string;
+    name: string;
+    brand: string;
+    year: string;
+    image: string;
+  }>;
+  const resolveCarVisual = (descId?: string, carRow?: { carName?: string; carBrand?: string; carYear?: string; carImage?: string }) => {
+    const clean = String(descId || "").replace(/^car_/, "").replace(/_sp[12]/g, "");
+    const meta = carCatalog[String(descId || "")] || carCatalog[clean];
+    return {
+      name: carRow?.carName || meta?.name || clean || "Unknown Car",
+      brand: carRow?.carBrand || meta?.brand || "CarX",
+      year: carRow?.carYear || meta?.year || "",
+      image: carRow?.carImage || meta?.image || "",
+    };
+  };
   const catalogEngines = (tuningCatalogQuery.data?.engines || []) as Array<{
     id: string;
     label: string;
     category: string;
     sourceCar: string;
+    sourceCarName?: string;
+    sourceCarImage?: string;
+    brand?: string;
     partsCount: number;
   }>;
   const catalogTireSets = (tuningCatalogQuery.data?.tireSets || [
@@ -2015,11 +2045,24 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const filteredCatalogEngines = catalogEngines.filter(e => {
     const matchCat = tuneEngineCat === "all" || e.category === tuneEngineCat;
-    const matchSearch = !tuneEngineSearch.trim() ||
-      e.label.toLowerCase().includes(tuneEngineSearch.toLowerCase()) ||
-      e.id.toLowerCase().includes(tuneEngineSearch.toLowerCase()) ||
-      e.sourceCar.toLowerCase().includes(tuneEngineSearch.toLowerCase());
+    const q = tuneEngineSearch.toLowerCase().trim();
+    const matchSearch = !q ||
+      e.label.toLowerCase().includes(q) ||
+      e.id.toLowerCase().includes(q) ||
+      e.sourceCar.toLowerCase().includes(q) ||
+      (e.sourceCarName || "").toLowerCase().includes(q) ||
+      (e.brand || "").toLowerCase().includes(q);
     return matchCat && matchSearch;
+  });
+
+  const filteredGarageCars = (profile?.cars_list || []).filter(c => {
+    const q = garageSearch.toLowerCase().trim();
+    if (!q) return true;
+    const vis = resolveCarVisual(c.descId, c);
+    return vis.name.toLowerCase().includes(q) ||
+      vis.brand.toLowerCase().includes(q) ||
+      (c.descId || "").toLowerCase().includes(q) ||
+      (c.engineLabel || "").toLowerCase().includes(q);
   });
 
   const toggleUpgradeCategory = (cat: string) => {
@@ -5818,13 +5861,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <button
                     type="button"
                     onClick={() => setTuneTargetCarId("__CURRENT__")}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold border transition-all cursor-pointer flex items-center gap-2 ${
                       tuneTargetCarId === "__CURRENT__"
                         ? "bg-sky-500 text-black border-sky-300 shadow-[0_0_15px_rgba(56,189,248,0.45)]"
                         : "bg-zinc-900/80 text-zinc-300 border-zinc-700 hover:border-sky-400/50"
                     }`}
                   >
-                    🎯 Active Car ({profile?.current_car || "Auto"})
+                    {resolveCarVisual(profile?.current_car).image && (
+                      <img
+                        src={resolveCarVisual(profile?.current_car).image}
+                        alt={resolveCarVisual(profile?.current_car).name}
+                        className="w-6 h-4 rounded object-cover border border-black/30"
+                      />
+                    )}
+                    <span>🎯 Active: {profile?.current_car_name || resolveCarVisual(profile?.current_car).name || "Auto"}</span>
                   </button>
                   <button
                     type="button"
@@ -5840,46 +5890,80 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
               </div>
 
-              {/* Live Garage Car Inspector Cards */}
+              {profile?.cars_list && profile.cars_list.length > 0 && (
+                <input
+                  type="text"
+                  value={garageSearch}
+                  onChange={(e) => setGarageSearch(e.target.value)}
+                  placeholder="Filter your garage by real car name, brand, or code (e.g. Supra, BMW, Skyline, Porsche)..."
+                  className="w-full px-3.5 py-2 rounded-xl bg-zinc-900/90 border border-zinc-700/80 text-xs font-mono text-white placeholder:text-zinc-500"
+                />
+              )}
+
+              {/* Live Garage Car Inspector Cards with Photos & Real Car Names */}
               {profile?.cars_list && profile.cars_list.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 max-h-48 overflow-y-auto pr-1">
-                  {profile.cars_list.map((c) => {
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 max-h-80 overflow-y-auto pr-1">
+                  {filteredGarageCars.map((c) => {
                     const isSelected = tuneTargetCarId === String(c.id);
                     const isCurrent = String(c.id) === String(profile.current_car_id || "");
+                    const vis = resolveCarVisual(c.descId, c);
                     return (
                       <button
                         key={c.id}
                         type="button"
                         onClick={() => setTuneTargetCarId(String(c.id))}
-                        className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
+                        className={`p-2 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-2 overflow-hidden ${
                           isSelected
-                            ? "bg-sky-500/20 border-sky-400 shadow-[0_0_15px_rgba(56,189,248,0.3)]"
-                            : "bg-zinc-900/70 border-zinc-800 hover:border-zinc-600"
+                            ? "bg-sky-500/20 border-sky-400 shadow-[0_0_18px_rgba(56,189,248,0.35)]"
+                            : "bg-zinc-900/80 border-zinc-800 hover:border-zinc-600"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-gaming font-bold text-white truncate uppercase">
-                            {c.descId}
-                          </span>
-                          <div className="flex items-center gap-1 shrink-0">
+                        <div className="relative w-full h-24 rounded-xl overflow-hidden bg-zinc-950 border border-white/10">
+                          {vis.image ? (
+                            <img
+                              src={vis.image}
+                              alt={vis.name}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-zinc-600">
+                              <Car className="w-8 h-8" />
+                            </div>
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                          <div className="absolute top-1.5 left-1.5 flex items-center gap-1">
+                            <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/75 text-sky-300 border border-sky-400/30">
+                              {vis.brand}{vis.year ? ` '${vis.year.slice(-2)}` : ""}
+                            </span>
+                          </div>
+                          <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
                             {isCurrent && (
-                              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-amber-500 text-black font-bold">
                                 ACTIVE
                               </span>
                             )}
                             {c.hasSelfTune && (
-                              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                              <span className="text-[8px] font-mono px-1.5 py-0.5 rounded bg-emerald-500 text-black font-bold">
                                 TUNED
                               </span>
                             )}
                           </div>
+                          <div className="absolute bottom-1.5 left-2 right-2">
+                            <div className="text-xs font-gaming font-bold text-white truncate drop-shadow">
+                              {vis.name}
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-[10px] font-mono text-zinc-400 truncate">
-                          Eng: <span className="text-sky-300">{c.engineId ? c.engineId.replace(/^engine_/, "") : "stock"}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-[9px] font-mono text-zinc-500">
-                          <span>{c.drivetrain ? c.drivetrain.replace("transmission_gear_drive_", "").replace("_stock", "").toUpperCase() : "STOCK"}</span>
-                          <span>{c.tireSet ? c.tireSet.replace("wheel_tires_set_", "Tire S") : "Stock Tire"} · {c.upgradedCount || 0} parts</span>
+
+                        <div className="px-1 space-y-0.5">
+                          <div className="text-[10px] font-mono text-zinc-400 truncate">
+                            Eng: <span className="text-sky-300 font-bold">{c.engineLabel || (c.engineId ? c.engineId.replace(/^engine_/, "") : "Stock")}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-[9px] font-mono text-zinc-500">
+                            <span>{c.drivetrain ? c.drivetrain.replace("transmission_gear_drive_", "").replace("_stock", "").toUpperCase() : "STOCK"} · {c.tireSet ? c.tireSet.replace("wheel_tires_set_", "Tire S") : "Stock"}</span>
+                            <span>{c.descId}</span>
+                          </div>
                         </div>
                       </button>
                     );
@@ -5887,7 +5971,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
               ) : (
                 <div className="p-3 rounded-2xl bg-black/50 border border-zinc-800 text-xs font-mono text-zinc-400">
-                  Tip: Click "REFRESH GARAGE" to inspect every individual car in your account, or leave 🎯 Active Car selected.
+                  Tip: Click "REFRESH GARAGE" to inspect every car in your garage with photos &amp; real car names, or leave 🎯 Active Car selected.
                 </div>
               )}
             </div>
@@ -6161,27 +6245,43 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white placeholder:text-zinc-500"
                 />
 
-                {/* Engine Picker List */}
-                <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+                {/* Engine Picker List with Donor Car Photos & Names */}
+                <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
                   {filteredCatalogEngines.map(eng => {
                     const active = selectedEngineId === eng.id;
+                    const thumb = eng.sourceCarImage || resolveCarVisual(eng.sourceCar).image;
+                    const donorName = eng.sourceCarName || resolveCarVisual(eng.sourceCar).name;
                     return (
                       <button
                         key={eng.id}
                         type="button"
                         onClick={() => setSelectedEngineId(active ? "" : eng.id)}
-                        className={`w-full px-3 py-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`w-full p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
                           active
                             ? "bg-amber-500/20 border-amber-400 text-white shadow-[0_0_12px_rgba(245,158,11,0.3)]"
                             : "bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-600"
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-gaming font-bold truncate">{eng.label}</div>
-                          <div className="text-[9px] font-mono text-zinc-400 truncate">From: {eng.sourceCar} · {eng.id}</div>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {thumb ? (
+                            <img
+                              src={thumb}
+                              alt={donorName}
+                              loading="lazy"
+                              className="w-12 h-9 rounded-lg object-cover border border-white/10 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-12 h-9 rounded-lg bg-zinc-950 border border-zinc-800 flex items-center justify-center shrink-0">
+                              <Cog className="w-4 h-4 text-amber-400" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-gaming font-bold truncate">{eng.label}</div>
+                            <div className="text-[9px] font-mono text-zinc-400 truncate">From: {donorName}</div>
+                          </div>
                         </div>
                         <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-black/50 text-amber-300 border border-amber-500/30 shrink-0">
-                          {eng.partsCount} upgrades
+                          {eng.partsCount} upg
                         </span>
                       </button>
                     );

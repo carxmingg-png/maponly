@@ -1,0 +1,751 @@
+{
+  "ae86": {
+    "id": "ae86",
+    "name": "Toyota Sprinter Trueno AE86",
+    "brand": "Toyota",
+    "year": "1986",
+    "image": "/cars/ae86.jpg"
+  },
+  "alfaromeogiuliagtam": {
+    "id": "alfaromeogiuliagtam",
+    "name": "Alfa Romeo Giulia GTAm",
+    "brand": "Alfa Romeo",
+    "year": "2021",
+    "image": "/cars/alfaromeogiuliagtam.jpg"
+  },
+  "audir8": {
+    "id": "audir8",
+    "name": "Audi R8 V10 Plus",
+    "brand": "Audi",
+    "year": "2019",
+    "image": "/cars/audir8.jpg"
+  },
+  "audirs6avantc7": {
+    "id": "audirs6avantc7",
+    "name": "Audi RS 6 Avant (C7)",
+    "brand": "Audi",
+    "year": "2016",
+    "image": "/cars/audirs6avantc7.jpg"
+  },
+  "audirs7": {
+    "id": "audirs7",
+    "name": "Audi RS 7 Sportback",
+    "brand": "Audi",
+    "year": "2020",
+    "image": "/cars/audirs7.jpg"
+  },
+  "bmw_i8": {
+    "id": "bmw_i8",
+    "name": "BMW i8 Roadster",
+    "brand": "BMW",
+    "year": "2019",
+    "image": "/cars/bmw_i8.jpg"
+  },
+  "bmw_m3_e36": {
+    "id": "bmw_m3_e36",
+    "name": "BMW M3 (E36)",
+    "brand": "BMW",
+    "year": "1996",
+    "image": "/cars/bmw_m3_e36.jpg"
+  },
+  "bmw_m3_e92_cabrio": {
+    "id": "bmw_m3_e92_cabrio",
+    "name": "BMW M3 Cabrio (E93/E92)",
+    "brand": "BMW",
+    "year": "2011",
+    "image": "/cars/bmw_m3_e92_cabrio.jpg"
+  },
+  "bmw_z4_e86": {
+    "id": "bmw_z4_e86",
+    "name": "BMW Z4 M Coupe (E86)",
+    "brand": "BMW",
+    "year": "2007",
+    "image": "/cars/bmw_z4_e86.jpg"
+  },
+  "bmwe30m3": {
+    "id": "bmwe30m3",
+    "name": "BMW M3 (E30)",
+    "brand": "BMW",
+    "year": "1990",
+    "image": "/cars/bmwe30m3.jpg"
+  },
+  "bmwe31": {
+    "id": "bmwe31",
+    "name": "BMW 850CSi (E31)",
+    "brand": "BMW",
+    "year": "1994",
+    "image": "/cars/bmwe31.jpg"
+  },
+  "bmwe46m3": {
+    "id": "bmwe46m3",
+    "name": "BMW M3 (E46)",
+    "brand": "BMW",
+    "year": "2004",
+    "image": "/cars/bmwe46m3.jpg"
+  },
+  "bmwm2g87": {
+    "id": "bmwm2g87",
+    "name": "BMW M2 (G87)",
+    "brand": "BMW",
+    "year": "2023",
+    "image": "/cars/bmwm2g87.jpg"
+  },
+  "bmwm3g81_touring": {
+    "id": "bmwm3g81_touring",
+    "name": "BMW M3 Touring (G81)",
+    "brand": "BMW",
+    "year": "2023",
+    "image": "/cars/bmwm3g81_touring.jpg"
+  },
+  "bmwm4": {
+    "id": "bmwm4",
+    "name": "BMW M4 (F82)",
+    "brand": "BMW",
+    "year": "2018",
+    "image": "/cars/bmwm4.jpg"
+  },
+  "bmwm4g82": {
+    "id": "bmwm4g82",
+    "name": "BMW M4 Competition (G82)",
+    "brand": "BMW",
+    "year": "2022",
+    "image": "/cars/bmwm4g82.jpg"
+  },
+  "bmwm5e34": {
+    "id": "bmwm5e34",
+    "name": "BMW M5 (E34)",
+    "brand": "BMW",
+    "year": "1994",
+    "image": "/cars/bmwm5e34.jpg"
+  },
+  "bmwm5e39_vagon": {
+    "id": "bmwm5e39_vagon",
+    "name": "BMW M5 Touring / 540i (E39)",
+    "brand": "BMW",
+    "year": "2001",
+    "image": "/cars/bmwm5e39_vagon.jpg"
+  },
+  "bmwm5e60": {
+    "id": "bmwm5e60",
+    "name": "BMW M5 (E60)",
+    "brand": "BMW",
+    "year": "2008",
+    "image": "/cars/bmwm5e60.jpg"
+  },
+  "bmwm5f90": {
+    "id": "bmwm5f90",
+    "name": "BMW M5 CS / Competition (F90)",
+    "brand": "BMW",
+    "year": "2021",
+    "image": "/cars/bmwm5f90.jpg"
+  },
+  "bmwm5x5": {
+    "id": "bmwm5x5",
+    "name": "BMW X5 M (G05/F95)",
+    "brand": "BMW",
+    "year": "2020",
+    "image": "/cars/bmwm5x5.jpg"
+  },
+  "bmwm6e24": {
+    "id": "bmwm6e24",
+    "name": "BMW M635CSi (E24)",
+    "brand": "BMW",
+    "year": "1987",
+    "image": "/cars/bmwm6e24.jpg"
+  },
+  "buickgnx": {
+    "id": "buickgnx",
+    "name": "Buick GNX Grand National",
+    "brand": "Buick",
+    "year": "1987",
+    "image": "/cars/buickgnx.jpg"
+  },
+  "charger": {
+    "id": "charger",
+    "name": "Dodge Charger R/T (1970)",
+    "brand": "Dodge",
+    "year": "1970",
+    "image": "/cars/charger.jpg"
+  },
+  "chevroletcamaro2016": {
+    "id": "chevroletcamaro2016",
+    "name": "Chevrolet Camaro ZL1 (Gen 6)",
+    "brand": "Chevrolet",
+    "year": "2017",
+    "image": "/cars/chevroletcamaro2016.jpg"
+  },
+  "chevroletchevelless1970": {
+    "id": "chevroletchevelless1970",
+    "name": "Chevrolet Chevelle SS (1970)",
+    "brand": "Chevrolet",
+    "year": "1970",
+    "image": "/cars/chevroletchevelless1970.jpg"
+  },
+  "chevycamaro70": {
+    "id": "chevycamaro70",
+    "name": "Chevrolet Camaro Z28 (1970)",
+    "brand": "Chevrolet",
+    "year": "1970",
+    "image": "/cars/chevycamaro70.jpg"
+  },
+  "civic": {
+    "id": "civic",
+    "name": "Honda Civic Type R (FL5/FK8)",
+    "brand": "Honda",
+    "year": "2023",
+    "image": "/cars/civic.jpg"
+  },
+  "civicek9": {
+    "id": "civicek9",
+    "name": "Honda Civic Type R (EK9)",
+    "brand": "Honda",
+    "year": "1998",
+    "image": "/cars/civicek9.jpg"
+  },
+  "corvettec3": {
+    "id": "corvettec3",
+    "name": "Chevrolet Corvette Stingray (C3)",
+    "brand": "Chevrolet",
+    "year": "1970",
+    "image": "/cars/corvettec3.jpg"
+  },
+  "corvettec6": {
+    "id": "corvettec6",
+    "name": "Chevrolet Corvette ZR1 / Z06 (C6)",
+    "brand": "Chevrolet",
+    "year": "2010",
+    "image": "/cars/corvettec6.jpg"
+  },
+  "corvettec7": {
+    "id": "corvettec7",
+    "name": "Chevrolet Corvette Z06 (C7)",
+    "brand": "Chevrolet",
+    "year": "2017",
+    "image": "/cars/corvettec7.jpg"
+  },
+  "datsun620": {
+    "id": "datsun620",
+    "name": "Datsun 620 Pickup",
+    "brand": "Datsun",
+    "year": "1973",
+    "image": "/cars/datsun620.jpg"
+  },
+  "dodgechallengerrt": {
+    "id": "dodgechallengerrt",
+    "name": "Dodge Challenger SRT Hellcat",
+    "brand": "Dodge",
+    "year": "2018",
+    "image": "/cars/dodgechallengerrt.jpg"
+  },
+  "dodgecharger2020": {
+    "id": "dodgecharger2020",
+    "name": "Dodge Charger SRT Hellcat Widebody",
+    "brand": "Dodge",
+    "year": "2020",
+    "image": "/cars/dodgecharger2020.jpg"
+  },
+  "ferrarif40": {
+    "id": "ferrarif40",
+    "name": "Ferrari F40",
+    "brand": "Ferrari",
+    "year": "1990",
+    "image": "/cars/ferrarif40.jpg"
+  },
+  "fordfocusst2019": {
+    "id": "fordfocusst2019",
+    "name": "Ford Focus RS / ST",
+    "brand": "Ford",
+    "year": "2019",
+    "image": "/cars/fordfocusst2019.jpg"
+  },
+  "fordgt_mk2": {
+    "id": "fordgt_mk2",
+    "name": "Ford GT (Gen 2)",
+    "brand": "Ford",
+    "year": "2019",
+    "image": "/cars/fordgt_mk2.jpg"
+  },
+  "golfgti": {
+    "id": "golfgti",
+    "name": "Volkswagen Golf GTI / R (Mk7)",
+    "brand": "Volkswagen",
+    "year": "2018",
+    "image": "/cars/golfgti.jpg"
+  },
+  "hondas2000": {
+    "id": "hondas2000",
+    "name": "Honda S2000 CR",
+    "brand": "Honda",
+    "year": "2008",
+    "image": "/cars/hondas2000.jpg"
+  },
+  "hotrod": {
+    "id": "hotrod",
+    "name": "Ford Model A / Hot Rod Coupe",
+    "brand": "Custom",
+    "year": "1932",
+    "image": "/cars/hotrod.jpg"
+  },
+  "infinity_q60": {
+    "id": "infinity_q60",
+    "name": "Infiniti Q60 Red Sport 400",
+    "brand": "Infiniti",
+    "year": "2019",
+    "image": "/cars/infinity_q60.jpg"
+  },
+  "jaguar_ftype": {
+    "id": "jaguar_ftype",
+    "name": "Jaguar F-Type SVR",
+    "brand": "Jaguar",
+    "year": "2019",
+    "image": "/cars/jaguar_ftype.jpg"
+  },
+  "lamborghiniaventadors": {
+    "id": "lamborghiniaventadors",
+    "name": "Lamborghini Aventador S / SVJ",
+    "brand": "Lamborghini",
+    "year": "2019",
+    "image": "/cars/lamborghiniaventadors.jpg"
+  },
+  "lamborghinidiablo": {
+    "id": "lamborghinidiablo",
+    "name": "Lamborghini Diablo VT",
+    "brand": "Lamborghini",
+    "year": "1999",
+    "image": "/cars/lamborghinidiablo.jpg"
+  },
+  "lamborghinievo": {
+    "id": "lamborghinievo",
+    "name": "Lamborghini Huracan EVO",
+    "brand": "Lamborghini",
+    "year": "2020",
+    "image": "/cars/lamborghinievo.jpg"
+  },
+  "lamborghinimurcielago": {
+    "id": "lamborghinimurcielago",
+    "name": "Lamborghini Murcielago LP 670-4 SV",
+    "brand": "Lamborghini",
+    "year": "2009",
+    "image": "/cars/lamborghinimurcielago.jpg"
+  },
+  "lexuslfa": {
+    "id": "lexuslfa",
+    "name": "Lexus LFA",
+    "brand": "Lexus",
+    "year": "2012",
+    "image": "/cars/lexuslfa.jpg"
+  },
+  "lexusrcf": {
+    "id": "lexusrcf",
+    "name": "Lexus RC F Track Edition",
+    "brand": "Lexus",
+    "year": "2020",
+    "image": "/cars/lexusrcf.jpg"
+  },
+  "lotuselise": {
+    "id": "lotuselise",
+    "name": "Lotus Exige / Elise Sport",
+    "brand": "Lotus",
+    "year": "2018",
+    "image": "/cars/lotuselise.jpg"
+  },
+  "maloor82015": {
+    "id": "maloor82015",
+    "name": "HSV Maloo R8 LSA (Ute)",
+    "brand": "HSV",
+    "year": "2015",
+    "image": "/cars/maloor82015.jpg"
+  },
+  "mazdamx5_90": {
+    "id": "mazdamx5_90",
+    "name": "Mazda MX-5 Miata (NA)",
+    "brand": "Mazda",
+    "year": "1990",
+    "image": "/cars/mazdamx5_90.jpg"
+  },
+  "mazdamx5cabrio_90": {
+    "id": "mazdamx5cabrio_90",
+    "name": "Mazda MX-5 Miata Roadster (NA)",
+    "brand": "Mazda",
+    "year": "1991",
+    "image": "/cars/mazdamx5cabrio_90.jpg"
+  },
+  "mazdarx7": {
+    "id": "mazdarx7",
+    "name": "Mazda RX-7 Spirit R (FD3S)",
+    "brand": "Mazda",
+    "year": "2002",
+    "image": "/cars/mazdarx7.jpg"
+  },
+  "mazdarx7_fc": {
+    "id": "mazdarx7_fc",
+    "name": "Mazda Savanna RX-7 (FC3S)",
+    "brand": "Mazda",
+    "year": "1989",
+    "image": "/cars/mazdarx7_fc.jpg"
+  },
+  "mazdarx8": {
+    "id": "mazdarx8",
+    "name": "Mazda RX-8 Spirit R",
+    "brand": "Mazda",
+    "year": "2011",
+    "image": "/cars/mazdarx8.jpg"
+  },
+  "mbgelandewagenw463": {
+    "id": "mbgelandewagenw463",
+    "name": "Mercedes-AMG G 63 (W463)",
+    "brand": "Mercedes-AMG",
+    "year": "2020",
+    "image": "/cars/mbgelandewagenw463.jpg"
+  },
+  "mclaren720s": {
+    "id": "mclaren720s",
+    "name": "McLaren 720S",
+    "brand": "McLaren",
+    "year": "2020",
+    "image": "/cars/mclaren720s.jpg"
+  },
+  "mclarenf1": {
+    "id": "mclarenf1",
+    "name": "McLaren F1",
+    "brand": "McLaren",
+    "year": "1995",
+    "image": "/cars/mclarenf1.jpg"
+  },
+  "mercedesbenz190evo2": {
+    "id": "mercedesbenz190evo2",
+    "name": "Mercedes-Benz 190E 2.5-16 Evo II",
+    "brand": "Mercedes-Benz",
+    "year": "1990",
+    "image": "/cars/mercedesbenz190evo2.jpg"
+  },
+  "mercedesbenzamggt2019": {
+    "id": "mercedesbenzamggt2019",
+    "name": "Mercedes-AMG GT R",
+    "brand": "Mercedes-AMG",
+    "year": "2019",
+    "image": "/cars/mercedesbenzamggt2019.jpg"
+  },
+  "mini": {
+    "id": "mini",
+    "name": "MINI John Cooper Works GP",
+    "brand": "MINI",
+    "year": "2020",
+    "image": "/cars/mini.jpg"
+  },
+  "mitsubishieclipse99": {
+    "id": "mitsubishieclipse99",
+    "name": "Mitsubishi Eclipse GSX (1999)",
+    "brand": "Mitsubishi",
+    "year": "1999",
+    "image": "/cars/mitsubishieclipse99.jpg"
+  },
+  "mitsubishievo6": {
+    "id": "mitsubishievo6",
+    "name": "Mitsubishi Lancer Evo VI TME",
+    "brand": "Mitsubishi",
+    "year": "2000",
+    "image": "/cars/mitsubishievo6.jpg"
+  },
+  "mitsubishievo9": {
+    "id": "mitsubishievo9",
+    "name": "Mitsubishi Lancer Evo IX MR",
+    "brand": "Mitsubishi",
+    "year": "2006",
+    "image": "/cars/mitsubishievo9.jpg"
+  },
+  "mitsubishievox": {
+    "id": "mitsubishievox",
+    "name": "Mitsubishi Lancer Evo X Final",
+    "brand": "Mitsubishi",
+    "year": "2015",
+    "image": "/cars/mitsubishievox.jpg"
+  },
+  "mustang350": {
+    "id": "mustang350",
+    "name": "Ford Shelby GT350R Mustang",
+    "brand": "Ford",
+    "year": "2019",
+    "image": "/cars/mustang350.jpg"
+  },
+  "mustang650": {
+    "id": "mustang650",
+    "name": "Ford Mustang GT / Dark Horse (S650)",
+    "brand": "Ford",
+    "year": "2024",
+    "image": "/cars/mustang650.jpg"
+  },
+  "mustang_hoonigan": {
+    "id": "mustang_hoonigan",
+    "name": "Ford Mustang Hoonicorn RTR V2",
+    "brand": "Hoonigan",
+    "year": "1965",
+    "image": "/cars/mustang_hoonigan.jpg"
+  },
+  "mustangrtx": {
+    "id": "mustangrtx",
+    "name": "Ford Mustang RTR Spec 5",
+    "brand": "Ford",
+    "year": "2020",
+    "image": "/cars/mustangrtx.jpg"
+  },
+  "mustangs197": {
+    "id": "mustangs197",
+    "name": "Ford Mustang GT (S197)",
+    "brand": "Ford",
+    "year": "2013",
+    "image": "/cars/mustangs197.jpg"
+  },
+  "nissan180sx": {
+    "id": "nissan180sx",
+    "name": "Nissan 180SX Type X (RPS13)",
+    "brand": "Nissan",
+    "year": "1996",
+    "image": "/cars/nissan180sx.jpg"
+  },
+  "nissan300zx": {
+    "id": "nissan300zx",
+    "name": "Nissan 300ZX Twin Turbo (Z32)",
+    "brand": "Nissan",
+    "year": "1994",
+    "image": "/cars/nissan300zx.jpg"
+  },
+  "nissan300zx_cabrio": {
+    "id": "nissan300zx_cabrio",
+    "name": "Nissan 300ZX Convertible (Z32)",
+    "brand": "Nissan",
+    "year": "1994",
+    "image": "/cars/nissan300zx_cabrio.jpg"
+  },
+  "nissan350z": {
+    "id": "nissan350z",
+    "name": "Nissan 350Z Fairlady Z (Z33)",
+    "brand": "Nissan",
+    "year": "2007",
+    "image": "/cars/nissan350z.jpg"
+  },
+  "nissan400z": {
+    "id": "nissan400z",
+    "name": "Nissan Z (RZ34)",
+    "brand": "Nissan",
+    "year": "2023",
+    "image": "/cars/nissan400z.jpg"
+  },
+  "nissans30z": {
+    "id": "nissans30z",
+    "name": "Datsun 240Z / Fairlady Z (S30)",
+    "brand": "Nissan",
+    "year": "1971",
+    "image": "/cars/nissans30z.jpg"
+  },
+  "nissansilvias13": {
+    "id": "nissansilvias13",
+    "name": "Nissan Silvia K's (S13)",
+    "brand": "Nissan",
+    "year": "1991",
+    "image": "/cars/nissansilvias13.jpg"
+  },
+  "nissanskyline2000gtx": {
+    "id": "nissanskyline2000gtx",
+    "name": "Nissan Skyline 2000GT-R Hakosuka",
+    "brand": "Nissan",
+    "year": "1971",
+    "image": "/cars/nissanskyline2000gtx.jpg"
+  },
+  "nissanskyliner33vspec": {
+    "id": "nissanskyliner33vspec",
+    "name": "Nissan Skyline GT-R V-Spec (R33)",
+    "brand": "Nissan",
+    "year": "1997",
+    "image": "/cars/nissanskyliner33vspec.jpg"
+  },
+  "nissanz31": {
+    "id": "nissanz31",
+    "name": "Nissan 300ZX (Z31)",
+    "brand": "Nissan",
+    "year": "1986",
+    "image": "/cars/nissanz31.jpg"
+  },
+  "pontiactransam77": {
+    "id": "pontiactransam77",
+    "name": "Pontiac Firebird Trans Am (1977)",
+    "brand": "Pontiac",
+    "year": "1977",
+    "image": "/cars/pontiactransam77.jpg"
+  },
+  "porsche911": {
+    "id": "porsche911",
+    "name": "Porsche 911 Carrera (992)",
+    "brand": "Porsche",
+    "year": "2020",
+    "image": "/cars/porsche911.jpg"
+  },
+  "porsche911gt3": {
+    "id": "porsche911gt3",
+    "name": "Porsche 911 GT3 RS (992/991)",
+    "brand": "Porsche",
+    "year": "2022",
+    "image": "/cars/porsche911gt3.jpg"
+  },
+  "porschesinger": {
+    "id": "porschesinger",
+    "name": "Porsche 911 Reimagined by Singer (964)",
+    "brand": "Porsche",
+    "year": "1990",
+    "image": "/cars/porschesinger.jpg"
+  },
+  "silvias15": {
+    "id": "silvias15",
+    "name": "Nissan Silvia Spec-R (S15)",
+    "brand": "Nissan",
+    "year": "2000",
+    "image": "/cars/silvias15.jpg"
+  },
+  "skyliner31": {
+    "id": "skyliner31",
+    "name": "Nissan Skyline GTS-R (R31)",
+    "brand": "Nissan",
+    "year": "1987",
+    "image": "/cars/skyliner31.jpg"
+  },
+  "skyliner32": {
+    "id": "skyliner32",
+    "name": "Nissan Skyline GT-R (BNR32)",
+    "brand": "Nissan",
+    "year": "1992",
+    "image": "/cars/skyliner32.jpg"
+  },
+  "skyliner34": {
+    "id": "skyliner34",
+    "name": "Nissan Skyline GT-R V-Spec II (R34)",
+    "brand": "Nissan",
+    "year": "2001",
+    "image": "/cars/skyliner34.jpg"
+  },
+  "skyliner35": {
+    "id": "skyliner35",
+    "name": "Nissan GT-R Nismo (R35)",
+    "brand": "Nissan",
+    "year": "2020",
+    "image": "/cars/skyliner35.jpg"
+  },
+  "subaruforester": {
+    "id": "subaruforester",
+    "name": "Subaru Forester STI (SG9)",
+    "brand": "Subaru",
+    "year": "2005",
+    "image": "/cars/subaruforester.jpg"
+  },
+  "subaruwrc2008": {
+    "id": "subaruwrc2008",
+    "name": "Subaru Impreza WRX STI Hatch (GRB)",
+    "brand": "Subaru",
+    "year": "2008",
+    "image": "/cars/subaruwrc2008.jpg"
+  },
+  "subaruwrxsti": {
+    "id": "subaruwrxsti",
+    "name": "Subaru Impreza WRX STI (GDB)",
+    "brand": "Subaru",
+    "year": "2005",
+    "image": "/cars/subaruwrxsti.jpg"
+  },
+  "suzukicarry": {
+    "id": "suzukicarry",
+    "name": "Suzuki Carry Kei Truck",
+    "brand": "Suzuki",
+    "year": "1995",
+    "image": "/cars/suzukicarry.jpg"
+  },
+  "tesla_s_plaid": {
+    "id": "tesla_s_plaid",
+    "name": "Tesla Model S Plaid",
+    "brand": "Tesla",
+    "year": "2022",
+    "image": "/cars/tesla_s_plaid.jpg"
+  },
+  "toyotagr86": {
+    "id": "toyotagr86",
+    "name": "Toyota GR86",
+    "brand": "Toyota",
+    "year": "2022",
+    "image": "/cars/toyotagr86.jpg"
+  },
+  "toyotagt86": {
+    "id": "toyotagt86",
+    "name": "Toyota GT86",
+    "brand": "Toyota",
+    "year": "2017",
+    "image": "/cars/toyotagt86.jpg"
+  },
+  "toyotamark2_100": {
+    "id": "toyotamark2_100",
+    "name": "Toyota Mark II Tourer V (JZX100)",
+    "brand": "Toyota",
+    "year": "1998",
+    "image": "/cars/toyotamark2_100.jpg"
+  },
+  "toyotamr2": {
+    "id": "toyotamr2",
+    "name": "Toyota MR2 GT-S (SW20)",
+    "brand": "Toyota",
+    "year": "1994",
+    "image": "/cars/toyotamr2.jpg"
+  },
+  "toyotasupra2020": {
+    "id": "toyotasupra2020",
+    "name": "Toyota GR Supra (A90)",
+    "brand": "Toyota",
+    "year": "2020",
+    "image": "/cars/toyotasupra2020.png"
+  },
+  "toyotasupraa70": {
+    "id": "toyotasupraa70",
+    "name": "Toyota Supra 2.5GT Twin Turbo (A70)",
+    "brand": "Toyota",
+    "year": "1991",
+    "image": "/cars/toyotasupraa70.png"
+  },
+  "toyotasuprarz": {
+    "id": "toyotasuprarz",
+    "name": "Toyota Supra RZ (A80)",
+    "brand": "Toyota",
+    "year": "1997",
+    "image": "/cars/toyotasuprarz.png"
+  },
+  "toyotayarisgr2020": {
+    "id": "toyotayarisgr2020",
+    "name": "Toyota GR Yaris",
+    "brand": "Toyota",
+    "year": "2021",
+    "image": "/cars/toyotayarisgr2020.jpg"
+  },
+  "van": {
+    "id": "van",
+    "name": "Dodge Ram Van B250 (1994)",
+    "brand": "Dodge",
+    "year": "1994",
+    "image": "/cars/van.jpg"
+  },
+  "vantage": {
+    "id": "vantage",
+    "name": "Aston Martin Vantage V8",
+    "brand": "Aston Martin",
+    "year": "2020",
+    "image": "/cars/vantage.jpg"
+  },
+  "viper": {
+    "id": "viper",
+    "name": "Dodge Viper ACR (VX)",
+    "brand": "Dodge",
+    "year": "2016",
+    "image": "/cars/viper.jpg"
+  },
+  "vipersrt10": {
+    "id": "vipersrt10",
+    "name": "Dodge Viper SRT-10 (ZB)",
+    "brand": "Dodge",
+    "year": "2008",
+    "image": "/cars/vipersrt10.jpg"
+  }
+}

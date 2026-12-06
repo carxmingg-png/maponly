@@ -1994,6 +1994,43 @@ try {
   console.error("[STARTUP ERROR] Failed to load premium builds:", e.message);
 }
 
+export interface CarCatalogMeta {
+  id: string;
+  name: string;
+  brand: string;
+  year: string;
+  image: string;
+}
+export let CAR_CATALOG: Record<string, CarCatalogMeta> = {};
+try {
+  for (const p of [
+    path.join(process.cwd(), "car_catalog.json"),
+    path.join(__dirname, "car_catalog.json"),
+  ]) {
+    if (fs.existsSync(p)) {
+      CAR_CATALOG = JSON.parse(fs.readFileSync(p, "utf-8"));
+      console.log(`[STARTUP] Successfully loaded ${Object.keys(CAR_CATALOG).length} car catalog entries from ${p}`);
+      break;
+    }
+  }
+} catch (e: any) {
+  console.error("[STARTUP ERROR] Failed to load car_catalog.json:", e.message);
+}
+
+export function resolveCarDisplayMeta(descId?: string): CarCatalogMeta {
+  const raw = String(descId || "").trim();
+  const clean = (ID_SELF_HEAL_MAP[raw] || raw).replace(/^car_/, "").replace(/_sp[12]/g, "");
+  const hit = CAR_CATALOG[raw] || CAR_CATALOG[clean];
+  if (hit) return hit;
+  return {
+    id: raw || "unknown",
+    name: clean ? clean.replace(/[_-]+/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "Unknown Car",
+    brand: "CarX",
+    year: "",
+    image: ""
+  };
+}
+
 // ── Bot.py Car Database (189 Authentic Builds from COMPRESSED_CARS_STRING) ───
 export function extractCarsFromCompressed(s: string): Record<string, any> | null {
   if (!s) return null;
@@ -2852,6 +2889,9 @@ export interface EngineCatalogEntry {
   label: string;
   category: EngineCategory;
   sourceCar: string;
+  sourceCarName: string;
+  sourceCarImage: string;
+  brand: string;
   partsCount: number;
 }
 
@@ -3254,12 +3294,27 @@ export function getTuningCatalog(): CachedTuningCatalog {
       }).length;
 
       if (!donorStacks[engineId] || partsCount > (metaMap[engineId]?.partsCount ?? -1)) {
+        const srcDesc = car.__desc_id || "unknown";
+        const engineBaseId = engineId.replace(/^engine_/, "");
+        const engineCarMeta =
+          CAR_CATALOG[engineBaseId]
+            ? CAR_CATALOG[engineBaseId]
+            : (engineId === "engine_2jz-gte" && CAR_CATALOG["toyotasuprarz"]
+              ? CAR_CATALOG["toyotasuprarz"]
+              : resolveCarDisplayMeta(srcDesc));
+        const friendlyLabel = engineId === "engine_2jz-gte"
+          ? "Toyota 2JZ-GTE Twin-Turbo I6"
+          : (CAR_CATALOG[engineBaseId]?.name || formatEngineLabel(engineId));
+
         donorStacks[engineId] = structuredClone((engineCell as any).stack);
         metaMap[engineId] = {
           id: engineId,
-          label: formatEngineLabel(engineId),
+          label: friendlyLabel,
           category: classifyEngineCategory(engineId),
-          sourceCar: car.__desc_id || "unknown",
+          sourceCar: srcDesc,
+          sourceCarName: engineCarMeta.name,
+          sourceCarImage: engineCarMeta.image || resolveCarDisplayMeta(srcDesc).image || "",
+          brand: engineCarMeta.brand || "",
           partsCount,
         };
       }
@@ -4011,9 +4066,14 @@ export function extractProfileStats(profile: any, debug = false) {
   const carsList: Array<{
     id: string;
     descId: string;
+    carName?: string;
+    carBrand?: string;
+    carYear?: string;
+    carImage?: string;
     mileage?: number;
     rating?: number;
     engineId?: string;
+    engineLabel?: string;
     drivetrain?: string;
     tireSet?: string;
     upgradedCount?: number;
@@ -4049,12 +4109,23 @@ export function extractProfileStats(profile: any, debug = false) {
           }
         }
       }
+      const carMeta = resolveCarDisplayMeta(c.__desc_id);
+      const engBase = engineId ? engineId.replace(/^engine_/, "") : "";
+      const engineLabel = engineId === "engine_2jz-gte"
+        ? "Toyota 2JZ-GTE"
+        : (CAR_CATALOG[engBase]?.name || (engineId ? formatEngineLabel(engineId) : undefined));
+
       carsList.push({
         id: cid,
         descId: c.__desc_id || "Unknown Car",
+        carName: carMeta.name,
+        carBrand: carMeta.brand,
+        carYear: carMeta.year,
+        carImage: carMeta.image,
         mileage: c.mileage || 0,
         rating: c.rating || 0,
         engineId,
+        engineLabel,
         drivetrain,
         tireSet,
         upgradedCount,
@@ -4136,6 +4207,8 @@ export function extractProfileStats(profile: any, debug = false) {
     all_maps: ALL_MAPS,
     current_car_id: currentCarId,
     current_car: currentCarDesc,
+    current_car_name: resolveCarDisplayMeta(currentCarDesc).name,
+    current_car_image: resolveCarDisplayMeta(currentCarDesc).image,
     street_pass: hasStreetPass,
     avatars_count: avatarsCount,
     frames_count: framesCount,
@@ -6914,27 +6987,6 @@ app.get(["/api/cars/custom", "/cars/custom"], (req, res) => {
   });
 });
 
-// Get Pro Dyno Tuning Studio Catalog (103 Donor Engines, Max Upgrades, Self-Tune Presets, Badges)
-app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
-  const catalog = getTuningCatalog();
-  const selfTuneSummary = Object.entries(SELF_TUNE_PRESETS).map(([id, p]) => ({
-    id,
-    name: p.name,
-    tagline: p.tagline,
-    recommendedDrivetrain: p.recommendedDrivetrain,
-    recommendedTire: p.recommendedTire,
-    tunedPartsCount: p.subParts.length
-  }));
-  res.json({
-    success: true,
-    totalEngines: catalog.engines.length,
-    engines: catalog.engines,
-    tireSets: TIRE_COMPOUND_SETS,
-    selfTunePresets: selfTuneSummary,
-    achievements: PROFILE_ACHIEVEMENT_BADGES,
-  });
-});
-
 // Get extreme pro-tuned fleet cars list
 app.get(["/api/cars/extreme", "/cars/extreme"], (req, res) => {
   const items = EXTREME_PROFILE?.cars?.items || {};
@@ -6952,7 +7004,7 @@ app.get(["/api/cars/extreme", "/cars/extreme"], (req, res) => {
   });
 });
 
-// Get Pro Dyno Tuning Studio Catalog (103 Donor Engines, Max Upgrades, Self-Tune Presets, Badges)
+// Get Pro Dyno Tuning Studio Catalog (108 Donor Engines, Car Names & Photos, Self-Tune Presets)
 app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
   const catalog = getTuningCatalog();
   const selfTuneSummary = Object.entries(SELF_TUNE_PRESETS).map(([id, p]) => ({
@@ -6967,6 +7019,7 @@ app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
     success: true,
     totalEngines: catalog.engines.length,
     engines: catalog.engines,
+    carCatalog: CAR_CATALOG,
     tireSets: TIRE_COMPOUND_SETS,
     selfTunePresets: selfTuneSummary,
     achievements: PROFILE_ACHIEVEMENT_BADGES,
