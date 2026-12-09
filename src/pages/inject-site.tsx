@@ -211,6 +211,10 @@ function BatchForm({ userToken }: { userToken: string }) {
   const [includeStreetPass, setIncludeStreetPass] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [batchPhase, setBatchPhase] = useState("");
+  const [batchTotal, setBatchTotal] = useState(0);
+  const [batchDone, setBatchDone] = useState(0);
+  const [commonPassword, setCommonPassword] = useState("");
   const [logs, setLogs] = useState<string[]>([]);
   const [results, setResults] = useState<{ email: string; password?: string; status: string; message?: string }[]>([]);
 
@@ -230,15 +234,20 @@ function BatchForm({ userToken }: { userToken: string }) {
 
   const handleBatch = async () => {
     const n = Math.min(Math.max(Number(count) || 1, 1), 30);
+    const exactPw = (password || "CARXMING").trim() || "CARXMING";
     setRunning(true);
     setResults([]);
-    setLogs(["⚙️ [PROTOCOL]: Launching Store Register + Nexus v76 Batch Sync..."]);
-    setProgress(0);
+    setBatchTotal(n);
+    setBatchDone(0);
+    setCommonPassword(exactPw);
+    setBatchPhase("Forging Master Blueprint (#1)...");
+    setLogs([`⚙️ [PROTOCOL]: Forging Master Blueprint #1 + Fast Clone-Restore (x${n} | Password: ${exactPw})...`]);
+    setProgress(2);
 
     try {
       const body = {
         count: n,
-        password: password || "CARXMING",
+        password: exactPw,
         cash: Number(silver) || 0,
         gold: Number(gold) || 0,
         exp: Number(xp) || 0,
@@ -283,21 +292,26 @@ function BatchForm({ userToken }: { userToken: string }) {
           const statusData = await statusRes.json();
           if (statusData.success && statusData.job) {
             const job = statusData.job;
-            setProgress(job.progress || 0);
+            setProgress(typeof job.progress === "number" ? job.progress : 0);
+            if (job.phase) setBatchPhase(job.phase);
+            if (typeof job.total === "number") setBatchTotal(job.total);
+            if (typeof job.completed === "number") setBatchDone(job.completed);
+            if (job.commonPassword) setCommonPassword(job.commonPassword);
             if (job.logs) setLogs(job.logs);
             if (job.results) setResults(job.results);
 
             if (job.status === "completed" || job.status === "cancelled") {
               clearInterval(interval);
+              setProgress(job.status === "completed" ? 100 : (job.progress || 0));
               setRunning(false);
               const okCount = (job.results || []).filter((r: any) => r.status === "success").length;
-              toast({ title: "Batch Completed!", description: `${okCount}/${n} accounts generated via v76 Sync` });
+              toast({ title: "Batch Completed!", description: `${okCount}/${n} accounts ready (Master + Clone Restore)` });
             }
           }
         } catch {
           // ignore poll error
         }
-      }, 1000);
+      }, 400);
     } catch (err: any) {
       toast({ title: "Bulk Failed", description: err.message || "Network error", variant: "destructive" });
       setRunning(false);
@@ -326,7 +340,7 @@ function BatchForm({ userToken }: { userToken: string }) {
       {/* Row 1: count + password */}
       <div className="grid grid-cols-2 gap-3">
         <BatchField label="Accounts Count (max 30)" value={count} onChange={setCount} placeholder="5" icon="👥" type="number" />
-        <BatchField label="Default Password" value={password} onChange={setPassword} placeholder="CARXMING" icon="🔑" />
+        <BatchField label="Shared Password (All Accounts)" value={password} onChange={setPassword} placeholder="CARXMING" icon="🔑" />
       </div>
 
       {/* Row 2: Currency + Quick Presets */}
@@ -418,6 +432,26 @@ function BatchForm({ userToken }: { userToken: string }) {
         )}
       </button>
 
+      {/* Exact Live Progress Bar */}
+      {(running || progress > 0) && (
+        <div className="bg-black/80 border border-emerald-500/30 rounded-xl p-3 space-y-2">
+          <div className="flex items-center justify-between text-[11px] font-mono">
+            <span className="text-emerald-300 font-bold truncate pr-2">
+              {batchPhase || (running ? "Processing Batch..." : "Batch Completed")}
+            </span>
+            <span className="text-white font-bold shrink-0 tabular-nums">
+              {progress}% {batchTotal > 0 ? `(${batchDone}/${batchTotal})` : ""}
+            </span>
+          </div>
+          <div className="w-full h-2.5 bg-zinc-900 rounded-full overflow-hidden border border-zinc-800">
+            <div
+              className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 transition-all duration-300 ease-out"
+              style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Live Console Logs */}
       {logs.length > 0 && (
         <div className="bg-black/90 border border-emerald-500/30 rounded-xl p-3 font-mono text-xs max-h-40 overflow-y-auto space-y-1 shadow-inner">
@@ -433,29 +467,98 @@ function BatchForm({ userToken }: { userToken: string }) {
 
       {/* Results List */}
       {results.length > 0 && (
-        <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-          <p className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-widest mb-1">
-            Accounts Generated — {results.filter(r => r.status === "success").length}/{results.length} Ready
-          </p>
-          {results.map((r, i) => (
-            <div key={i} className={`flex items-center gap-2 text-xs px-3 py-2 rounded-xl border ${r.status === "success" ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300" : "bg-red-500/10 border-red-500/30 text-red-300"}`}>
-              {r.status === "success" ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />}
-              <span className="font-mono flex-1 truncate select-all">{r.email}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(r.email);
-                  toast({ title: "Copied Email", description: r.email });
-                }}
-                className="p-1 hover:bg-zinc-800 rounded text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                title="Copy Email"
-              >
-                <Copy className="w-3 h-3" />
-              </button>
-              {r.password && <span className="font-mono text-zinc-400 text-[10px]">{r.password}</span>}
-              {r.message && <span className="text-red-400 text-[10px]">{r.message}</span>}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-widest">
+              Accounts Ready — {results.filter(r => r.status === "success").length}/{results.length}
+              {commonPassword ? ` · Password: ${commonPassword}` : ""}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {results.some(r => r.status === "success") && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const okRows = results.filter(r => r.status === "success");
+                      const text = okRows.map(r => `${r.email}:${r.password || commonPassword || password || "CARXMING"}`).join("\n");
+                      navigator.clipboard.writeText(text);
+                      toast({ title: "Copied All Credentials", description: `${okRows.length} email:password pair(s) copied` });
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-[10px] font-mono font-bold cursor-pointer transition-all"
+                  >
+                    <Copy className="w-3 h-3" />
+                    Copy All (Email:Pass)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const okRows = results.filter(r => r.status === "success");
+                      navigator.clipboard.writeText(okRows.map(r => r.email).join("\n"));
+                      toast({ title: "Copied All Emails", description: `${okRows.length} email(s) copied` });
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-[10px] font-mono font-bold cursor-pointer transition-all"
+                  >
+                    <Copy className="w-3 h-3" />
+                    Copy All Emails
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pw = commonPassword || results.find(r => r.password)?.password || password || "CARXMING";
+                      navigator.clipboard.writeText(pw);
+                      toast({ title: "Copied Shared Password", description: pw });
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[10px] font-mono font-bold cursor-pointer transition-all"
+                  >
+                    <Copy className="w-3 h-3" />
+                    Copy Password
+                  </button>
+                </>
+              )}
             </div>
-          ))}
+          </div>
+          <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            {results.map((r, i) => {
+              const rowPass = r.password || commonPassword || password || "CARXMING";
+              return (
+                <div key={i} className={`flex items-center gap-2 text-xs px-3 py-2 rounded-xl border ${r.status === "success" ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300" : "bg-red-500/10 border-red-500/30 text-red-300"}`}>
+                  {r.status === "success" ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 text-red-400 shrink-0" />}
+                  <span className="font-mono flex-1 truncate select-all">{r.email}</span>
+                  {r.status === "success" && (
+                    <span className="font-mono text-zinc-400 text-[10px] shrink-0 select-all">{rowPass}</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(r.email);
+                      toast({ title: "Copied Email", description: r.email });
+                    }}
+                    className="px-1.5 py-0.5 hover:bg-zinc-800 rounded text-zinc-300 hover:text-white text-[10px] font-mono flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                    title="Copy Email Only"
+                  >
+                    <Copy className="w-3 h-3" />
+                    Email
+                  </button>
+                  {r.status === "success" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const pair = `${r.email}:${rowPass}`;
+                        navigator.clipboard.writeText(pair);
+                        toast({ title: "Copied Email & Password", description: pair });
+                      }}
+                      className="px-1.5 py-0.5 bg-emerald-500/20 hover:bg-emerald-500/35 rounded text-emerald-200 text-[10px] font-mono flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                      title="Copy Email:Password"
+                    >
+                      <Copy className="w-3 h-3" />
+                      Both
+                    </button>
+                  )}
+                  {r.message && <span className="text-red-400 text-[10px] shrink-0">{r.message}</span>}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

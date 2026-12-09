@@ -529,6 +529,11 @@ const bulkJobs: Record<string, {
   status: string;
   progress: number;
   total: number;
+  completed?: number;
+  succeeded?: number;
+  failed?: number;
+  phase?: string;
+  commonPassword?: string;
   logs: string[];
   results: Array<{ email: string; status: string; message?: string; password?: string; user_id?: string }>;
 }> = {};
@@ -10290,12 +10295,18 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
     await saveKeysDb(db);
   }
 
+  const fixedPassword = String(password ?? "").trim() || "CARXMING";
   const jobId = crypto.randomUUID();
   bulkJobs[jobId] = {
     status: "running",
     progress: 0,
     total: jobCount,
-    logs: ["⚙️ Starting Bulk Generation via Store Register + Nexus v76 Sync..."],
+    completed: 0,
+    succeeded: 0,
+    failed: 0,
+    phase: "Initializing Master Blueprint...",
+    commonPassword: fixedPassword,
+    logs: [`⚙️ Starting Fast Blueprint + Clone Batch (${jobCount} drivers | Password: ${fixedPassword})...`],
     results: []
   };
 
@@ -10321,129 +10332,241 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
 
   async function generateJobs() {
     let completedCount = 0;
-    const CONCURRENCY = Math.min(6, jobCount);
-    const tasks = Array.from({ length: jobCount }, (_, i) => i);
+    let succeededCount = 0;
+    let failedCount = 0;
+    const accountProgress = new Float64Array(jobCount);
 
-    async function worker() {
-      while (tasks.length > 0 && job.status === "running") {
-        const i = tasks.shift()!;
-        let effectiveTemplate = email_template || "carxmingxxxxxxx@carxming.com";
-        if (!effectiveTemplate.includes("@") || effectiveTemplate.endsWith("@web-library.net")) {
-          effectiveTemplate = effectiveTemplate.split("@")[0] + "@carxming.com";
-        }
-        const email = randomizePattern(effectiveTemplate);
-        const pass = randomizePattern(password || "CARXMING", true);
+    const updateProgress = (idx: number, fraction: number) => {
+      accountProgress[idx] = Math.max(accountProgress[idx], Math.min(1, fraction));
+      let sum = 0;
+      for (let k = 0; k < jobCount; k++) sum += accountProgress[k];
+      const exactPct = Math.round((sum / jobCount) * 100);
+      job.completed = completedCount;
+      job.succeeded = succeededCount;
+      job.failed = failedCount;
+      job.progress = completedCount >= jobCount ? 100 : Math.min(99, exactPct);
+    };
 
-        job.logs.push(`⚙️ [${i + 1}/${jobCount}] Registering ${email}...`);
-
-        try {
-          const regRes = await CarXClient.register(email, pass);
-          if (!regRes.success || !regRes.token) {
-            job.logs.push(`  └─ ❌ Reg Failed for ${email}: ${regRes.message}`);
-            job.results.push({ email, status: "failed", message: regRes.message });
-            completedCount++;
-            job.progress = Math.round((completedCount / jobCount) * 100);
-            continue;
-          }
-
-          const token = regRes.token;
-          const userId = regRes.userId ? String(regRes.userId) : undefined;
-          const deviceId = regRes.deviceId;
-          const uniqueId = regRes.uniqueId;
-
-          if (inject_bp) {
-            job.logs.push(`  └─ 🎟 Activating StreetPass 1.25 + 1M EP for ${email}...`);
-            await CarXClient.unlockStreetPassAuto(token, deviceId, uniqueId).catch(() => false);
-          }
-
-          job.logs.push(`  └─ 🔄 Running NRE-Safe v76 Sync for ${email}...`);
-          const syncRes = await CarXClient.runNexusV76Sync(
-            { token, userId, deviceId, uniqueId, email, password: pass, allowFreshInit: true, label: "BATCH_ACC" },
-            (profile) => {
-              const level = expVal >= 93060 ? 50 : calculateLevelFromExp(expVal);
-              const parsedCount = car_count ? Math.max(1, parseInt(String(car_count), 10) || 10) : undefined;
-
-              const profileMods: Parameters<typeof modifyProfile>[1] = {
-                cash: cashVal,
-                gold: goldVal,
-                level,
-                exp: expVal,
-                overwrite_resources: true,
-                unlock_clubs: unlock_clubs !== false,
-                unlock_houses: unlock_houses !== false
-              };
-
-              if (cars_mode === "extreme") {
-                profileMods.inject_extreme_fleet = true;
-                if (parsedCount) profileMods.random_cars_count = parsedCount;
-              } else if (cars_mode === "custom_fleet") {
-                profileMods.inject_custom_fleet = true;
-                if (parsedCount) profileMods.random_cars_count = parsedCount;
-              } else if (cars_mode === "mega_216") {
-                profileMods.inject_mega_fleet_216 = true;
-              } else if (cars_mode === "first50") {
-                profileMods.random_cars_count = 50;
-              } else if (cars_mode === "random10") {
-                profileMods.random_cars_count = 10;
-              } else if (cars_mode === "custom") {
-                profileMods.random_cars_count = parsedCount || 25;
-              } else if (cars_mode !== "none" && get_all_cars !== false) {
-                profileMods.get_all_cars = true;
-              }
-
-              if (unlock_profile_style !== false) {
-                const randIdx = Math.floor(Math.random() * 16) + 1;
-                profileMods.unlock_profile_style = true;
-                profileMods.avatar = `avatar_${randIdx}`;
-                profileMods.banner = `banner_${randIdx}`;
-                profileMods.frame = `frame_${randIdx}`;
-              }
-
-              let modified = modifyProfile(profile, profileMods, userId);
-
-              if (unlock_all !== false) {
-                modified = unlockMapsUltimate(modified);
-              }
-              if (unlock_houses !== false) {
-                modified = injectCustomRealEstate(modified);
-              }
-              if (unlock_clubs !== false) {
-                modified = injectExtremeClubs(modified);
-              }
-              if (unlock_armory) {
-                modified = injectExtremeArmory(modified);
-              }
-              if (unlock_neons) {
-                modified = injectEliteNeonsAndStyling(modified);
-              }
-              if (inject_bp) {
-                modified = maxStreetPassPointsFromBot(modified, 1000000);
-              }
-
-              return { profile: modified };
-            }
-          );
-
-          if (syncRes.success) {
-            job.logs.push(`  └─ ✅ Synced [OK] for ${email}`);
-            job.results.push({ email, password: pass, status: "success", user_id: userId });
-          } else {
-            const errText = syncRes.message || "Sync failed";
-            job.logs.push(`  └─ ❌ Sync Failed for ${email}: ${errText}`);
-            job.results.push({ email, status: "failed", message: errText });
-          }
-        } catch (e: any) {
-          job.logs.push(`  └─ ❌ Error for ${email}: ${e.message || e}`);
-          job.results.push({ email, status: "failed", message: e.message || "Exception error" });
-        }
-
-        completedCount++;
-        job.progress = Math.round((completedCount / jobCount) * 100);
+    const nextEmail = () => {
+      let effectiveTemplate = email_template || "carxmingxxxxxxx@carxming.com";
+      if (!effectiveTemplate.includes("@") || effectiveTemplate.endsWith("@web-library.net")) {
+        effectiveTemplate = effectiveTemplate.split("@")[0] + "@carxming.com";
       }
+      return randomizePattern(effectiveTemplate);
+    };
+
+    const buildProfileMods = (userId?: string): Parameters<typeof modifyProfile>[1] => {
+      const level = expVal >= 93060 ? 50 : calculateLevelFromExp(expVal);
+      const parsedCount = car_count ? Math.max(1, parseInt(String(car_count), 10) || 10) : undefined;
+      const profileMods: Parameters<typeof modifyProfile>[1] = {
+        cash: cashVal,
+        gold: goldVal,
+        level,
+        exp: expVal,
+        overwrite_resources: true,
+        unlock_clubs: unlock_clubs !== false,
+        unlock_houses: unlock_houses !== false
+      };
+
+      if (cars_mode === "extreme") {
+        profileMods.inject_extreme_fleet = true;
+        if (parsedCount) profileMods.random_cars_count = parsedCount;
+      } else if (cars_mode === "custom_fleet") {
+        profileMods.inject_custom_fleet = true;
+        if (parsedCount) profileMods.random_cars_count = parsedCount;
+      } else if (cars_mode === "mega_216") {
+        profileMods.inject_mega_fleet_216 = true;
+      } else if (cars_mode === "first50") {
+        profileMods.random_cars_count = 50;
+      } else if (cars_mode === "random10") {
+        profileMods.random_cars_count = 10;
+      } else if (cars_mode === "custom") {
+        profileMods.random_cars_count = parsedCount || 25;
+      } else if (cars_mode !== "none" && get_all_cars !== false) {
+        profileMods.get_all_cars = true;
+      }
+
+      if (unlock_profile_style !== false) {
+        const randIdx = Math.floor(Math.random() * 16) + 1;
+        profileMods.unlock_profile_style = true;
+        profileMods.avatar = `avatar_${randIdx}`;
+        profileMods.banner = `banner_${randIdx}`;
+        profileMods.frame = `frame_${randIdx}`;
+      }
+      void userId;
+      return profileMods;
+    };
+
+    let masterProfile: any = null;
+    let nextIdx = 0;
+
+    // PHASE 1: Forge Master Blueprint on the first successful account (#1)
+    while (nextIdx < jobCount && job.status === "running" && !masterProfile) {
+      const i = nextIdx++;
+      const email = nextEmail();
+      job.phase = `Forging Master Blueprint (#${i + 1}/${jobCount})`;
+      job.logs.push(`⚙️ [${i + 1}/${jobCount}] Forging Master Blueprint on ${email}...`);
+      updateProgress(i, 0.10);
+
+      try {
+        const regRes = await CarXClient.register(email, fixedPassword);
+        if (!regRes.success || !regRes.token) {
+          job.logs.push(`  └─ ❌ Reg Failed for ${email}: ${regRes.message}`);
+          job.results.push({ email, password: fixedPassword, status: "failed", message: regRes.message });
+          completedCount++;
+          failedCount++;
+          updateProgress(i, 1.0);
+          continue;
+        }
+        updateProgress(i, 0.35);
+
+        const token = regRes.token;
+        const userId = regRes.userId ? String(regRes.userId) : undefined;
+        const deviceId = regRes.deviceId;
+        const uniqueId = regRes.uniqueId;
+
+        if (inject_bp) {
+          job.logs.push(`  └─ 🎟 Activating StreetPass 1.25 + 1M EP for ${email}...`);
+          await CarXClient.unlockStreetPassAuto(token, deviceId, uniqueId).catch(() => false);
+        }
+        updateProgress(i, 0.55);
+
+        job.logs.push(`  └─ 🔄 Running Master v76 Sync for ${email}...`);
+        const syncRes = await CarXClient.runNexusV76Sync(
+          { token, userId, deviceId, uniqueId, email, password: fixedPassword, allowFreshInit: true, label: "BATCH_MASTER" },
+          (profile) => {
+            const profileMods = buildProfileMods(userId);
+            let modified = modifyProfile(profile, profileMods, userId);
+
+            if (unlock_all !== false) modified = unlockMapsUltimate(modified);
+            if (unlock_houses !== false) modified = injectCustomRealEstate(modified);
+            if (unlock_clubs !== false) modified = injectExtremeClubs(modified);
+            if (unlock_armory) modified = injectExtremeArmory(modified);
+            if (unlock_neons) modified = injectEliteNeonsAndStyling(modified);
+            if (inject_bp) modified = maxStreetPassPointsFromBot(modified, 1000000);
+
+            return { profile: modified };
+          }
+        );
+
+        if (syncRes.success && syncRes.profile) {
+          masterProfile = syncRes.profile;
+          job.logs.push(`  └─ ✅ Master Blueprint Ready & Synced [OK] for ${email}`);
+          job.results.push({ email, password: fixedPassword, status: "success", user_id: userId });
+          succeededCount++;
+        } else {
+          const errText = syncRes.message || "Master sync failed";
+          job.logs.push(`  └─ ❌ Master Sync Failed for ${email}: ${errText}`);
+          job.results.push({ email, password: fixedPassword, status: "failed", message: errText });
+          failedCount++;
+        }
+      } catch (e: any) {
+        job.logs.push(`  └─ ❌ Error for ${email}: ${e.message || e}`);
+        job.results.push({ email, password: fixedPassword, status: "failed", message: e.message || "Exception error" });
+        failedCount++;
+      }
+
+      completedCount++;
+      updateProgress(i, 1.0);
     }
 
-    const workers = Array.from({ length: Math.min(CONCURRENCY, jobCount) }, () => worker());
-    await Promise.all(workers);
+    // PHASE 2: Fast Parallel Clone-Restore for remaining accounts (#2..#N) using masterProfile
+    if (masterProfile && nextIdx < jobCount && job.status === "running") {
+      const remainingCount = jobCount - nextIdx;
+      const CONCURRENCY = Math.min(8, remainingCount);
+      const cloneIndices = Array.from({ length: remainingCount }, (_, k) => nextIdx + k);
+      job.phase = `Fast Restoring Clones (${remainingCount} remaining via x${CONCURRENCY})`;
+      job.logs.push(`⚡ Master Blueprint captured! Fast-restoring ${remainingCount} clone account(s) at x${CONCURRENCY} concurrency...`);
+
+      async function cloneWorker() {
+        while (cloneIndices.length > 0 && job.status === "running") {
+          const i = cloneIndices.shift()!;
+          const email = nextEmail();
+          job.logs.push(`⚡ [${i + 1}/${jobCount}] Register + Fast Restore for ${email}...`);
+          updateProgress(i, 0.15);
+
+          try {
+            const regRes = await CarXClient.register(email, fixedPassword);
+            if (!regRes.success || !regRes.token) {
+              job.logs.push(`  └─ ❌ Reg Failed for ${email}: ${regRes.message}`);
+              job.results.push({ email, password: fixedPassword, status: "failed", message: regRes.message });
+              completedCount++;
+              failedCount++;
+              updateProgress(i, 1.0);
+              continue;
+            }
+            updateProgress(i, 0.45);
+
+            const token = regRes.token;
+            const userId = regRes.userId ? String(regRes.userId) : undefined;
+            const deviceId = regRes.deviceId;
+            const uniqueId = regRes.uniqueId;
+
+            await Promise.all([
+              CarXClient.createSession(token, deviceId).catch(() => null),
+              inject_bp ? CarXClient.unlockStreetPassAuto(token, deviceId, uniqueId).catch(() => false) : Promise.resolve(false)
+            ]);
+            updateProgress(i, 0.72);
+
+            const clonedPayload: any = { ...masterProfile };
+            if (userId) {
+              if (clonedPayload.account_id !== undefined) clonedPayload.account_id = userId;
+              if (clonedPayload.player_id !== undefined) clonedPayload.player_id = userId;
+              if (clonedPayload.user_id !== undefined) clonedPayload.user_id = userId;
+            }
+            if (clonedPayload.login !== undefined) clonedPayload.login = email;
+
+            let restored = false;
+            let lastErr = "Restore upload failed";
+            for (let attempt = 1; attempt <= 2; attempt++) {
+              const up = await CarXClient.uploadProfile(
+                token,
+                clonedPayload,
+                userId,
+                undefined,
+                true,
+                false,
+                deviceId,
+                uniqueId,
+                true
+              );
+              if (up.success) {
+                restored = true;
+                break;
+              }
+              if (up.isBanned) {
+                lastErr = "ACCOUNT BANNED (HTTP 403 / status 703)";
+                break;
+              }
+              lastErr = up.message || `HTTP ${up.status || "error"}`;
+              if (attempt < 2) {
+                await CarXClient.createSession(token, deviceId).catch(() => null);
+                await new Promise(r => setTimeout(r, 350));
+              }
+            }
+
+            if (restored) {
+              job.logs.push(`  └─ ✅ Fast Restored [OK] for ${email}`);
+              job.results.push({ email, password: fixedPassword, status: "success", user_id: userId });
+              succeededCount++;
+            } else {
+              job.logs.push(`  └─ ❌ Restore Failed for ${email}: ${lastErr}`);
+              job.results.push({ email, password: fixedPassword, status: "failed", message: lastErr });
+              failedCount++;
+            }
+          } catch (e: any) {
+            job.logs.push(`  └─ ❌ Error for ${email}: ${e.message || e}`);
+            job.results.push({ email, password: fixedPassword, status: "failed", message: e.message || "Exception error" });
+            failedCount++;
+          }
+
+          completedCount++;
+          updateProgress(i, 1.0);
+        }
+      }
+
+      await Promise.all(Array.from({ length: CONCURRENCY }, () => cloneWorker()));
+    }
 
     // Save generated count
     const successCount = job.results.filter(r => r.status === "success").length;
@@ -10458,10 +10581,13 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
     }
 
     if (job.status === "cancelled") {
+      job.phase = "Cancelled";
       job.logs.push("❌ Process terminated by user.");
     } else if (job.status === "running") {
+      job.progress = 100;
+      job.phase = `Completed (${succeededCount}/${jobCount} ready)`;
       job.status = "completed";
-      job.logs.push("🎉 Bulk generation completed successfully.");
+      job.logs.push(`🎉 Bulk generation completed (${succeededCount}/${jobCount} ready | Shared Password: ${fixedPassword}).`);
     }
   }
 
