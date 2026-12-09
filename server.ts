@@ -5435,7 +5435,7 @@ class CarXClient {
     }
   }
 
-  // Exact _upload flow from Python Nexus-X v2.0 (v76 crash guards + normalise + true LE len + playerDataVersion envelope)
+  // Exact _upload flow from Python Nexus-X v2.0 (with surgicalCurrencyOnly preservation mode)
   static async uploadProfile(
     token: string,
     profile: any,
@@ -5444,7 +5444,8 @@ class CarXClient {
     isWrappedInD = true,
     isWrappedInData = false,
     deviceId?: string,
-    uniqueId?: string
+    uniqueId?: string,
+    surgicalCurrencyOnly = false
   ) {
     let payload = profile;
     for (let depth = 0; depth < 5; depth++) {
@@ -5473,31 +5474,33 @@ class CarXClient {
     if (payload.d?.compressed_data) delete payload.d.compressed_data;
     if (payload.data?.compressed_data) delete payload.data.compressed_data;
 
-    // Global safety repair: heal broken/legacy profile fields across ALL injections before v76 guards
-    try { payload = sanitizeAndHealProfile(payload, userId); } catch (ex: any) {
-      console.log(`[REPAIR] global sanitizeAndHealProfile failed: ${ex?.message || ex}`);
-    }
+    if (!surgicalCurrencyOnly) {
+      // Global safety repair: heal broken/legacy profile fields across non-currency injections before v76 guards
+      try { payload = sanitizeAndHealProfile(payload, userId); } catch (ex: any) {
+        console.log(`[REPAIR] global sanitizeAndHealProfile failed: ${ex?.message || ex}`);
+      }
 
-    // 1.24.0 crash guard #1: heal escaped ids (`<x>_u0441` / `\u0441`)
-    try { repairEscapedIdsV76(payload); } catch (ex: any) {
-      console.log(`[v76] escaped-id repair failed: ${ex?.message || ex}`);
-    }
-    // 1.24.0 loading-screen guard: drop cars with no 1.24.0 descriptor (`nissansilvias14`, etc.)
-    try { dropBannedCarsV76(payload); } catch (ex: any) {
-      console.log(`[v76] banned-car filter failed: ${ex?.message || ex}`);
-    }
-    // 1.24.0 crash guard #2: drop unknown part ids if ids_124.json is loaded
-    try { dropUnknownPartsV76(payload); } catch (ex: any) {
-      console.log(`[v76] part guard failed: ${ex?.message || ex}`);
-    }
-    // Dealership 2.0 crash fix: rebuild car_models 1:1 from owned cars
-    try { syncCarModelsV76(payload); } catch {}
-    // 1.24.0 schema guard: force exact v76 shape before upload
-    try {
-      payload.data_version = PLAYER_DATA_VERSION;
-      toV76(payload);
-    } catch (ex: any) {
-      console.log(`[v76] normalise failed, uploading anyway: ${ex?.message || ex}`);
+      // 1.24.0 crash guard #1: heal escaped ids (`<x>_u0441` / `\u0441`)
+      try { repairEscapedIdsV76(payload); } catch (ex: any) {
+        console.log(`[v76] escaped-id repair failed: ${ex?.message || ex}`);
+      }
+      // 1.24.0 loading-screen guard: drop cars with no 1.24.0 descriptor (`nissansilvias14`, etc.)
+      try { dropBannedCarsV76(payload); } catch (ex: any) {
+        console.log(`[v76] banned-car filter failed: ${ex?.message || ex}`);
+      }
+      // 1.24.0 crash guard #2: drop unknown part ids if ids_124.json is loaded
+      try { dropUnknownPartsV76(payload); } catch (ex: any) {
+        console.log(`[v76] part guard failed: ${ex?.message || ex}`);
+      }
+      // Dealership 2.0 crash fix: rebuild car_models 1:1 from owned cars
+      try { syncCarModelsV76(payload); } catch {}
+      // 1.24.0 schema guard: force exact v76 shape before upload
+      try {
+        payload.data_version = PLAYER_DATA_VERSION;
+        toV76(payload);
+      } catch (ex: any) {
+        console.log(`[v76] normalise failed, uploading anyway: ${ex?.message || ex}`);
+      }
     }
 
     let compressedB64 = "";
@@ -5508,9 +5511,12 @@ class CarXClient {
     }
 
     const clean = CarXClient.cleanToken(token);
+    const envelopeVer = surgicalCurrencyOnly
+      ? (Number(payload.data_version ?? payload.playerDataVersion ?? PLAYER_DATA_VERSION) || PLAYER_DATA_VERSION)
+      : PLAYER_DATA_VERSION;
     const bodyStr = JSON.stringify({
       compressed_data: compressedB64,
-      playerDataVersion: PLAYER_DATA_VERSION
+      playerDataVersion: envelopeVer
     });
 
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -5575,6 +5581,7 @@ class CarXClient {
       email?: string;
       password?: string;
       allowFreshInit?: boolean;
+      surgicalCurrencyOnly?: boolean;
       label?: string;
     },
     mutate: (profile: any) => Promise<{ profile: any; message?: string }> | { profile: any; message?: string }
@@ -5626,7 +5633,7 @@ class CarXClient {
         return { success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" };
       }
       let profile = download.profile;
-      if (!profile && (download.message === "No profile found" || params.allowFreshInit)) {
+      if (!profile && !params.surgicalCurrencyOnly && params.allowFreshInit && download.message === "No profile found") {
         console.log(`[NEXUS-V76 ${tag}] No cloud profile yet — building fresh v76 profile...`);
         profile = ensureProfileV76(buildFreshProfile("carxming"));
       }
@@ -5635,14 +5642,14 @@ class CarXClient {
       }
       await sleep(1500);
 
-      // [3/4] Apply mutation + _ensure(profile)
-      console.log(`[NEXUS-V76 ${tag}] 3/4 Applying payload & _ensure(v76)...`);
+      // [3/4] Apply mutation + _ensure(profile) (skip car/profile rewrites on surgicalCurrencyOnly!)
+      console.log(`[NEXUS-V76 ${tag}] 3/4 Applying payload${params.surgicalCurrencyOnly ? " (surgical currency-only)" : " & _ensure(v76)"}...`);
       const mutRes = await mutate(profile);
-      let modified = ensureProfileV76(mutRes.profile);
+      let modified = params.surgicalCurrencyOnly ? mutRes.profile : ensureProfileV76(mutRes.profile);
       await sleep(1000);
 
       // [4/4] Upload via _upload(token, profile) with 3x retry + fresh session on retry
-      console.log(`[NEXUS-V76 ${tag}] 4/4 Uploading v76 profile to street-prod...`);
+      console.log(`[NEXUS-V76 ${tag}] 4/4 Uploading profile to street-prod...`);
       let lastErr = "Save upload failed";
       for (let attempt = 1; attempt <= 3; attempt++) {
         const upload = await CarXClient.uploadProfile(
@@ -5653,7 +5660,8 @@ class CarXClient {
           download.isWrappedInD,
           download.isWrappedInData,
           activeDevId,
-          activeUniqId
+          activeUniqId,
+          Boolean(params.surgicalCurrencyOnly)
         );
         if (upload.success) {
           // Ensure at least 5 seconds total sync pacing so CarX server commits cleanly
@@ -8388,7 +8396,7 @@ app.post(["/api/carx/unblock", "/carx/unblock"], authMiddleware, async (req, res
   }
 });
 
-// ── Exact Nexus-X v76 Currency Sync Pipeline (>= 5s paced sync) ─────────────
+// ── Surgical Currency-Only Sync Pipeline (Preserves ALL car tuning, builds, slots, clubs & settings) ──
 export async function executeBotCurrencySync(
   rawToken: string,
   opts: {
@@ -8405,40 +8413,50 @@ export async function executeBotCurrencySync(
   password?: string
 ): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
   return await CarXClient.runNexusV76Sync(
-    { token: rawToken, userId, deviceId, uniqueId, email, password, allowFreshInit: true, label: `CURRENCY:${opts.mode}` },
+    { token: rawToken, userId, deviceId, uniqueId, email, password, allowFreshInit: false, surgicalCurrencyOnly: true, label: `CURRENCY_SURGICAL:${opts.mode}` },
     (profile) => {
-      // Repair broken/legacy fields (wheel_tires, fakeQuests, banned cars, cars/current_car_id, cosmetics) before currency sync
-      profile = sanitizeAndHealProfile(profile, userId, email);
       if (!profile.resources || typeof profile.resources !== "object") {
         profile.resources = {};
       }
-      const curSoft = Number(profile.resources.soft?.amount ?? 0) || 0;
-      const curHard = Number(profile.resources.hard?.amount ?? 0) || 0;
-      const curExp = Number(profile.resources.experience?.amount ?? 0) || 0;
+      const res = profile.resources;
+      const curSoft = Math.max(0, Number(res.soft?.amount ?? res.soft ?? 0) || 0);
+      const curHard = Math.max(0, Number(res.hard?.amount ?? res.hard ?? 0) || 0);
+      const curExp = Math.max(0, Number(res.experience?.amount ?? 0) || 0);
+      const clampRes = (v: number) => Math.min(RESOURCE_INT32_SAFE_MAX, Math.max(0, Math.floor(Number(v) || 0)));
 
       if (opts.mode === "add_silver") {
         const addVal = Math.max(0, Math.floor(Number(opts.silver) || 1));
-        profile.resources.soft = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curSoft + addVal) };
+        res.soft = { amount: clampRes(curSoft + addVal) };
       } else if (opts.mode === "add_gold") {
         const addVal = Math.max(0, Math.floor(Number(opts.gold) || 1));
-        profile.resources.hard = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curHard + addVal) };
+        res.hard = { amount: clampRes(curHard + addVal) };
       } else if (opts.mode === "add_exp") {
         const addVal = Math.max(0, Math.floor(Number(opts.exp) || 100));
-        const nextExp = Math.min(RESOURCE_INT32_SAFE_MAX, curExp + addVal);
-        profile.resources.experience = { amount: nextExp, award_index: calculateLevelFromExp(nextExp) };
+        const nextExp = clampRes(curExp + addVal);
+        res.experience = { amount: nextExp, award_index: calculateLevelFromExp(nextExp) };
       } else if (opts.mode === "add_bundle") {
-        const addSilver = Math.max(0, Math.floor(Number(opts.silver) || 0));
-        const addGold = Math.max(0, Math.floor(Number(opts.gold) || 0));
-        const addExp = Math.max(0, Math.floor(Number(opts.exp) || 0));
-        const nextExp = Math.min(RESOURCE_INT32_SAFE_MAX, curExp + addExp);
-        profile.resources.soft = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curSoft + addSilver) };
-        profile.resources.hard = { amount: Math.min(RESOURCE_INT32_SAFE_MAX, curHard + addGold) };
-        profile.resources.experience = { amount: nextExp, award_index: calculateLevelFromExp(nextExp) };
+        if (opts.silver !== undefined) {
+          res.soft = { amount: clampRes(curSoft + Math.max(0, Math.floor(Number(opts.silver) || 0))) };
+        }
+        if (opts.gold !== undefined) {
+          res.hard = { amount: clampRes(curHard + Math.max(0, Math.floor(Number(opts.gold) || 0))) };
+        }
+        if (opts.exp !== undefined) {
+          const nextExp = clampRes(curExp + Math.max(0, Math.floor(Number(opts.exp) || 0)));
+          res.experience = { amount: nextExp, award_index: calculateLevelFromExp(nextExp) };
+        }
       } else {
-        const nextSoft = opts.silver !== undefined ? opts.silver : curSoft;
-        const nextHard = opts.gold !== undefined ? opts.gold : curHard;
-        const nextExp = opts.exp !== undefined ? opts.exp : curExp;
-        profile = injectCurrencyFromBot(profile, nextSoft, nextHard, nextExp);
+        // set_bundle: ONLY touch soft/hard/experience keys without touching cars, tuning, slots, clubs, cosmetics, or pass flags
+        if (opts.silver !== undefined) {
+          res.soft = { amount: clampRes(opts.silver) };
+        }
+        if (opts.gold !== undefined) {
+          res.hard = { amount: clampRes(opts.gold) };
+        }
+        if (opts.exp !== undefined) {
+          const safeExp = clampRes(opts.exp);
+          res.experience = { amount: safeExp, award_index: calculateLevelFromExp(safeExp) };
+        }
       }
       return { profile };
     }
@@ -8948,11 +8966,13 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       "currency_med",
       "inject_step",
       "currency_step",
-      "custom_resource"
+      "custom_resource",
+      "inject_custom_treasury",
+      "inject_extreme_treasury"
     ].includes(service_type) && !unlock_houses && !unlock_clubs && !get_all_cars && !unlock_streetpass && !inject_ep;
 
     if (isBotCurrencyService) {
-      console.log(`[CURRENCY SYNC] Running exact WORKINGBOT.py pipeline for ${service_type}...`);
+      console.log(`[CURRENCY SYNC] Running surgical currency-only sync for ${service_type} (cars/tuning/slots untouched)...`);
       let syncOpts: Parameters<typeof executeBotCurrencySync>[1];
       let successMsg = "✅ Currency synced!";
 
@@ -8960,23 +8980,26 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         const amount = custom_amount !== undefined ? parseInt(String(custom_amount), 10) : (req.body.cash !== undefined ? parseInt(String(req.body.cash), 10) : 1);
         const safeAmt = Number.isNaN(amount) || amount <= 0 ? 1 : amount;
         syncOpts = { mode: "add_silver", silver: safeAmt };
-        successMsg = `✅ Added +${safeAmt.toLocaleString()} Silver via Bot v76 Sync!`;
+        successMsg = `✅ Added +${safeAmt.toLocaleString()} Silver (cars & tuning preserved)!`;
       } else if (service_type === "gold") {
         const amount = custom_amount !== undefined ? parseInt(String(custom_amount), 10) : (req.body.gold !== undefined ? parseInt(String(req.body.gold), 10) : 1);
         const safeAmt = Number.isNaN(amount) || amount <= 0 ? 1 : amount;
         syncOpts = { mode: "add_gold", gold: safeAmt };
-        successMsg = `✅ Added +${safeAmt.toLocaleString()} Gold via Bot v76 Sync!`;
+        successMsg = `✅ Added +${safeAmt.toLocaleString()} Gold (cars & tuning preserved)!`;
       } else if (service_type === "exp" || service_type === "level") {
         const amount = custom_amount !== undefined ? parseInt(String(custom_amount), 10) : (req.body.exp !== undefined ? parseInt(String(req.body.exp), 10) : 100);
         const safeAmt = Number.isNaN(amount) || amount <= 0 ? 100 : amount;
         syncOpts = { mode: "add_exp", exp: safeAmt };
-        successMsg = `✅ Added +${safeAmt.toLocaleString()} XP via Bot v76 Sync!`;
+        successMsg = `✅ Added +${safeAmt.toLocaleString()} XP (cars & tuning preserved)!`;
       } else if (service_type === "inject_max" || service_type === "currency_max") {
         syncOpts = { mode: "set_bundle", silver: 50000000, gold: 9999, exp: 999999 };
-        successMsg = "✅ Max Currency synced (50,000,000 Silver · 9,999 Gold · 999,999 XP)!";
+        successMsg = "✅ Max Currency synced (50,000,000 Silver · 9,999 Gold · 999,999 XP · cars & tuning preserved)!";
       } else if (service_type === "inject_med" || service_type === "currency_med") {
         syncOpts = { mode: "set_bundle", silver: 10000000, gold: 5000, exp: 100000 };
-        successMsg = "✅ Medium Currency synced (10,000,000 Silver · 5,000 Gold · 100,000 XP)!";
+        successMsg = "✅ Medium Currency synced (10,000,000 Silver · 5,000 Gold · 100,000 XP · cars & tuning preserved)!";
+      } else if (service_type === "inject_custom_treasury" || service_type === "inject_extreme_treasury") {
+        syncOpts = { mode: "add_bundle", silver: 50000, gold: 5000, exp: 93060 };
+        successMsg = "✅ Safe Treasury Currency added (+50,000 Cash, +5,000 Gold, +93,060 XP · cars & tuning preserved)!";
       } else if (service_type === "inject_step" || service_type === "currency_step") {
         const stepSilver = req.body.cash !== undefined ? Math.max(0, parseInt(String(req.body.cash), 10) || 0) : 1000;
         const stepGold = req.body.gold !== undefined ? Math.max(0, parseInt(String(req.body.gold), 10) || 0) : 1000;
