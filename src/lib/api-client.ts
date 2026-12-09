@@ -118,10 +118,10 @@ export function useDeleteCarX(options?: any) {
   });
 }
 
-export function useRebuildBannedAccount(options?: any) {
+export function useRestoreAccount(options?: any) {
   return useMutation({
     mutationFn: (vars: { data: any }) =>
-      fetchApi("/api/carx/rebuild-banned", { method: "POST", body: JSON.stringify(vars.data) }),
+      fetchApi("/api/carx/restore-studio", { method: "POST", body: JSON.stringify(vars.data) }),
     ...(options?.mutation || {}),
   });
 }

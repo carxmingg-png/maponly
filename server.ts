@@ -7967,9 +7967,9 @@ app.post(["/api/carx/login", "/carx/login"], authMiddleware, async (req, res) =>
   res.json(result);
 });
 
-// CarX Account Register
+// CarX Account Register (uses working CarXClient.register + runNexusV76Sync — no email verify needed)
 app.post(["/api/carx/register", "/carx/register"], authMiddleware, async (req, res) => {
-  let { email, password, deviceId, uniqueId, verify, auto_mail, auto_password } = req.body;
+  let { email, password, deviceId, uniqueId, auto_mail, auto_password } = req.body;
 
   if (auto_mail || !email) {
     const user = "carx" + crypto.randomBytes(5).toString("hex");
@@ -7982,50 +7982,25 @@ app.post(["/api/carx/register", "/carx/register"], authMiddleware, async (req, r
     password = "CarX@" + rand;
   }
 
-  let result: Awaited<ReturnType<typeof CarXClient.authenticate>>;
-  let mailToken: string | null = null;
+  const result = await CarXClient.register(email, password, deviceId, uniqueId);
 
-  if (verify) {
-    // ⚡ PARALLEL: mailbox creation + CarX registration fire at the same time
-    console.log(`[REGISTER] Synchronous mailbox+register for ${email}...`);
-    const [mbToken, reg] = await Promise.all([
-      precreateMailbox(email, password),
-      CarXClient.authenticate("register", email, password, deviceId, uniqueId)
-    ]);
-    mailToken = mbToken;
-    result = reg;
-
-    if (result.success) {
-      console.log(`[REGISTER] ⚡ Auto-verifying ${email} (mailToken=${mailToken ? "ready" : "null"})...`);
-      const verifyRes = await autoVerifyMailtm(email, password, result.token, result.deviceId, result.uniqueId, mailToken);
-      console.log(`[REGISTER AUTO-VERIFY] ${email}: success=${verifyRes.success} code=${verifyRes.code ?? "N/A"} | ${verifyRes.message}`);
-      
-      if (!verifyRes.success) {
-        return res.json({
-          success: false,
-          message: `Account registered successfully on CarX, but auto-verification failed: ${verifyRes.message}. You can verify it manually under the Verify tab.`
-        });
-      }
-    }
-  } else {
-    result = await CarXClient.authenticate("register", email, password, deviceId, uniqueId);
-  }
-
-  if (result.success) {
-    // Exact Python do_make_account flow: _session -> _get_profile check -> _build_fresh_profile + _ensure + _upload (v76 tutorial skipped)
+  if (result.success && result.token) {
     try {
-      if (result.token) {
-        const nickname = typeof req.body?.nickname === "string" && req.body.nickname.trim() ? req.body.nickname.trim() : "carxming";
-        await CarXClient.createSession(result.token, result.deviceId);
-        const existingCheck = await CarXClient.getProfile(result.token, result.userId, result.deviceId, result.uniqueId);
-        if (!existingCheck?.profile) {
-          const customBp = _dbCache?.custom_blueprint_string ? decompressData(_dbCache.custom_blueprint_string) : null;
-          const fresh = ensureProfileV76(customBp || buildFreshProfile(nickname));
-          console.log(`[REGISTER] 💾 Uploading v76 fresh tutorial-skipped profile for ${email}...`);
-          const saveRes = await CarXClient.uploadProfile(result.token, fresh, result.userId, undefined, true, false, result.deviceId, result.uniqueId);
-          console.log(`[REGISTER] Fresh v76 profile upload for ${email}:`, saveRes.success ? "✅ OK" : `❌ ${saveRes.message}`);
-        }
-      }
+      const nickname = typeof req.body?.nickname === "string" && req.body.nickname.trim() ? req.body.nickname.trim() : "carxming";
+      const customBp = _dbCache?.custom_blueprint_string ? decompressData(_dbCache.custom_blueprint_string) : null;
+      await CarXClient.runNexusV76Sync(
+        {
+          token: result.token,
+          userId: result.userId,
+          deviceId: result.deviceId,
+          uniqueId: result.uniqueId,
+          email,
+          password,
+          allowFreshInit: true,
+          label: "REGISTER_INIT"
+        },
+        (prof) => ({ profile: customBp ? ensureProfileV76(structuredClone(customBp)) : prof })
+      );
     } catch (e: any) {
       console.error("[REGISTER] Failed to upload fresh v76 profile:", e.message || e);
     }
@@ -8216,9 +8191,9 @@ app.post(["/api/carx/check-ban", "/carx/check-ban"], authMiddleware, async (req,
   }
 });
 
-// CarX Account Restore Backup (from bot.py restore profile)
+// CarX Account Restore Backup (uses NRE-Safe v76 Sync)
 app.post(["/api/carx/restore", "/carx/restore"], authMiddleware, async (req, res) => {
-  const { token, userId, deviceId, uniqueId } = req.body;
+  const { token, userId, deviceId, uniqueId, email, password } = req.body;
   if (!token) {
     return res.status(400).json({ success: false, message: "Token is required." });
   }
@@ -8228,12 +8203,209 @@ app.post(["/api/carx/restore", "/carx/restore"], authMiddleware, async (req, res
     return res.status(400).json({ success: false, message: "Restore backup file (restore_profile.json) not found." });
   }
 
-  const upload = await CarXClient.uploadProfile(token, restoreProfile, userId, undefined, false, false, deviceId, uniqueId);
-  if (upload.success) {
-    const stats = extractProfileStats(restoreProfile, false);
-    return res.json({ success: true, message: "✅ Backup restored and uploaded successfully!", stats });
+  const syncRes = await CarXClient.runNexusV76Sync(
+    { token, userId, deviceId, uniqueId, email, password, allowFreshInit: true, label: "RESTORE_BACKUP" },
+    () => ({ profile: structuredClone(restoreProfile), message: "✅ Backup restored and uploaded cleanly via v76 sync!" })
+  );
+  if (syncRes.success) {
+    return res.json({ success: true, message: syncRes.message, stats: syncRes.stats });
   }
-  return res.status(400).json({ success: false, message: "Failed to upload restored backup profile to server." });
+  return res.status(400).json({ success: false, message: syncRes.message || "Failed to upload restored backup profile to server." });
+});
+
+// Restore Studio (Login OR Register + Optional Backup + Multi-Select Extreme Cars / Fixed Maps / Real Estates / Medium Currency / Clubs via v76 Sync)
+app.post(["/api/carx/restore-studio", "/carx/restore-studio"], authMiddleware, async (req, res) => {
+  try {
+    let {
+      auth_mode = "login",
+      email,
+      password,
+      token,
+      userId,
+      deviceId,
+      uniqueId,
+      use_backup_file = false,
+      backup_profile = null,
+      include_extreme_cars = true,
+      include_maps = true,
+      include_real_estates = true,
+      include_clubs = true,
+      currency_mode = "medium",
+      cash,
+      gold,
+      exp,
+      include_avatars = false,
+      include_armory = false,
+      include_neons = false,
+      include_streetpass = false,
+    } = req.body;
+
+    const stepsCompleted: string[] = [];
+    let activeToken = token ? String(token) : "";
+    let activeUserId = userId ? String(userId) : "";
+    let activeDevId = deviceId;
+    let activeUniqId = uniqueId;
+    const cleanEmail = (email || "").trim();
+
+    if (auth_mode === "register") {
+      if (!cleanEmail || !password) {
+        return res.status(400).json({ success: false, message: "Email and password are required to register & restore." });
+      }
+      const regRes = await CarXClient.register(cleanEmail, password, activeDevId, activeUniqId);
+      if (!regRes.success || !regRes.token) {
+        return res.status(400).json({ success: false, message: regRes.message || "Registration failed.", stepsCompleted });
+      }
+      activeToken = regRes.token;
+      activeUserId = regRes.userId ? String(regRes.userId) : activeUserId;
+      activeDevId = regRes.deviceId || activeDevId;
+      activeUniqId = regRes.uniqueId || activeUniqId;
+      stepsCompleted.push(`Registered & authenticated fresh account (${cleanEmail})`);
+      try {
+        const db = await loadKeysDb();
+        db.total_accounts_generated = (db.total_accounts_generated || 0) + 1;
+        await saveKeysDb(db);
+      } catch {}
+    } else if (auth_mode === "login") {
+      if (!cleanEmail || !password) {
+        return res.status(400).json({ success: false, message: "Email and password are required to login & restore." });
+      }
+      const loginRes = await CarXClient.authenticate("login", cleanEmail, password, activeDevId, activeUniqId);
+      if (!loginRes.success || !loginRes.token) {
+        return res.status(400).json({ success: false, message: loginRes.message || "Login failed.", stepsCompleted });
+      }
+      activeToken = loginRes.token;
+      activeUserId = loginRes.userId ? String(loginRes.userId) : activeUserId;
+      activeDevId = loginRes.deviceId || activeDevId;
+      activeUniqId = loginRes.uniqueId || activeUniqId;
+      stepsCompleted.push(`Logged in cleanly (${cleanEmail})`);
+    } else if (!activeToken) {
+      return res.status(400).json({ success: false, message: "Active session token required." });
+    }
+
+    let uploadedBackup: any = null;
+    if (backup_profile && typeof backup_profile === "object") {
+      uploadedBackup = structuredClone(backup_profile);
+      stepsCompleted.push("Loaded uploaded JSON backup payload");
+    } else if (use_backup_file) {
+      const rp = getRestoreProfile();
+      if (!rp) {
+        return res.status(400).json({ success: false, message: "Server restore_profile.json not found." });
+      }
+      uploadedBackup = rp;
+      stepsCompleted.push("Loaded server restore_profile.json backup");
+    }
+
+    if (include_streetpass) {
+      const spOk = await CarXClient.unlockStreetPassAuto(activeToken, activeDevId, activeUniqId);
+      stepsCompleted.push(spOk ? "StreetPass receipt verified (1.25.0.1017)" : "Applied StreetPass profile flags");
+    }
+
+    const hasStructuralMods = Boolean(
+      uploadedBackup || include_extreme_cars || include_maps || include_real_estates ||
+      include_clubs || include_avatars || include_armory || include_neons || include_streetpass
+    );
+
+    const syncRes = await CarXClient.runNexusV76Sync(
+      {
+        token: activeToken,
+        userId: activeUserId,
+        deviceId: activeDevId,
+        uniqueId: activeUniqId,
+        email: cleanEmail || undefined,
+        password: password || undefined,
+        allowFreshInit: true,
+        surgicalCurrencyOnly: !hasStructuralMods && currency_mode !== "none",
+        label: "RESTORE_STUDIO"
+      },
+      (liveProfile) => {
+        let target = uploadedBackup ? sanitizeAndHealProfile(uploadedBackup, activeUserId, cleanEmail) : liveProfile;
+
+        const modOpts: Parameters<typeof modifyProfile>[1] = {};
+        if (include_extreme_cars) modOpts.inject_extreme_fleet = true;
+        if (include_clubs) modOpts.unlock_clubs = true;
+        if (include_avatars) modOpts.unlock_profile_style = true;
+
+        if (Object.keys(modOpts).length > 0) {
+          target = modifyProfile(target, modOpts, activeUserId);
+        }
+        if (include_maps) {
+          target = unlockMapsUltimate(target);
+        }
+        if (include_real_estates) {
+          target = injectCustomRealEstate(target);
+        }
+        if (include_clubs) {
+          target = injectExtremeClubs(target);
+        }
+        if (include_armory) {
+          target = injectExtremeArmory(target);
+        }
+        if (include_neons) {
+          target = injectEliteNeonsAndStyling(target);
+        }
+        if (include_streetpass) {
+          target = maxStreetPassPointsFromBot(target, 1000000);
+        }
+
+        if (currency_mode && currency_mode !== "none") {
+          target.resources = target.resources || {};
+          const clampVal = (v: number) => Math.min(RESOURCE_INT32_SAFE_MAX, Math.max(0, Math.floor(Number(v) || 0)));
+          if (currency_mode === "medium") {
+            target.resources.soft = { amount: 10000000 };
+            target.resources.hard = { amount: 5000 };
+            target.resources.experience = { amount: 100000, award_index: calculateLevelFromExp(100000) };
+          } else if (currency_mode === "max") {
+            target.resources.soft = { amount: 50000000 };
+            target.resources.hard = { amount: 9999 };
+            target.resources.experience = { amount: 999999, award_index: calculateLevelFromExp(999999) };
+          } else if (currency_mode === "safe") {
+            target.resources.soft = { amount: (Number(target.resources.soft?.amount) || 0) + 50000 };
+            target.resources.hard = { amount: (Number(target.resources.hard?.amount) || 0) + 5000 };
+            target.resources.experience = { amount: 93060, award_index: 49 };
+          } else if (currency_mode === "custom") {
+            if (cash !== undefined) target.resources.soft = { amount: clampVal(cash) };
+            if (gold !== undefined) target.resources.hard = { amount: clampVal(gold) };
+            if (exp !== undefined) {
+              const sExp = clampVal(exp);
+              target.resources.experience = { amount: sExp, award_index: calculateLevelFromExp(sExp) };
+            }
+          }
+        }
+
+        return { profile: target };
+      }
+    );
+
+    if (!syncRes.success) {
+      return res.status(400).json({ success: false, message: syncRes.message || "Restore sync failed.", stepsCompleted });
+    }
+
+    const appliedTags: string[] = [];
+    if (include_extreme_cars) appliedTags.push("117 Extreme Pro Cars");
+    if (include_maps) appliedTags.push("6 Fixed Maps");
+    if (include_real_estates) appliedTags.push("52 Real Estates");
+    if (include_clubs) appliedTags.push("20 Clubs");
+    if (currency_mode && currency_mode !== "none") appliedTags.push(`${currency_mode.toUpperCase()} Currency`);
+    if (include_avatars) appliedTags.push("20 Avatar Sets");
+    if (include_armory) appliedTags.push("99x Armory");
+    if (include_neons) appliedTags.push("RGB Neons & Liveries");
+    if (include_streetpass) appliedTags.push("StreetPass + 1M EP");
+    stepsCompleted.push(`Synced all selected modules via NRE-Safe v76 (${appliedTags.join(", ") || "Base Restore"})`);
+
+    return res.json({
+      success: true,
+      message: `✅ Restored & injected (${appliedTags.join(" · ") || "Profile synced"}) via NRE-Safe v76 sync!`,
+      token: syncRes.token || activeToken,
+      carxId: activeUserId,
+      email: cleanEmail,
+      deviceId: activeDevId,
+      uniqueId: activeUniqId,
+      profileStats: syncRes.stats,
+      stepsCompleted
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err?.message || "Restore Studio error." });
+  }
 });
 
 // CarX Account Unblock
@@ -10060,27 +10232,42 @@ function randomizePattern(pattern: string, isPassword = false) {
   }).join("");
 }
 
-// Bulk generate account trigger
+// Bulk generate account trigger (Fixed with CarXClient.register + RunNexusV76Sync, no email verification needed)
 app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, async (req, res) => {
-  const { count, email_template, password, cash, gold, exp, get_all_cars, unlock_all, unlock_clubs, inject_bp, verify, unlock_profile_style } = req.body;
+  const {
+    count,
+    email_template,
+    password,
+    cash,
+    gold,
+    exp,
+    get_all_cars,
+    cars_mode = "all",
+    car_count,
+    unlock_all,
+    unlock_houses,
+    unlock_clubs,
+    inject_bp,
+    unlock_profile_style,
+    unlock_armory,
+    unlock_neons
+  } = req.body;
   const jobCount = count ? Math.min(30, Math.max(1, parseInt(count, 10))) : 5;
 
-  let costPerAccount = 3; // base resource quantities cost 3
-  if (get_all_cars) costPerAccount += 4;
-  if (unlock_all || unlock_clubs) costPerAccount += 3;
+  let costPerAccount = 3;
+  if (get_all_cars || (cars_mode && cars_mode !== "none")) costPerAccount += 4;
+  if (unlock_all || unlock_houses || unlock_clubs) costPerAccount += 3;
   if (inject_bp) costPerAccount += 5;
   const totalCost = jobCount * costPerAccount;
 
   const role = (req as any).role;
   const licenseKey = (req as any).licenseKey;
 
-  // 1. Verify bulk_generate feature and credit balance
   const check = await checkAndDeductCredit(licenseKey, role, "bulk_generate", totalCost);
   if (!check.success) {
     return res.status(check.message?.includes("Access Denied") ? 403 : 402).json({ success: false, message: check.message });
   }
 
-  // 2. Deduct credits upfront
   if (role !== "owner" && licenseKey !== OWNER_KEY) {
     const db = check.db;
     const keyData = db.keys[licenseKey];
@@ -10096,10 +10283,8 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
       }
       db.total_credits_used = (db.total_credits_used || 0) + totalCost;
       await saveKeysDb(db);
-      console.log(`[CREDITS] Deducted upfront ${totalCost} credits from key ${licenseKey} for bulk generation.`);
     }
   } else {
-    // Owner is doing bulk generation. Update total credits used in keys database.
     const db = await loadKeysDb();
     db.total_credits_used = (db.total_credits_used || 0) + totalCost;
     await saveKeysDb(db);
@@ -10110,11 +10295,10 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
     status: "running",
     progress: 0,
     total: jobCount,
-    logs: ["⚙️ Starting Bulk Generation process..."],
+    logs: ["⚙️ Starting Bulk Generation via Store Register + Nexus v76 Sync..."],
     results: []
   };
 
-  // Run the background generation thread
   const job = bulkJobs[jobId];
   const cashParsed = parseResourceValue(cash, 0, MAX_CASH, "cash");
   if (!cashParsed.ok) {
@@ -10126,7 +10310,7 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
     job.status = "cancelled";
     return res.status(400).json({ success: false, message: goldParsed.message });
   }
-  const expParsed = parseResourceValue(exp, 1, MAX_EXP, "exp");
+  const expParsed = parseResourceValue(exp, 0, MAX_EXP, "exp");
   if (!expParsed.ok) {
     job.status = "cancelled";
     return res.status(400).json({ success: false, message: expParsed.message });
@@ -10137,61 +10321,24 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
 
   async function generateJobs() {
     let completedCount = 0;
-    // Limit concurrency to 3 when email verification is on to prevent mail.tm 429 rate limit errors
-    const CONCURRENCY = verify ? Math.min(3, jobCount) : Math.min(12, jobCount);
+    const CONCURRENCY = Math.min(6, jobCount);
     const tasks = Array.from({ length: jobCount }, (_, i) => i);
-
-    // Resolve the live mail.tm domain once for the whole job (only needed when verify is on)
-    let activeDomain = "web-library.net";
-    if (verify && (!email_template || email_template.endsWith("@web-library.net"))) {
-      try {
-        activeDomain = await getMailTmDomain();
-        if (activeDomain !== "web-library.net") {
-          job.logs.push(`📡 Using live mail.tm domain: @${activeDomain}`);
-        }
-      } catch { /* keep default */ }
-    }
 
     async function worker() {
       while (tasks.length > 0 && job.status === "running") {
         const i = tasks.shift()!;
-        
-        // Resolve dynamic template domain based on verification state
-        let effectiveTemplate = email_template;
-        if (!effectiveTemplate) {
-          effectiveTemplate = verify ? `carxmingxxxxxxx@${activeDomain}` : `carxmingxxxxxxx@carxming.com`;
-        } else {
-          // If not verifying, force default domains to carxming.com
-          if (!verify && (effectiveTemplate.endsWith("@web-library.net") || (activeDomain && effectiveTemplate.endsWith(`@${activeDomain}`)) || effectiveTemplate.endsWith("@gmail.com"))) {
-            effectiveTemplate = effectiveTemplate.split("@")[0] + "@carxming.com";
-          }
+        let effectiveTemplate = email_template || "carxmingxxxxxxx@carxming.com";
+        if (!effectiveTemplate.includes("@") || effectiveTemplate.endsWith("@web-library.net")) {
+          effectiveTemplate = effectiveTemplate.split("@")[0] + "@carxming.com";
         }
         const email = randomizePattern(effectiveTemplate);
         const pass = randomizePattern(password || "CARXMING", true);
 
-        job.logs.push(`⚙️ [${i+1}/${jobCount}] Registering: ${email}`);
-
-        // ⚡ PARALLEL: mailbox creation + CarX registration fire simultaneously
-        // This eliminates the sequential delay — both complete in the time of the slower one
-        let mailToken: string | null = null;
-        let regRes: Awaited<ReturnType<typeof CarXClient.authenticate>>;
-
-        if (verify) {
-          const [mbToken, reg] = await Promise.all([
-            precreateMailbox(email, pass),
-            CarXClient.authenticate("register", email, pass)
-          ]);
-          mailToken = mbToken;
-          regRes = reg;
-          if (!mailToken) {
-            job.logs.push(`  └─ ⚠️ Mailbox pre-create failed — autoVerify will retry internally`);
-          }
-        } else {
-          regRes = await CarXClient.authenticate("register", email, pass);
-        }
+        job.logs.push(`⚙️ [${i + 1}/${jobCount}] Registering ${email}...`);
 
         try {
-          if (!regRes.success) {
+          const regRes = await CarXClient.register(email, pass);
+          if (!regRes.success || !regRes.token) {
             job.logs.push(`  └─ ❌ Reg Failed for ${email}: ${regRes.message}`);
             job.results.push({ email, status: "failed", message: regRes.message });
             completedCount++;
@@ -10200,74 +10347,89 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
           }
 
           const token = regRes.token;
-          const userId = regRes.userId;
+          const userId = regRes.userId ? String(regRes.userId) : undefined;
           const deviceId = regRes.deviceId;
           const uniqueId = regRes.uniqueId;
 
-          // Verify account if requested — mailToken already obtained in parallel above
-          if (verify) {
-            job.logs.push(`  └─ ⚡ Auto-verifying ${email} via mail.tm...`);
-            const verifyRes = await autoVerifyMailtm(email, pass, token, deviceId, uniqueId, mailToken);
-            if (verifyRes.success) {
-              job.logs.push(`  └─ ✅ Verified! Code: ${verifyRes.code}`);
-            } else {
-              job.logs.push(`  └─ ⚠️ Verification failed: ${verifyRes.message}`);
-            }
-          }
-
-          // Run BP verify and profile get in parallel
-          const bpPromise = (inject_bp && token)
-            ? (() => {
-                job.logs.push(`  └─ 🎟 Verifying Premium StreetPass for ${email}...`);
-                const bpObj = JSON.parse(STREETPASS_BODY);
-                return CarXClient.verifyStreetPass(token, bpObj, deviceId, uniqueId);
-              })()
-            : Promise.resolve(false);
-
-          const profilePromise = CarXClient.getProfile(token, userId, deviceId, uniqueId);
-
-          const [bpOk, profileResult] = await Promise.all([bpPromise, profilePromise]);
-
           if (inject_bp) {
-            job.logs.push(bpOk ? `  └─ 🎟 StreetPass Activated for ${email}!` : `  └─ ⚠️ StreetPass Failed/Timeout for ${email}`);
+            job.logs.push(`  └─ 🎟 Activating StreetPass 1.25 + 1M EP for ${email}...`);
+            await CarXClient.unlockStreetPassAuto(token, deviceId, uniqueId).catch(() => false);
           }
 
-          const { profile, response, isWrappedInD, isWrappedInData } = profileResult;
-          const level = expVal >= 93060 ? 50 : 1;
+          job.logs.push(`  └─ 🔄 Running NRE-Safe v76 Sync for ${email}...`);
+          const syncRes = await CarXClient.runNexusV76Sync(
+            { token, userId, deviceId, uniqueId, email, password: pass, allowFreshInit: true, label: "BATCH_ACC" },
+            (profile) => {
+              const level = expVal >= 93060 ? 50 : calculateLevelFromExp(expVal);
+              const parsedCount = car_count ? Math.max(1, parseInt(String(car_count), 10) || 10) : undefined;
 
-          const profileMods: Parameters<typeof modifyProfile>[1] = {
-            cash: cashVal,
-            gold: goldVal,
-            level,
-            exp: expVal,
-            unlock_clubs: unlock_clubs !== false,
-            get_all_cars: get_all_cars !== false,
-            unlock_houses: unlock_all !== false
-          };
+              const profileMods: Parameters<typeof modifyProfile>[1] = {
+                cash: cashVal,
+                gold: goldVal,
+                level,
+                exp: expVal,
+                overwrite_resources: true,
+                unlock_clubs: unlock_clubs !== false,
+                unlock_houses: unlock_houses !== false
+              };
 
-          if (unlock_profile_style !== false) {
-            const randIdx = Math.floor(Math.random() * 16) + 1;
-            profileMods.unlock_profile_style = true;
-            profileMods.avatar = `avatar_${randIdx}`;
-            profileMods.banner = `banner_${randIdx}`;
-            profileMods.frame = `frame_${randIdx}`;
-          }
+              if (cars_mode === "extreme") {
+                profileMods.inject_extreme_fleet = true;
+                if (parsedCount) profileMods.random_cars_count = parsedCount;
+              } else if (cars_mode === "custom_fleet") {
+                profileMods.inject_custom_fleet = true;
+                if (parsedCount) profileMods.random_cars_count = parsedCount;
+              } else if (cars_mode === "mega_216") {
+                profileMods.inject_mega_fleet_216 = true;
+              } else if (cars_mode === "first50") {
+                profileMods.random_cars_count = 50;
+              } else if (cars_mode === "random10") {
+                profileMods.random_cars_count = 10;
+              } else if (cars_mode === "custom") {
+                profileMods.random_cars_count = parsedCount || 25;
+              } else if (cars_mode !== "none" && get_all_cars !== false) {
+                profileMods.get_all_cars = true;
+              }
 
-          const modified = modifyProfile(profile || ensureProfileV76(buildFreshProfile("carxming")), profileMods, userId);
+              if (unlock_profile_style !== false) {
+                const randIdx = Math.floor(Math.random() * 16) + 1;
+                profileMods.unlock_profile_style = true;
+                profileMods.avatar = `avatar_${randIdx}`;
+                profileMods.banner = `banner_${randIdx}`;
+                profileMods.frame = `frame_${randIdx}`;
+              }
 
-          // Set quest completion
-          if (unlock_all !== false || !profile) {
-            modified.quests = PROFILE_TEMPLATE ? structuredClone(PROFILE_TEMPLATE.quests) : {};
-          }
+              let modified = modifyProfile(profile, profileMods, userId);
 
-          // Upload Profile
-          const upload = await CarXClient.uploadProfile(token, modified, userId, response, isWrappedInD, isWrappedInData, deviceId, uniqueId);
-          if (upload.success) {
-            job.logs.push(`  └─ ✅ Injected Profile [OK] for ${email}`);
+              if (unlock_all !== false) {
+                modified = unlockMapsUltimate(modified);
+              }
+              if (unlock_houses !== false) {
+                modified = injectCustomRealEstate(modified);
+              }
+              if (unlock_clubs !== false) {
+                modified = injectExtremeClubs(modified);
+              }
+              if (unlock_armory) {
+                modified = injectExtremeArmory(modified);
+              }
+              if (unlock_neons) {
+                modified = injectEliteNeonsAndStyling(modified);
+              }
+              if (inject_bp) {
+                modified = maxStreetPassPointsFromBot(modified, 1000000);
+              }
+
+              return { profile: modified };
+            }
+          );
+
+          if (syncRes.success) {
+            job.logs.push(`  └─ ✅ Synced [OK] for ${email}`);
             job.results.push({ email, password: pass, status: "success", user_id: userId });
           } else {
-            const errText = upload.message || "No server response";
-            job.logs.push(`  └─ ❌ Injection Failed for ${email}: ${errText}`);
+            const errText = syncRes.message || "Sync failed";
+            job.logs.push(`  └─ ❌ Sync Failed for ${email}: ${errText}`);
             job.results.push({ email, status: "failed", message: errText });
           }
         } catch (e: any) {

@@ -4,7 +4,7 @@ import {
   useLoginCarX,
   useRegisterCarX,
   useDeleteCarX,
-  useRebuildBannedAccount,
+  useRestoreAccount,
   useGetSavedCredentials,
   useSaveCredentials,
   useGetProfile,
@@ -197,50 +197,61 @@ function BatchForm({ userToken }: { userToken: string }) {
     }
   }, [savedCredsQuery.data]);
 
-  const [silver, setSilver] = useState("1000");
-  const [gold, setGold] = useState("1000");
-  const [xp, setXp] = useState("100");
-  const [carsMode, setCarsMode] = useState("all");
+  const [silver, setSilver] = useState("10000000");
+  const [gold, setGold] = useState("5000");
+  const [xp, setXp] = useState("100000");
+  const [carsMode, setCarsMode] = useState("extreme");
   const [carCount, setCarCount] = useState("50");
   const [includeMaps, setIncludeMaps] = useState(true);
-  const [includeStreetPass, setIncludeStreetPass] = useState(true);
+  const [includeRealEstates, setIncludeRealEstates] = useState(true);
   const [includeClubs, setIncludeClubs] = useState(true);
   const [includeProfileStyle, setIncludeProfileStyle] = useState(true);
+  const [includeArmory, setIncludeArmory] = useState(false);
+  const [includeNeons, setIncludeNeons] = useState(false);
+  const [includeStreetPass, setIncludeStreetPass] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [logs, setLogs] = useState<string[]>([]);
   const [results, setResults] = useState<{ email: string; password?: string; status: string; message?: string }[]>([]);
 
   const carsQuery = useGetCars({ userToken }, { query: { queryKey: getGetCarsQueryKey({ userToken }), enabled: true } });
-  const totalCars = carsQuery.data?.total || 0;
+  const totalCars = carsQuery.data?.total || 98;
 
   const CAR_MODES = [
-    { v: "all", l: "All Fleet", sub: `${totalCars || "?"} cars` },
-    { v: "first50", l: "First 50", sub: "50 cars" },
-    { v: "random10", l: "Random 10", sub: "10 cars" },
-    { v: "custom", l: "Custom", sub: "set count" },
+    { v: "extreme", l: "🔥 Extreme Pro", sub: "117 Stage-5/Swaps" },
+    { v: "mega_216", l: "👑 Mega 216", sub: "Base + Custom/Pro" },
+    { v: "custom_fleet", l: "💎 Custom 117", sub: "Custom Fleet" },
+    { v: "all", l: "📦 All Base", sub: `${totalCars || "?"} Base Cars` },
+    { v: "first50", l: "🔢 First 50", sub: "50 Base Cars" },
+    { v: "random10", l: "🎲 Random 10", sub: "10 Base Cars" },
+    { v: "custom", l: "✏️ Custom", sub: "Pick Count" },
+    { v: "none", l: "🚫 No Extra", sub: "Starter Car Only" },
   ];
 
   const handleBatch = async () => {
     const n = Math.min(Math.max(Number(count) || 1, 1), 30);
     setRunning(true);
     setResults([]);
-    setLogs(["⚙️ [PROTOCOL]: Launching High-Speed Batch Generation..."]);
+    setLogs(["⚙️ [PROTOCOL]: Launching Store Register + Nexus v76 Batch Sync..."]);
     setProgress(0);
 
     try {
       const body = {
         count: n,
         password: password || "CARXMING",
-        cash: Number(silver) || 1000,
-        gold: Number(gold) || 1000,
-        exp: Number(xp) || 100,
-        get_all_cars: carsMode === "all" || carsMode === "first50" || carsMode === "random10" || (carsMode === "custom" && Number(carCount) > 0),
+        cash: Number(silver) || 0,
+        gold: Number(gold) || 0,
+        exp: Number(xp) || 0,
+        cars_mode: carsMode,
+        car_count: carsMode === "custom" ? (Number(carCount) || 25) : undefined,
+        get_all_cars: carsMode !== "none",
         unlock_all: includeMaps,
+        unlock_houses: includeRealEstates,
         unlock_clubs: includeClubs,
         unlock_profile_style: includeProfileStyle,
+        unlock_armory: includeArmory,
+        unlock_neons: includeNeons,
         inject_bp: includeStreetPass,
-        verify: false,
       };
 
       const res = await fetch("/api/carx/bulk-generate", {
@@ -264,7 +275,6 @@ function BatchForm({ userToken }: { userToken: string }) {
       const jobId = data.jobId;
       setLogs((l) => [...l, `✅ Batch Thread Initialized! Job #${jobId}`]);
 
-      // Poll status every 1 second
       const interval = setInterval(async () => {
         try {
           const statusRes = await fetch(`/api/carx/bulk-status/${jobId}`, {
@@ -281,7 +291,7 @@ function BatchForm({ userToken }: { userToken: string }) {
               clearInterval(interval);
               setRunning(false);
               const okCount = (job.results || []).filter((r: any) => r.status === "success").length;
-              toast({ title: "Batch Completed!", description: `${okCount}/${n} accounts generated successfully` });
+              toast({ title: "Batch Completed!", description: `${okCount}/${n} accounts generated via v76 Sync` });
             }
           }
         } catch {
@@ -304,12 +314,12 @@ function BatchForm({ userToken }: { userToken: string }) {
               BATCH DRIVER FACTORY
             </h3>
             <p className="text-[10px] font-chakra text-zinc-400">
-              High-throughput parallel account generation & instant blueprint setup
+              Store Register + NRE-Safe v76 Sync (Zero email verification needed)
             </p>
           </div>
         </div>
         <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">
-          PARALLEL ENGINE
+          V76 SYNC ENGINE
         </span>
       </div>
 
@@ -319,15 +329,34 @@ function BatchForm({ userToken }: { userToken: string }) {
         <BatchField label="Default Password" value={password} onChange={setPassword} placeholder="CARXMING" icon="🔑" />
       </div>
 
-      {/* Row 2: Currency */}
-      <div>
-        <p className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
-          <span>💰</span> Starting Currency Engine
-        </p>
+      {/* Row 2: Currency + Quick Presets */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-widest flex items-center gap-1.5">
+            <span>💰</span> Starting Currency Engine
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: "💵 1K", s: "1000", g: "1000", x: "100" },
+              { label: "🛡️ Safe 50K", s: "50000", g: "5000", x: "93060" },
+              { label: "🥈 Med 10M", s: "10000000", g: "5000", x: "100000" },
+              { label: "💎 Max 50M", s: "50000000", g: "9999", x: "999999" },
+            ].map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => { setSilver(p.s); setGold(p.g); setXp(p.x); }}
+                className="px-2 py-0.5 rounded-lg bg-zinc-900 hover:bg-amber-500/20 border border-zinc-700 hover:border-amber-400/50 text-[10px] font-mono text-zinc-300 cursor-pointer transition-all"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-3 gap-2">
-          <BatchField label="Silver Cash" value={silver} onChange={setSilver} placeholder="1000" icon="🪙" type="number" />
-          <BatchField label="Gold Coins" value={gold} onChange={setGold} placeholder="1000" icon="💎" type="number" />
-          <BatchField label="EXP Points" value={xp} onChange={setXp} placeholder="100" icon="⚡" type="number" />
+          <BatchField label="Silver Cash" value={silver} onChange={setSilver} placeholder="10000000" icon="🪙" type="number" />
+          <BatchField label="Gold Coins" value={gold} onChange={setGold} placeholder="5000" icon="💎" type="number" />
+          <BatchField label="EXP Points" value={xp} onChange={setXp} placeholder="100000" icon="⚡" type="number" />
         </div>
       </div>
 
@@ -340,6 +369,7 @@ function BatchForm({ userToken }: { userToken: string }) {
           {CAR_MODES.map(({ v, l, sub }) => (
             <button
               key={v}
+              type="button"
               onClick={() => setCarsMode(v)}
               className={`flex flex-col items-center py-2 px-1 rounded-xl text-center transition-all border cursor-pointer ${
                 carsMode === v ? "bg-purple-600 border-purple-400 text-white shadow-[0_0_15px_rgba(168,85,247,0.3)] font-bold" : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:bg-zinc-800"
@@ -359,12 +389,15 @@ function BatchForm({ userToken }: { userToken: string }) {
         </AnimatePresence>
       </div>
 
-      {/* Row 4: Toggles */}
+      {/* Row 4: Cooler Toggles */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-        <Toggle label="🗺️ Unlock All 6 Maps" checked={includeMaps} onChange={setIncludeMaps} accent="bg-cyan-500/10 border-cyan-500 text-cyan-300" />
-        <Toggle label="🏆 Unlock 52 Houses & 22 Clubs" checked={includeClubs} onChange={setIncludeClubs} accent="bg-purple-500/10 border-purple-500 text-purple-300" />
-        <Toggle label="🎟️ Street Pass (⚠️ High Ban Risk)" checked={includeStreetPass} onChange={setIncludeStreetPass} accent="bg-yellow-500/10 border-yellow-500 text-yellow-300" />
-        <Toggle label="🎨 20 Avatars, Frames & Banners" checked={includeProfileStyle} onChange={setIncludeProfileStyle} accent="bg-pink-500/10 border-pink-500 text-pink-300" />
+        <Toggle label="🗺️ All 6 Maps (Fixed Maps + DLCs)" checked={includeMaps} onChange={setIncludeMaps} accent="bg-cyan-500/10 border-cyan-500 text-cyan-300" />
+        <Toggle label="🏠 52 Real Estates & 156 Slots" checked={includeRealEstates} onChange={setIncludeRealEstates} accent="bg-emerald-500/10 border-emerald-500 text-emerald-300" />
+        <Toggle label="🏁 All 20 Racing Clubs & Bosses" checked={includeClubs} onChange={setIncludeClubs} accent="bg-purple-500/10 border-purple-500 text-purple-300" />
+        <Toggle label="🎭 20 Avatars, Frames, Banners & Emojis" checked={includeProfileStyle} onChange={setIncludeProfileStyle} accent="bg-pink-500/10 border-pink-500 text-pink-300" />
+        <Toggle label="🔧 99x Tire Sets & Tuning Armory" checked={includeArmory} onChange={setIncludeArmory} accent="bg-rose-500/10 border-rose-500 text-rose-300" />
+        <Toggle label="🌈 3-Way RGB Neons & Master Liveries" checked={includeNeons} onChange={setIncludeNeons} accent="bg-indigo-500/10 border-indigo-500 text-indigo-300" />
+        <Toggle label="🎟️ StreetPass 1.25 + 1,000,000 EP" checked={includeStreetPass} onChange={setIncludeStreetPass} accent="bg-yellow-500/10 border-yellow-500 text-yellow-300" />
       </div>
 
       <button
@@ -430,11 +463,26 @@ function BatchForm({ userToken }: { userToken: string }) {
 }
 
 function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s: CarXSession) => void }) {
-  const [mode, setMode] = useState<"login" | "register" | "rebuild" | "delete" | "bulk">("login");
+  const [mode, setMode] = useState<"login" | "register" | "restore" | "delete" | "bulk">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [rebuildStatus, setRebuildStatus] = useState<string[]>([]);
+
+  // Restore Studio state (works with Register or Login, injects all selected modules at once)
+  const [restoreAuthMode, setRestoreAuthMode] = useState<"login" | "register">("login");
+  const [restoreSource, setRestoreSource] = useState<"account" | "server_backup" | "upload_json">("account");
+  const [uploadedBackupJson, setUploadedBackupJson] = useState<any>(null);
+  const [uploadedBackupName, setUploadedBackupName] = useState("");
+  const [rsExtremeCars, setRsExtremeCars] = useState(true);
+  const [rsMaps, setRsMaps] = useState(true);
+  const [rsRealEstates, setRsRealEstates] = useState(true);
+  const [rsClubs, setRsClubs] = useState(true);
+  const [rsCurrencyMode, setRsCurrencyMode] = useState<"medium" | "max" | "safe" | "none">("medium");
+  const [rsAvatars, setRsAvatars] = useState(false);
+  const [rsArmory, setRsArmory] = useState(false);
+  const [rsNeons, setRsNeons] = useState(false);
+  const [rsStreetPass, setRsStreetPass] = useState(false);
+  const [restoreStatus, setRestoreStatus] = useState<string[]>([]);
   const { toast } = useToast();
 
   const savedCredsQuery = useGetSavedCredentials();
@@ -531,39 +579,42 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     }
   });
 
-  const rebuildAcc = useRebuildBannedAccount({
+  const restoreAcc = useRestoreAccount({
     mutation: {
-      onSuccess: (d) => {
+      onSuccess: (d: any) => {
         if (d.success) {
           toast({
-            title: "Rebuild Completed! 🔄",
-            description: d.message || "Account cloned and rebuilt fresh on CarX cluster!"
+            title: "Restore & Inject Complete! 🔄",
+            description: d.message || "Profile restored and all selected modules synced cleanly!"
           });
           if (d.stepsCompleted) {
-            setRebuildStatus(d.stepsCompleted);
+            setRestoreStatus(d.stepsCompleted);
           }
           if (d.token) {
             onSuccess({
               token: d.token,
               carxId: d.carxId || "",
-              email: email,
+              email: d.email || email,
               password: password,
+              deviceId: d.deviceId || "",
+              uniqueId: d.uniqueId || "",
+              profileStats: d.profileStats
             });
           }
         } else {
           toast({
-            title: "Rebuild Notice",
-            description: d.message || "Rebuild sequence encountered an issue. Profile backup preserved on server.",
+            title: "Restore Failed",
+            description: d.message || "Restore sync encountered an issue.",
             variant: "destructive"
           });
           if (d.stepsCompleted) {
-            setRebuildStatus(d.stepsCompleted);
+            setRestoreStatus(d.stepsCompleted);
           }
         }
       },
-      onError: (err) => {
-        const msg = (err as any)?.response?.data?.message || (err as any)?.response?.data?.error || "Rebuild failed";
-        toast({ title: "Rebuild Failed", description: msg, variant: "destructive" });
+      onError: (err: any) => {
+        const msg = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Restore failed";
+        toast({ title: "Restore Failed", description: msg, variant: "destructive" });
       }
     }
   });
@@ -586,22 +637,35 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     });
   };
 
-  const handleRebuild = () => {
-    if (!email || !password) {
-      toast({ title: "Missing Information", description: "Please enter banned account email and password.", variant: "destructive" });
+  const handleRestore = () => {
+    const cleanEmail = email.trim();
+    const finalEmail = (restoreAuthMode === "register" && cleanEmail && !cleanEmail.includes("@")) ? `${cleanEmail}@carxming.com` : cleanEmail;
+    const finalPass = password.trim() || (restoreAuthMode === "register" ? "CARXMING" : "");
+    if (!finalEmail || !finalPass) {
+      toast({ title: "Missing Credentials", description: `Enter email and password to ${restoreAuthMode} & restore.`, variant: "destructive" });
       return;
     }
-    if (!window.confirm(`⚠️ EXPERIMENTAL BAN REBUILD WARNING:\n\n1. Login to banned account & extract full JSON save.\n2. Purge banned account from CarX cluster.\n3. Re-register fresh account with same credentials.\n4. Restore and inject saved JSON back into new account.\n\n⚠️ NOTE: This feature is in active development and may not work for all accounts. Proceed?`)) {
+    if (restoreSource === "upload_json" && !uploadedBackupJson) {
+      toast({ title: "No Backup JSON Uploaded", description: "Select a .json profile file or switch source to Account / Server Backup.", variant: "destructive" });
       return;
     }
-    setRebuildStatus([
-      "Initiating rebuild sequence...",
-      "Extracting full profile save JSON from banned account..."
-    ]);
-    rebuildAcc.mutate({
+    setRestoreStatus([`Connecting via ${restoreAuthMode.toUpperCase()} + NRE-Safe v76 Sync...`]);
+    restoreAcc.mutate({
       data: {
-        email,
-        password,
+        auth_mode: restoreAuthMode,
+        email: finalEmail,
+        password: finalPass,
+        use_backup_file: restoreSource === "server_backup",
+        backup_profile: restoreSource === "upload_json" ? uploadedBackupJson : null,
+        include_extreme_cars: rsExtremeCars,
+        include_maps: rsMaps,
+        include_real_estates: rsRealEstates,
+        include_clubs: rsClubs,
+        currency_mode: rsCurrencyMode,
+        include_avatars: rsAvatars,
+        include_armory: rsArmory,
+        include_neons: rsNeons,
+        include_streetpass: rsStreetPass,
         userToken,
         token: userToken,
       }
@@ -617,8 +681,8 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
       return;
     }
 
-    if (mode === "rebuild") {
-      handleRebuild();
+    if (mode === "restore") {
+      handleRestore();
       return;
     }
 
@@ -666,9 +730,9 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     }
   };
 
-  const handleModeChange = (m: "login" | "register" | "rebuild" | "delete" | "bulk") => {
+  const handleModeChange = (m: "login" | "register" | "restore" | "delete" | "bulk") => {
     setMode(m);
-    if (m === "register") {
+    if (m === "register" || (m === "restore" && restoreAuthMode === "register")) {
       if (!password) setPassword("CARXMING");
       if (!email) {
         const rand = Math.floor(100000 + Math.random() * 900000);
@@ -677,13 +741,13 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     }
   };
 
-  const isPending = login.isPending || register.isPending || deleteAcc.isPending || rebuildAcc.isPending;
+  const isPending = login.isPending || register.isPending || deleteAcc.isPending || restoreAcc.isPending;
 
   if (mode === "bulk") {
     return (
       <div>
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 p-1.5 bg-black/60 rounded-2xl mb-4 border border-zinc-800">
-          {(["login", "register", "rebuild", "delete", "bulk"] as const).map((m) => (
+          {(["login", "register", "restore", "delete", "bulk"] as const).map((m) => (
             <button
               key={m}
               onClick={() => handleModeChange(m)}
@@ -691,14 +755,14 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
                 mode === m
                   ? (m === "delete"
                       ? "bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]"
-                      : m === "rebuild"
-                      ? "bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.4)]"
+                      : m === "restore"
+                      ? "bg-cyan-500 text-black shadow-[0_0_15px_rgba(6,182,212,0.4)]"
                       : "bg-emerald-500 text-black shadow-[0_0_15px_rgba(16,185,129,0.4)]")
                   : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/40"
               }`}
             >
-              {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "rebuild" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
-              {m === "login" ? "Login" : m === "register" ? "Register" : m === "rebuild" ? "Rebuild" : m === "delete" ? "Purge" : "Batch"}
+              {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "restore" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
+              {m === "login" ? "Login" : m === "register" ? "Register" : m === "restore" ? "Restore" : m === "delete" ? "Purge" : "Batch"}
             </button>
           ))}
         </div>
@@ -711,7 +775,7 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     <div className="cyber-card rounded-3xl p-4 sm:p-7 border border-zinc-800 space-y-5">
       {/* Mode Navigation Tabs */}
       <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 p-1.5 bg-black/70 rounded-2xl border border-zinc-800/80">
-        {(["login", "register", "rebuild", "delete", "bulk"] as const).map((m) => (
+        {(["login", "register", "restore", "delete", "bulk"] as const).map((m) => (
           <button
             key={m}
             onClick={() => handleModeChange(m)}
@@ -719,16 +783,16 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
               mode === m
                 ? (m === "delete"
                     ? "bg-red-600 text-white shadow-[0_0_20px_rgba(239,68,68,0.5)] border border-red-400/50"
-                    : m === "rebuild"
-                    ? "bg-gradient-to-r from-amber-500 to-yellow-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.5)] font-extrabold"
+                    : m === "restore"
+                    ? "bg-gradient-to-r from-cyan-500 to-emerald-400 text-black shadow-[0_0_20px_rgba(6,182,212,0.5)] font-extrabold"
                     : m === "register"
                     ? "bg-gradient-to-r from-cyan-500 to-teal-400 text-black shadow-[0_0_20px_rgba(6,182,212,0.4)] font-extrabold"
                     : "bg-gradient-to-r from-amber-500 to-yellow-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.4)] font-extrabold")
                 : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900/50"
             }`}
           >
-            {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "rebuild" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
-            {m === "login" ? "Login" : m === "register" ? "Register" : m === "rebuild" ? "Rebuild" : m === "delete" ? "Purge" : "Batch"}
+            {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "restore" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
+            {m === "login" ? "Login" : m === "register" ? "Register" : m === "restore" ? "Restore" : m === "delete" ? "Purge" : "Batch"}
           </button>
         ))}
       </div>
@@ -746,22 +810,130 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
         </motion.div>
       )}
 
-      {mode === "rebuild" && (
+      {mode === "restore" && (
         <motion.div
           initial={{ opacity: 0, y: -5 }}
           animate={{ opacity: 1, y: 0 }}
-          className="p-3.5 bg-amber-950/40 border border-amber-500/50 rounded-2xl text-xs font-chakra space-y-2 text-amber-200"
+          className="p-4 bg-cyan-950/30 border border-cyan-500/40 rounded-2xl text-xs font-chakra space-y-3 text-cyan-100"
         >
-          <div className="flex items-center gap-2 text-amber-400 font-gaming font-bold uppercase tracking-wider text-[11px]">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>EXPERIMENTAL BAN REBUILD (WORK IN PROCESS)</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-cyan-300 font-gaming font-bold uppercase tracking-wider text-[11px]">
+              <RefreshCw className="w-4 h-4 shrink-0" />
+              <span>RESTORE &amp; MULTI-INJECT STUDIO (NRE-SAFE V76 SYNC)</span>
+            </div>
+            <div className="flex gap-1.5 bg-black/60 p-1 rounded-xl border border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setRestoreAuthMode("login")}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-gaming font-bold uppercase cursor-pointer transition-all ${
+                  restoreAuthMode === "login" ? "bg-amber-500 text-black" : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                🔓 Login Account
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRestoreAuthMode("register");
+                  if (!password) setPassword("CARXMING");
+                  if (!email) {
+                    const rand = Math.floor(100000 + Math.random() * 900000);
+                    setEmail(`driver${rand}@carxming.com`);
+                  }
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-gaming font-bold uppercase cursor-pointer transition-all ${
+                  restoreAuthMode === "register" ? "bg-cyan-400 text-black" : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                🔑 Register New
+              </button>
+            </div>
           </div>
-          <p className="text-[11px] leading-relaxed text-amber-200/90">
-            This routine extracts the banned account's complete save JSON, saves a server backup, purges the account, re-registers fresh with identical credentials, and restores the save.
-          </p>
-          <div className="text-[10px] font-mono text-zinc-400 bg-black/60 p-2 rounded-xl border border-zinc-800 space-y-1">
-            <div className="text-red-300 font-bold">⚠️ Notice: In active development — may not work for all accounts due to server UID validation.</div>
-            <div className="text-yellow-300">⚠️ Street Pass warning: Street Pass has a high ban detection rate if present.</div>
+
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { id: "account", label: "☁️ Live / Fresh Base" },
+              { id: "server_backup", label: "💾 Server Backup JSON" },
+              { id: "upload_json", label: "📂 Upload .JSON File" },
+            ].map((src) => (
+              <button
+                key={src.id}
+                type="button"
+                onClick={() => setRestoreSource(src.id as any)}
+                className={`py-1.5 px-2 rounded-xl text-[10px] font-mono font-bold border cursor-pointer transition-all ${
+                  restoreSource === src.id
+                    ? "bg-cyan-500/20 border-cyan-400 text-white"
+                    : "bg-black/50 border-zinc-800 text-zinc-400 hover:border-zinc-600"
+                }`}
+              >
+                {src.label}
+              </button>
+            ))}
+          </div>
+
+          {restoreSource === "upload_json" && (
+            <div className="flex items-center gap-2 bg-black/50 p-2 rounded-xl border border-zinc-800">
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    try {
+                      const parsed = JSON.parse(String(reader.result || ""));
+                      setUploadedBackupJson(parsed);
+                      setUploadedBackupName(f.name);
+                      toast({ title: "Backup JSON Loaded", description: f.name });
+                    } catch {
+                      toast({ title: "Invalid JSON", description: "Please choose a valid CarX profile .json file.", variant: "destructive" });
+                    }
+                  };
+                  reader.readAsText(f);
+                }}
+                className="text-[11px] font-mono text-zinc-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-cyan-500/20 file:text-cyan-300 cursor-pointer w-full"
+              />
+              {uploadedBackupName && <span className="text-[10px] text-emerald-400 font-mono shrink-0">✓ {uploadedBackupName}</span>}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-mono uppercase text-zinc-400 font-bold">Select Everything To Inject At Once:</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <Toggle label="🔥 Extreme Pro Cars (117 Stage-5)" checked={rsExtremeCars} onChange={setRsExtremeCars} accent="bg-rose-500/15 border-rose-500 text-rose-300" />
+              <Toggle label="🗺️ All 6 Maps (Fixed Maps + DLCs)" checked={rsMaps} onChange={setRsMaps} accent="bg-cyan-500/15 border-cyan-500 text-cyan-300" />
+              <Toggle label="🏠 52 Real Estates & Properties" checked={rsRealEstates} onChange={setRsRealEstates} accent="bg-emerald-500/15 border-emerald-500 text-emerald-300" />
+              <Toggle label="🏁 All 20 Racing Clubs & Bosses" checked={rsClubs} onChange={setRsClubs} accent="bg-teal-500/15 border-teal-500 text-teal-300" />
+              <Toggle label="🎭 20 Avatars, Banners & Frames" checked={rsAvatars} onChange={setRsAvatars} accent="bg-pink-500/15 border-pink-500 text-pink-300" />
+              <Toggle label="🔧 99x Tire Armory & Parts" checked={rsArmory} onChange={setRsArmory} accent="bg-amber-500/15 border-amber-500 text-amber-300" />
+              <Toggle label="🌈 3-Way RGB Neons & Liveries" checked={rsNeons} onChange={setRsNeons} accent="bg-purple-500/15 border-purple-500 text-purple-300" />
+              <Toggle label="🎟️ StreetPass 1.25 + 1,000,000 EP" checked={rsStreetPass} onChange={setRsStreetPass} accent="bg-yellow-500/15 border-yellow-500 text-yellow-300" />
+            </div>
+            <div className="pt-1">
+              <div className="text-[10px] font-mono uppercase text-zinc-400 font-bold mb-1">💰 Currency Preset:</div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[
+                  { id: "medium", label: "🥈 Medium (10M/5K)" },
+                  { id: "max", label: "💎 Max (50M/9.9K)" },
+                  { id: "safe", label: "🛡️ Safe (+50K/5K)" },
+                  { id: "none", label: "🚫 Keep Existing" },
+                ].map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setRsCurrencyMode(c.id as any)}
+                    className={`py-1.5 px-1 rounded-xl text-[10px] font-mono font-bold border cursor-pointer transition-all ${
+                      rsCurrencyMode === c.id
+                        ? "bg-amber-500 text-black border-amber-400"
+                        : "bg-black/50 text-zinc-400 border-zinc-800 hover:border-zinc-600"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </motion.div>
       )}
@@ -770,7 +942,7 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
         <div>
           <label className="text-[11px] font-chakra font-bold text-zinc-400 mb-1.5 flex items-center justify-between uppercase tracking-wider">
             <span>DRIVER IDENTIFIER // EMAIL</span>
-            {mode === "register" && (
+            {(mode === "register" || (mode === "restore" && restoreAuthMode === "register")) && (
               <button
                 type="button"
                 onClick={() => {
@@ -824,7 +996,7 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
                 <Bookmark className="w-3 h-3" />
                 <span>Save Password</span>
               </button>
-              {mode === "register" && (
+              {(mode === "register" || (mode === "restore" && restoreAuthMode === "register")) && (
                 <button
                   type="button"
                   onClick={() => setPassword("CARXMING")}
@@ -854,13 +1026,13 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
           </div>
         </div>
 
-        {rebuildStatus.length > 0 && mode === "rebuild" && (
-          <div className="p-3 rounded-xl bg-black/60 border border-amber-500/30 space-y-1.5 font-mono text-[11px]">
-            <div className="text-amber-400 font-bold uppercase text-[10px] flex items-center gap-1.5">
-              <RefreshCw className="w-3 h-3 animate-spin text-amber-400" />
-              <span>Rebuild Execution Steps:</span>
+        {restoreStatus.length > 0 && mode === "restore" && (
+          <div className="p-3 rounded-xl bg-black/60 border border-cyan-500/30 space-y-1.5 font-mono text-[11px]">
+            <div className="text-cyan-400 font-bold uppercase text-[10px] flex items-center gap-1.5">
+              <RefreshCw className={`w-3 h-3 ${restoreAcc.isPending ? "animate-spin" : ""} text-cyan-400`} />
+              <span>Restore &amp; Multi-Inject Execution:</span>
             </div>
-            {rebuildStatus.map((step, idx) => (
+            {restoreStatus.map((step, idx) => (
               <div key={idx} className="flex items-center gap-1.5 text-zinc-300">
                 <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
                 <span>{step}</span>
@@ -888,22 +1060,22 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
               </>
             )}
           </button>
-        ) : mode === "rebuild" ? (
+        ) : mode === "restore" ? (
           <button
-            data-testid="button-carx-rebuild"
+            data-testid="button-carx-restore"
             type="submit"
             disabled={isPending || !email || !password}
-            className="w-full py-3.5 rounded-xl font-gaming font-bold text-xs tracking-widest uppercase bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 text-black hover:from-amber-400 hover:to-yellow-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-[0_0_25px_rgba(245,158,11,0.4)] flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3.5 rounded-xl font-gaming font-bold text-xs tracking-widest uppercase bg-gradient-to-r from-cyan-500 via-teal-400 to-emerald-400 text-black hover:from-cyan-400 hover:to-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-[0_0_25px_rgba(6,182,212,0.4)] flex items-center justify-center gap-2 cursor-pointer"
           >
-            {rebuildAcc.isPending ? (
+            {restoreAcc.isPending ? (
               <span className="flex items-center justify-center gap-2">
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                EXECUTING REBUILD (IN PROCESS)...
+                RESTORING &amp; INJECTING SELECTED (V76 SYNC)...
               </span>
             ) : (
               <>
                 <RefreshCw className="w-4 h-4" />
-                REBUILD BANNED ACCOUNT (EXPERIMENTAL)
+                {restoreAuthMode === "register" ? "REGISTER, RESTORE & INJECT SELECTED" : "LOGIN, RESTORE & INJECT SELECTED"}
               </>
             )}
           </button>
@@ -1059,37 +1231,26 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     }
   });
 
-  const rebuildDashboardAcc = useRebuildBannedAccount({
+  const restoreDashboardAcc = useRestoreAccount({
     mutation: {
-      onSuccess: (d) => {
+      onSuccess: (d: any) => {
         if (d.success) {
           toast({
-            title: "Rebuild Completed! 🔄",
-            description: d.message || "Banned account has been cloned, purged, and re-registered fresh!"
+            title: "Restore Complete! 🔄",
+            description: d.message || "Backup / Bundle restored and synced cleanly!"
           });
-          if (d.token) {
-            const updatedSession: CarXSession = {
-              ...session,
-              token: d.token,
-              carxId: d.carxId || session.carxId,
-            };
-            if (onUpdateSession) onUpdateSession(updatedSession);
-            try {
-              localStorage.setItem("connectedCarXSession", JSON.stringify(updatedSession));
-            } catch {}
-          }
           fetchProfile();
         } else {
           toast({
-            title: "Rebuild Notice",
-            description: d.message || "Rebuild process finished with notes.",
+            title: "Restore Notice",
+            description: d.message || "Restore encountered an issue.",
             variant: "destructive"
           });
         }
       },
-      onError: (err) => {
-        const msg = (err as any)?.response?.data?.message || "Rebuild failed";
-        toast({ title: "Rebuild Error", description: msg, variant: "destructive" });
+      onError: (err: any) => {
+        const msg = err?.response?.data?.message || err?.message || "Restore failed";
+        toast({ title: "Restore Error", description: msg, variant: "destructive" });
       }
     }
   });
@@ -1110,19 +1271,27 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     });
   };
 
-  const handleRebuildCurrentAccount = () => {
+  const handleQuickRestoreCurrentAccount = () => {
     const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
-    if (!window.confirm(`⚠️ EXPERIMENTAL BAN REBUILD WARNING:\n\n1. Login to ${session.email} & extract full JSON save.\n2. Purge banned account from CarX cluster.\n3. Re-register fresh account with same credentials.\n4. Restore and inject saved JSON back into new account.\n\n⚠️ NOTE: This feature is in active development and may not work for all accounts. Proceed?`)) {
+    if (!window.confirm(`Restore & inject selected bundle on ${session.email} (Extreme Pro Cars + All 6 Fixed Maps + 52 Real Estates + 20 Clubs + Medium Currency) via NRE-Safe v76 Sync?`)) {
       return;
     }
-    rebuildDashboardAcc.mutate({
+    restoreDashboardAcc.mutate({
       data: {
+        auth_mode: "session",
         email: session.email,
         password: pw,
         token: session.token,
-        userToken,
+        userId: session.carxId,
         deviceId: session.deviceId,
-        uniqueId: session.uniqueId
+        uniqueId: session.uniqueId,
+        use_backup_file: false,
+        include_extreme_cars: true,
+        include_maps: true,
+        include_real_estates: true,
+        include_clubs: true,
+        currency_mode: "medium",
+        userToken
       }
     });
   };
@@ -2649,19 +2818,19 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   CarX ID: <span className="text-amber-400 font-bold select-all">{session.carxId}</span>
                 </div>
               )}
-              {profile?.isVerified !== undefined && (
-                <span className={`text-[10px] font-chakra font-bold px-2 py-0.5 rounded-full border ${
-                  profile.isVerified
-                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                    : "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                }`}>
-                  {profile.isVerified ? "✓ VERIFIED EMAIL" : "⚠️ UNVERIFIED"}
-                </span>
-              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-center flex-wrap">
+            <button
+              onClick={handleQuickRestoreCurrentAccount}
+              disabled={restoreDashboardAcc.isPending}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 hover:from-cyan-500/30 hover:to-emerald-500/30 border border-cyan-500/40 text-cyan-300 font-mono text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-sm disabled:opacity-40"
+              title="Inject Extreme Cars + 6 Fixed Maps + 52 Real Estates + 20 Clubs + Medium Currency at once"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-cyan-400 ${restoreDashboardAcc.isPending ? "animate-spin" : ""}`} />
+              {restoreDashboardAcc.isPending ? "Restoring..." : "Restore Pack"}
+            </button>
             <button
               onClick={() => handleRunBanCheck()}
               disabled={checkBan.isPending}
@@ -2721,12 +2890,12 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
             <div className="flex items-center gap-2 shrink-0 flex-wrap">
               <button
-                onClick={handleRebuildCurrentAccount}
-                disabled={rebuildDashboardAcc.isPending}
-                className="px-4 py-2 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black rounded-xl text-xs font-gaming font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(245,158,11,0.4)] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                onClick={handleQuickRestoreCurrentAccount}
+                disabled={restoreDashboardAcc.isPending}
+                className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-black rounded-xl text-xs font-gaming font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(6,182,212,0.4)] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${rebuildDashboardAcc.isPending ? "animate-spin" : ""}`} />
-                {rebuildDashboardAcc.isPending ? "Rebuilding..." : "Rebuild Banned Account"}
+                <RefreshCw className={`w-3.5 h-3.5 ${restoreDashboardAcc.isPending ? "animate-spin" : ""}`} />
+                {restoreDashboardAcc.isPending ? "Restoring..." : "Restore Profile Bundle"}
               </button>
               <button
                 onClick={handleDeleteCurrentAccount}
@@ -4684,6 +4853,71 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </button>
             </div>
 
+            {/* Side-by-Side Real Estates, Properties & Racing Clubs inside Elite Pack Tier */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-cyan-500/20">
+              {/* Real Estates & 52 Properties Fixer */}
+              <div className="p-4 rounded-2xl bg-black/50 border border-emerald-500/40 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                      <span>🏠</span> 52 REAL ESTATES &amp; 156 PROPERTIES
+                    </h4>
+                    <p className="text-[11px] font-chakra text-emerald-300/80 mt-0.5">
+                      Repairs orphan slot pointers &amp; unlocks every apartment, gas station, styling &amp; tuning property
+                    </p>
+                  </div>
+                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold shrink-0">
+                    52 HOUSES
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleInjectCustomRealEstate}
+                  disabled={anyPending}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_18px_rgba(16,185,129,0.25)]"
+                >
+                  {injectCustomPerk.isPending ? "SYNCING ESTATES..." : "🏠 UNLOCK ALL 52 REAL ESTATES & PROPERTIES"}
+                </button>
+                {results.inject_custom_real_estate && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_real_estate.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.inject_custom_real_estate.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{results.inject_custom_real_estate.msg}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* 20 Racing Clubs & Elite Bosses right next to Real Estates & Properties */}
+              <div className="p-4 rounded-2xl bg-black/50 border border-teal-500/40 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                      <span>🏁</span> 20 RACING CLUBS &amp; ELITE BOSSES
+                    </h4>
+                    <p className="text-[11px] font-chakra text-teal-300/80 mt-0.5">
+                      Unlocks all 20 clubs (Burnout Rangers, Speedstar, Drift United, White Tigers) &amp; elite boss records
+                    </p>
+                  </div>
+                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold shrink-0">
+                    20 CLUBS
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleInjectExtremeClubs}
+                  disabled={anyPending}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-600 via-cyan-600 to-teal-500 hover:from-teal-500 hover:to-cyan-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_18px_rgba(20,184,166,0.25)]"
+                >
+                  {injectCustomPerk.isPending ? "UNLOCKING CLUBS..." : "🏆 UNLOCK 20 RACING CLUBS & ELITE BOSSES"}
+                </button>
+                {results.inject_extreme_clubs && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_extreme_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.inject_extreme_clubs.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{results.inject_extreme_clubs.msg}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
             {(results.mapsHouses || results.maps) && (
               <div className="space-y-1">
                 {results.mapsHouses && (
@@ -5024,59 +5258,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_freeride_stunts.ok ? "text-emerald-400" : "text-red-400"}`}>
                     {results.inject_freeride_stunts.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
                     {results.inject_freeride_stunts.msg}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Card 6: Elite Racing Clubs & Boss Defeats */}
-            <div className="cyber-card cyber-card-glow-teal rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-teal-500/30">
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center text-sm">
-                      🏁
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">ELITE RACING CLUBS & BOSSES</h3>
-                      <p className="text-[10px] font-chakra text-teal-300/80">20 Racing Clubs · Elite Boss Challenge Records</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30 font-bold uppercase">
-                    20 CLUBS
-                  </span>
-                </div>
-
-                <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks complete membership, rewards, and elite boss challenge progress across all 20 street clubs (Burnout Rangers, Speedstar, Drift United, White Tigers, etc.).
-                </p>
-
-                <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Street Clubs:</span>
-                    <span className="text-teal-400 font-bold">20/20 Fully Completed</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Elite Boss Records:</span>
-                    <span className="text-teal-400 font-bold">Defeated & Unlocked</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <button
-                  onClick={handleInjectExtremeClubs}
-                  disabled={anyPending}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 hover:from-teal-500 hover:to-emerald-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(20,184,166,0.25)]"
-                >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING CLUBS...</span>
-                  ) : "🏆 UNLOCK 20 RACING CLUBS & ELITE BOSS RECORDS"}
-                </button>
-                {results.inject_extreme_clubs && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_extreme_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.inject_extreme_clubs.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                    {results.inject_extreme_clubs.msg}
                   </div>
                 )}
               </div>
