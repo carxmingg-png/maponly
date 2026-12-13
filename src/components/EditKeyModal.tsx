@@ -32,9 +32,8 @@ export const EditKeyModal: React.FC<EditKeyModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const initialCredits = resolveKeyCredits(keyData);
-  const [credits, setCredits] = useState<number>(initialCredits === -1 ? 10 : initialCredits);
-  const [isUnlimited, setIsUnlimited] = useState<boolean>(initialCredits === -1);
+  const [credits, setCredits] = useState<number>(-1);
+  const [isUnlimited, setIsUnlimited] = useState<boolean>(true);
 
   // Expiration states
   const [hasExpiry, setHasExpiry] = useState<boolean>(keyData.expires_at !== null);
@@ -52,14 +51,8 @@ export const EditKeyModal: React.FC<EditKeyModalProps> = ({
   });
 
   useEffect(() => {
-    const val = resolveKeyCredits(keyData);
-    if (val === -1) {
-      setIsUnlimited(true);
-      setCredits(10);
-    } else {
-      setIsUnlimited(false);
-      setCredits(val);
-    }
+    setIsUnlimited(true);
+    setCredits(-1);
     setHasExpiry(keyData.expires_at !== null);
     if (keyData.expires_at) {
       const d = new Date(keyData.expires_at * 1000);
@@ -157,14 +150,14 @@ export const EditKeyModal: React.FC<EditKeyModalProps> = ({
               />
             </div>
             <div className="flex items-center h-10">
-              <label className="flex items-center gap-2.5 font-mono text-xs text-slate-300 cursor-pointer select-none">
+              <label className="flex items-center gap-2.5 font-mono text-xs text-slate-300 select-none">
                 <input
                   type="checkbox"
-                  checked={isUnlimited}
-                  onChange={(e) => setIsUnlimited(e.target.checked)}
-                  className="rounded border-cyan-500/30 text-cyan-500 focus:ring-cyan-500/20 bg-slate-900 h-4.5 w-4.5 cursor-pointer accent-cyan-500"
+                  checked={true}
+                  disabled
+                  className="rounded border-cyan-500/30 text-cyan-500 focus:ring-cyan-500/20 bg-slate-900 h-4.5 w-4.5 cursor-not-allowed accent-cyan-500"
                 />
-                <span className="font-bold text-amber-400">♾️ Unlimited (Infinite Credits)</span>
+                <span className="font-bold text-amber-400">♾️ Always Infinite (Unlimited Credits)</span>
               </label>
             </div>
           </div>

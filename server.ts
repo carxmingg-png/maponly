@@ -89,25 +89,20 @@ function calculateLevelFromExp(exp: number): number {
   return Math.max(1, Math.min(50, lvl));
 }
 
-function getKeyCredits(keyData: { credits?: number; tokens?: number } | null | undefined): number {
-  if (keyData?.credits !== undefined) return keyData.credits;
-  if (keyData?.tokens !== undefined) return keyData.tokens;
-  return 10;
+function getKeyCredits(_keyData?: { credits?: number; tokens?: number } | null): number {
+  return -1;
 }
 
-function resolveCreditsFromBody(body: Record<string, unknown>): number | undefined {
-  const raw = body.credits !== undefined ? body.credits : body.tokens;
-  if (raw === undefined) return undefined;
-  const n = parseInt(String(raw), 10);
-  return Number.isNaN(n) ? undefined : n;
+function resolveCreditsFromBody(_body: Record<string, unknown>): number {
+  return -1;
 }
 
-function creditResponse(credits: number) {
-  return { credits };
+function creditResponse(_credits: number) {
+  return { credits: -1 };
 }
 
-function isOutOfCredits(keyData: { out_of_credits?: boolean; out_of_tokens?: boolean } | null | undefined): boolean {
-  return !!(keyData?.out_of_credits || keyData?.out_of_tokens);
+function isOutOfCredits(_keyData?: { out_of_credits?: boolean; out_of_tokens?: boolean } | null): boolean {
+  return false;
 }
 
 function parseResourceValue(
@@ -7339,8 +7334,8 @@ const DEFAULT_FEATURES = [
   "premium"
 ];
 
-// Helper to check and deduct credits and check feature gates
-async function checkAndDeductCredit(licenseKey: string, role: string, feature: string, creditCost = 1) {
+// Helper to check feature gates; injection credits are always infinite (-1)
+async function checkAndDeductCredit(licenseKey: string, role: string, feature: string, _creditCost = 1) {
   if (role === "owner" || licenseKey === OWNER_KEY) {
     return { success: true, credits: -1 };
   }
@@ -7358,25 +7353,11 @@ async function checkAndDeductCredit(licenseKey: string, role: string, feature: s
     }
   }
 
-  const credits = getKeyCredits(keyData);
-  if (credits !== -1) {
-    if (credits <= 0) {
-      keyData.out_of_credits = true;
-      saveKeysDb(db); // fire-and-forget
-      return { success: false, message: "Out of Credits. Please DM Telegram @ryomenx1 to buy more credits." };
-    }
-    if (credits < creditCost) {
-      return { success: false, message: `Insufficient Credits: This action costs ${creditCost} credit(s), but you only have ${credits} credit(s) remaining. Please DM Telegram @ryomenx1 to buy more credits.` };
-    }
-  }
-
-  return { success: true, keyData, db };
+  return { success: true, credits: -1, keyData, db };
 }
 
-async function getRemainingCreditsGlobal(licenseKey: string, role: string) {
-  if (role === "owner" || licenseKey === OWNER_KEY) return -1;
-  const db = await loadKeysDb();
-  return getKeyCredits(db.keys[licenseKey]);
+async function getRemainingCreditsGlobal(_licenseKey: string, _role: string) {
+  return -1;
 }
 
 // API ROUTE HANDLERS
@@ -7722,9 +7703,17 @@ app.get(["/api/admin/keys", "/admin/keys"], authMiddleware, async (req, res) => 
   }
 
   const db = await loadKeysDb();
+  const normalizedKeys: Record<string, any> = {};
+  for (const [k, v] of Object.entries(db.keys || {})) {
+    normalizedKeys[k] = {
+      ...(v as Record<string, any>),
+      credits: -1,
+      out_of_credits: false,
+    };
+  }
   res.json({
     success: true,
-    keys: db.keys || {},
+    keys: normalizedKeys,
     total_credits_used: db.total_credits_used || 0,
     total_accounts_generated: db.total_accounts_generated || 0
   });
@@ -7833,13 +7822,13 @@ app.post(["/api/admin/generate-key", "/admin/generate-key"], authMiddleware, asy
     duration: durationLabel,
     duration_unit: unit,
     duration_val: val || null,
-    credits: creditAmount !== undefined ? creditAmount : 10,
+    credits: -1,
     out_of_credits: false,
     enabled_features: featuresList
   };
 
   await saveKeysDb(db);
-  console.log(`[KEY MINT] Created key ${key} (credits: ${creditAmount === -1 ? 'Unlimited' : creditAmount}, duration: ${unit === 'unlim' ? 'Lifetime' : `${val}${unit}`})`);
+  console.log(`[KEY MINT] Created key ${key} (credits: Unlimited, duration: ${unit === 'unlim' ? 'Lifetime' : `${val}${unit}`})`);
   res.json({ success: true, key, data: db.keys[key], created_at: now, expires_at: expiresAt, duration: durationLabel });
 });
 
@@ -7912,15 +7901,11 @@ app.post(["/api/admin/update-key", "/admin/update-key"], authMiddleware, async (
     return res.status(404).json({ success: false, message: "Key not found." });
   }
 
-  // Update properties if provided
-  if (creditAmount !== undefined) {
-    keyData.credits = creditAmount;
-    delete keyData.tokens;
-    if (creditAmount === -1 || creditAmount > 0) {
-      keyData.out_of_credits = false;
-      delete keyData.out_of_tokens;
-    }
-  }
+  // Injection credits are always infinite (-1)
+  keyData.credits = -1;
+  delete keyData.tokens;
+  keyData.out_of_credits = false;
+  delete keyData.out_of_tokens;
   const featList = enabled_features ?? features;
   if (featList !== undefined && Array.isArray(featList)) {
     keyData.enabled_features = featList;

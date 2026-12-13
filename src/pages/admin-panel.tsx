@@ -123,9 +123,9 @@ function KeysTab({ adminToken }: { adminToken: string }) {
   const [customUnitVal, setCustomUnitVal] = useState("3");
   const [customUnit, setCustomUnit] = useState<"h" | "d" | "m" | "mo">("d");
 
-  // Credits configuration (-1 = Infinite)
-  const [isInfiniteCredits, setIsInfiniteCredits] = useState(false);
-  const [credits, setCredits] = useState(50);
+  // Credits configuration (ALWAYS -1 = Infinite)
+  const [isInfiniteCredits] = useState(true);
+  const [credits] = useState(-1);
   const [maxClaims, setMaxClaims] = useState(1);
 
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>(ALL_FEATURES.map(f => f.id));
@@ -139,7 +139,7 @@ function KeysTab({ adminToken }: { adminToken: string }) {
         const computedDuration = data.duration || (durationMode === "days" ? (DAY_PRESETS[selectedDayIdx].val ? `${DAY_PRESETS[selectedDayIdx].val}d` : "lifetime") : `${customDaysVal}d`);
         setNewlyGeneratedKey({
           key: data.key,
-          data: data.data || { credits: isInfiniteCredits ? -1 : credits, expires_at: data.expires_at },
+          data: data.data || { credits: -1, expires_at: data.expires_at },
           durationLabel: computedDuration
         });
         toast({ title: "🎉 Key Created Successfully!", description: data.key });
@@ -575,68 +575,25 @@ function KeysTab({ adminToken }: { adminToken: string }) {
           </div>
         </div>
 
-        {/* Credits Configuration */}
+        {/* Credits Configuration (Locked to Always Infinite) */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="text-xs text-zinc-400 font-chakra font-bold">INJECTION CREDITS / TOKENS</label>
-            <button
-              type="button"
-              onClick={() => setIsInfiniteCredits(!isInfiniteCredits)}
-              className={`text-xs px-2.5 py-0.5 rounded-full border transition-all font-chakra font-bold cursor-pointer ${
-                isInfiniteCredits
-                  ? "bg-amber-500 text-black border-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.5)]"
-                  : "bg-black/40 text-zinc-400 border-zinc-700 hover:border-amber-500/40"
-              }`}
-            >
-              {isInfiniteCredits ? "✓ ♾️ INFINITE CREDITS ENABLED" : "ENABLE ♾️ INFINITE"}
-            </button>
+            <span className="text-xs px-2.5 py-0.5 rounded-full border bg-amber-500 text-black border-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.5)] font-chakra font-bold">
+              ✓ ♾️ ALWAYS INFINITE
+            </span>
           </div>
-          
+
           <div className="flex items-center gap-3 flex-wrap">
             <input
               type="text"
-              value={isInfiniteCredits ? "♾️ Infinite" : credits}
-              disabled={isInfiniteCredits}
-              onChange={(e) => {
-                const val = parseInt(e.target.value, 10);
-                setCredits(isNaN(val) ? 1 : Math.max(1, val));
-              }}
-              className={`w-36 bg-black/60 border rounded-xl px-4 py-2 text-xs font-mono focus:outline-none transition-all ${
-                isInfiniteCredits
-                  ? "border-amber-500 text-amber-400 font-bold bg-amber-500/10 cursor-not-allowed"
-                  : "border-zinc-700 text-white focus:border-amber-400"
-              }`}
+              value="♾️ Infinite"
+              disabled
+              className="w-40 bg-amber-500/10 border border-amber-500 text-amber-400 font-bold rounded-xl px-4 py-2 text-xs font-mono cursor-not-allowed"
             />
-            <div className="flex gap-1.5 flex-wrap">
-              {[10, 25, 50, 100, 250, 500, 1000].map(n => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => {
-                    setIsInfiniteCredits(false);
-                    setCredits(n);
-                  }}
-                  className={`px-3 py-1 rounded-lg text-xs font-mono border transition-all cursor-pointer ${
-                    !isInfiniteCredits && credits === n
-                      ? "bg-amber-500/20 border-amber-500 text-amber-400 font-bold"
-                      : "bg-black/40 border-zinc-800 text-zinc-500 hover:text-zinc-300"
-                  }`}
-                >
-                  {n}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setIsInfiniteCredits(true)}
-                className={`px-3 py-1 rounded-lg text-xs font-mono border transition-all cursor-pointer ${
-                  isInfiniteCredits
-                    ? "bg-amber-500 border-amber-400 text-black font-bold"
-                    : "bg-black/40 border-zinc-800 text-amber-400 hover:border-amber-500/40"
-                }`}
-              >
-                ♾️ Unlimited
-              </button>
-            </div>
+            <span className="text-[11px] font-chakra text-amber-300/80">
+              All generated keys receive unlimited injection credits automatically.
+            </span>
           </div>
         </div>
 
@@ -770,8 +727,8 @@ function KeysTab({ adminToken }: { adminToken: string }) {
         {filtered.map((k: any) => {
           const isExpired = k.expires_at && nowSec > k.expires_at;
           const isOwner = k.is_owner || k.key === "admin-mingfu" || k.type === "owner";
-          const isInf = k.credits === -1 || k.tokens === -1;
-          const creditsCount = isInf ? "♾️ INFINITE" : `${k.credits !== undefined ? k.credits : (k.tokens || 10)} CREDITS`;
+          const isInf = true;
+          const creditsCount = "♾️ INFINITE";
           const isClaimed = (k.claimed_users && k.claimed_users.length > 0) || k.claimed_by;
           const durationBadge = getDurationLabel(k);
 

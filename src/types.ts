@@ -14,20 +14,16 @@ export interface KeyData {
   enabled_features?: string[];
 }
 
-export function resolveKeyCredits(keyData: { credits?: number; tokens?: number }): number {
-  if (keyData.credits !== undefined) return keyData.credits;
-  if (keyData.tokens !== undefined) return keyData.tokens;
-  return 10;
+export function resolveKeyCredits(_keyData: { credits?: number; tokens?: number }): number {
+  return -1;
 }
 
-export function isKeyOutOfCredits(keyData: { out_of_credits?: boolean; out_of_tokens?: boolean }): boolean {
-  return !!(keyData.out_of_credits || keyData.out_of_tokens);
+export function isKeyOutOfCredits(_keyData: { out_of_credits?: boolean; out_of_tokens?: boolean }): boolean {
+  return false;
 }
 
-export function resolveApiCredits(data: { credits?: number; tokens?: number; role?: string }): number {
-  if (data.credits !== undefined) return data.credits;
-  if (data.tokens !== undefined) return data.tokens;
-  return data.role === "owner" ? -1 : 10;
+export function resolveApiCredits(_data: { credits?: number; tokens?: number; role?: string }): number {
+  return -1;
 }
 
 export interface BulkAccountResult {
