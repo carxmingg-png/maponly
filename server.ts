@@ -4286,6 +4286,25 @@ export function unlockAllMaps(profile: any): any {
   return unlockMapsUltimate(profile);
 }
 
+export function removeMapsToStarting(profile: any, startingMap = "suburb"): any {
+  const safeMap = ALL_MAPS.includes(String(startingMap).toLowerCase()) ? String(startingMap).toLowerCase() : "suburb";
+  // Clear all unlocked regions and leave only the starting map (toV76 marks every key present as unlocked)
+  profile.game_world_parts = {
+    [safeMap]: { unlocked: true }
+  };
+  // Strip Mountain & Sunset DLC expansion packs so expansion regions stay locked
+  if (profile.shop_owned_packs && Array.isArray(profile.shop_owned_packs.keys)) {
+    const dlcSet = new Set(MAP_DLC_SHOP_PACKS);
+    profile.shop_owned_packs.keys = profile.shop_owned_packs.keys.filter((k: string) => !dlcSet.has(k));
+  }
+  // Remove expansion race generators when resetting maps back to starting zone
+  if (profile.race_generators && typeof profile.race_generators === "object") {
+    delete profile.race_generators.game_world_mountain_farm_races;
+    delete profile.race_generators.game_world_sunset_farm_races;
+  }
+  return profile;
+}
+
 // ── Exact Bot.py Map & Real Estate Unlock Logic ─────────────────────────────
 export function createSlotData(): { real_estates: Record<string, any>; real_estate_slots: Record<string, any> } {
   const real_estates: Record<string, any> = {};
@@ -8413,6 +8432,196 @@ app.post(["/api/carx/restore-studio", "/carx/restore-studio"], authMiddleware, a
   }
 });
 
+// Clone Account (Login to Master source account -> download live save -> Register OR Login target account -> clone via NRE-Safe v76 Sync)
+app.post(["/api/carx/clone-account", "/carx/clone-account"], authMiddleware, async (req, res) => {
+  try {
+    const {
+      master_email,
+      master_password,
+      target_mode = "register",
+      target_email,
+      target_password,
+      deviceId,
+      uniqueId,
+    } = req.body;
+
+    const cleanMasterEmail = (master_email || "").trim();
+    const cleanMasterPass = (master_password || "").trim();
+    let cleanTargetEmail = (target_email || "").trim();
+    if (target_mode === "register" && cleanTargetEmail && !cleanTargetEmail.includes("@")) {
+      cleanTargetEmail = `${cleanTargetEmail}@carxming.com`;
+    }
+    const cleanTargetPass = (target_password || "").trim() || (target_mode === "register" ? "CARXMING" : "");
+
+    if (!cleanMasterEmail || !cleanMasterPass) {
+      return res.status(400).json({ success: false, message: "Master account email and password are required." });
+    }
+    if (!cleanTargetEmail || !cleanTargetPass) {
+      return res.status(400).json({ success: false, message: "Target account email and password are required." });
+    }
+
+    const role = (req as any).role;
+    const licenseKey = (req as any).licenseKey;
+    const creditCost = 2;
+    const check = await checkAndDeductCredit(licenseKey, role, "restore", creditCost);
+    if (!check.success) {
+      return res.status(check.message?.includes("Access Denied") ? 403 : 402).json({ success: false, message: check.message });
+    }
+
+    const stepsCompleted: string[] = [];
+
+    // 1. Login to Master account & fetch live profile save
+    console.log(`[CLONE] Step 1: Logging into Master source account (${cleanMasterEmail})...`);
+    const masterLogin = await CarXClient.authenticate("login", cleanMasterEmail, cleanMasterPass);
+    if (!masterLogin.success || !masterLogin.token) {
+      return res.status(400).json({
+        success: false,
+        message: `Master login failed: ${masterLogin.message || "Invalid Master credentials."}`,
+        stepsCompleted
+      });
+    }
+
+    await CarXClient.createSession(masterLogin.token, masterLogin.deviceId).catch(() => null);
+    const masterDl = await CarXClient.getProfile(masterLogin.token, masterLogin.deviceId, masterLogin.uniqueId);
+    if (!masterDl.success || !masterDl.profile) {
+      return res.status(400).json({
+        success: false,
+        message: masterDl.message || "Failed to download save profile from Master account.",
+        stepsCompleted
+      });
+    }
+
+    const masterProfile = sanitizeAndHealProfile(
+      structuredClone(masterDl.profile),
+      masterLogin.userId ? String(masterLogin.userId) : undefined,
+      cleanMasterEmail
+    );
+    const masterStats = extractProfileStats(masterProfile, false);
+    stepsCompleted.push(`Master loaded (${cleanMasterEmail}: ${masterStats.cars_count} cars · ${masterStats.maps_count}/6 maps · ${masterStats.real_estates_count} houses)`);
+
+    // 2. Register or Login to Target destination account
+    let targetToken = "";
+    let targetUserId = "";
+    let targetDevId = deviceId;
+    let targetUniqId = uniqueId;
+
+    if (target_mode === "register") {
+      console.log(`[CLONE] Step 2: Registering Target account (${cleanTargetEmail})...`);
+      const regRes = await CarXClient.register(cleanTargetEmail, cleanTargetPass, targetDevId, targetUniqId);
+      if (!regRes.success || !regRes.token) {
+        return res.status(400).json({
+          success: false,
+          message: `Target registration failed: ${regRes.message || "Unable to register target."}`,
+          stepsCompleted
+        });
+      }
+      targetToken = regRes.token;
+      targetUserId = regRes.userId ? String(regRes.userId) : "";
+      targetDevId = regRes.deviceId || targetDevId;
+      targetUniqId = regRes.uniqueId || targetUniqId;
+      try {
+        const db = await loadKeysDb();
+        db.total_accounts_generated = (db.total_accounts_generated || 0) + 1;
+        await saveKeysDb(db);
+      } catch {}
+      stepsCompleted.push(`Registered fresh Target account (${cleanTargetEmail})`);
+    } else {
+      console.log(`[CLONE] Step 2: Logging into Target account (${cleanTargetEmail})...`);
+      const tLogin = await CarXClient.authenticate("login", cleanTargetEmail, cleanTargetPass, targetDevId, targetUniqId);
+      if (!tLogin.success || !tLogin.token) {
+        return res.status(400).json({
+          success: false,
+          message: `Target login failed: ${tLogin.message || "Invalid Target credentials."}`,
+          stepsCompleted
+        });
+      }
+      targetToken = tLogin.token;
+      targetUserId = tLogin.userId ? String(tLogin.userId) : "";
+      targetDevId = tLogin.deviceId || targetDevId;
+      targetUniqId = tLogin.uniqueId || targetUniqId;
+      stepsCompleted.push(`Logged into existing Target account (${cleanTargetEmail})`);
+    }
+
+    if (masterStats.street_pass) {
+      const spOk = await CarXClient.unlockStreetPassAuto(targetToken, targetDevId, targetUniqId).catch(() => false);
+      stepsCompleted.push(spOk ? "Cloned StreetPass 1.25.0.1017 activation receipt" : "Carried over StreetPass profile flags");
+    }
+
+    // 3. Upload cloned Master save onto Target via NRE-Safe v76 Sync
+    console.log(`[CLONE] Step 3: Cloning Master profile -> ${cleanTargetEmail}...`);
+    const syncRes = await CarXClient.runNexusV76Sync(
+      {
+        token: targetToken,
+        userId: targetUserId,
+        deviceId: targetDevId,
+        uniqueId: targetUniqId,
+        email: cleanTargetEmail,
+        password: cleanTargetPass,
+        allowFreshInit: true,
+        label: `CLONE:${target_mode.toUpperCase()}`
+      },
+      () => {
+        const cloned = sanitizeAndHealProfile(
+          structuredClone(masterProfile),
+          targetUserId || undefined,
+          cleanTargetEmail
+        );
+        if (targetUserId) {
+          if (cloned.account_id !== undefined) cloned.account_id = targetUserId;
+          if (cloned.player_id !== undefined) cloned.player_id = targetUserId;
+          if (cloned.user_id !== undefined) cloned.user_id = targetUserId;
+        }
+        if (cloned.login !== undefined) cloned.login = cleanTargetEmail;
+        return { profile: cloned };
+      }
+    );
+
+    if (!syncRes.success) {
+      return res.status(400).json({
+        success: false,
+        message: syncRes.message || "Clone sync upload failed.",
+        stepsCompleted
+      });
+    }
+
+    if (role !== "owner" && licenseKey !== OWNER_KEY) {
+      try {
+        const db = await loadKeysDb();
+        const keyData = db.keys[licenseKey];
+        if (keyData) {
+          const currentCredits = getKeyCredits(keyData);
+          if (currentCredits !== -1) {
+            keyData.credits = Math.max(0, currentCredits - creditCost);
+            if (keyData.credits === 0) keyData.out_of_credits = true;
+          }
+        }
+        db.total_credits_used = (db.total_credits_used || 0) + creditCost;
+        await saveKeysDb(db);
+      } catch {}
+    }
+
+    stepsCompleted.push(`Cloned full save onto Target (${cleanTargetEmail}) via NRE-Safe v76`);
+    const remCredits = await getRemainingCreditsGlobal(licenseKey, role);
+
+    return res.json({
+      success: true,
+      message: `✅ Cloned ${cleanMasterEmail} -> ${cleanTargetEmail} (${masterStats.cars_count} cars · ${masterStats.maps_count}/6 maps) via NRE-Safe v76!`,
+      token: syncRes.token || targetToken,
+      carxId: targetUserId,
+      email: cleanTargetEmail,
+      password: cleanTargetPass,
+      deviceId: targetDevId,
+      uniqueId: targetUniqId,
+      profileStats: syncRes.stats,
+      masterStats,
+      stepsCompleted,
+      ...creditResponse(remCredits)
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err?.message || "Clone Account error." });
+  }
+});
+
 // CarX Account Unblock
 app.post(["/api/carx/unblock", "/carx/unblock"], authMiddleware, async (req, res) => {
   const { email, password, token, userId, deviceId, uniqueId, verify } = req.body;
@@ -8749,6 +8958,30 @@ export async function handleClubsUnlockCore(token: string, userId?: string, devi
   );
 }
 
+export async function handleMapRemoveCore(
+  token: string,
+  userId?: string,
+  deviceId?: string,
+  uniqueId?: string,
+  email?: string,
+  password?: string,
+  startingMap = "suburb"
+): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  const safeMap = ALL_MAPS.includes(String(startingMap).toLowerCase()) ? String(startingMap).toLowerCase() : "suburb";
+  console.log(`[MAP REMOVE] Resetting maps to starting zone (${safeMap}) via CarXClient.runNexusV76Sync...`);
+  return await CarXClient.runNexusV76Sync(
+    { token, userId, deviceId, uniqueId, email, password, label: `MAP_REMOVE:${safeMap.toUpperCase()}` },
+    (profile) => {
+      const modified = sanitizeAndHealProfile(profile, userId, email);
+      removeMapsToStarting(modified, safeMap);
+      return {
+        profile: modified,
+        message: `🗑️ Removed all extra maps! Only starting map (${safeMap.toUpperCase()}) remains (1/6 active) via NRE-Safe v76.`
+      };
+    }
+  );
+}
+
 // ── Dedicated Map & Club Endpoints (Per pathways spec) ───────────────────────
 app.post(["/api/profile/unlock-maps", "/api/carx/unlock-maps", "/api/profile/unlock-maps-houses", "/api/carx/unlock-maps-houses"], authMiddleware, async (req, res) => {
   const { token, userId, deviceId, uniqueId, email, password, mapName, map, oneByOne, includeClubs } = req.body;
@@ -8758,6 +8991,16 @@ app.post(["/api/profile/unlock-maps", "/api/carx/unlock-maps", "/api/profile/unl
     mapName: mapName || map,
     includeClubs: Boolean(includeClubs)
   });
+  if (result.success) {
+    return res.json({ success: true, message: result.message, stats: result.stats || (result.profile ? extractProfileStats(result.profile, false) : undefined) });
+  }
+  return res.status(400).json({ success: false, message: result.message });
+});
+
+app.post(["/api/profile/remove-maps", "/api/carx/remove-maps"], authMiddleware, async (req, res) => {
+  const { token, userId, deviceId, uniqueId, email, password, startingMap } = req.body;
+  if (!token) return res.status(400).json({ success: false, message: "No token provided." });
+  const result = await handleMapRemoveCore(token, userId, deviceId, uniqueId, email, password, startingMap || "suburb");
   if (result.success) {
     return res.json({ success: true, message: result.message, stats: result.stats || (result.profile ? extractProfileStats(result.profile, false) : undefined) });
   }
@@ -8876,6 +9119,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     unlock_maps: "unlock_clubs",
     unlock_map: "unlock_clubs",
     inject_map: "unlock_clubs",
+    remove_maps: "unlock_clubs",
     unlock_maps_houses: "unlock_clubs",
     unlock_houses: "unlock_clubs",
     menu_restore: "safe_repair",
@@ -8956,6 +9200,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     unlock_maps: 1,
     unlock_map: 1,
     inject_map: 1,
+    remove_maps: 1,
     menu_restore: 2,
     restore: 2
   };
@@ -9129,6 +9374,34 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
           message: mapResult.message || "Failed to unlock maps on CarX server."
         });
       }
+    }
+
+    if (service_type === "remove_maps") {
+      const startingMap = req.body.startingMap || req.body.mapName || "suburb";
+      const removeRes = await handleMapRemoveCore(
+        token,
+        userId,
+        deviceId,
+        uniqueId,
+        req.body.email,
+        req.body.password,
+        String(startingMap)
+      );
+      if (removeRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        const stats = removeRes.profile ? extractProfileStats(removeRes.profile, false) : removeRes.stats;
+        return res.json({
+          success: true,
+          message: removeRes.message,
+          stats,
+          ...creditResponse(remCredits)
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        message: removeRes.message || "Failed to reset maps to starting zone."
+      });
     }
 
     // ── EXACT PYTHON BOT CURRENCY SYNC PIPELINE (INIT -> SCAN -> EXEC -> SYNC) ──

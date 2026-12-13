@@ -5,6 +5,7 @@ import {
   useRegisterCarX,
   useDeleteCarX,
   useRestoreAccount,
+  useCloneAccount,
   useGetSavedCredentials,
   useSaveCredentials,
   useGetProfile,
@@ -566,10 +567,17 @@ function BatchForm({ userToken }: { userToken: string }) {
 }
 
 function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s: CarXSession) => void }) {
-  const [mode, setMode] = useState<"login" | "register" | "restore" | "delete" | "bulk">("login");
+  const [mode, setMode] = useState<"login" | "register" | "restore" | "clone" | "delete" | "bulk">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
+
+  // Clone Account state (login Master source -> clone into Register OR Login Target)
+  const [masterEmail, setMasterEmail] = useState("");
+  const [masterPassword, setMasterPassword] = useState("");
+  const [showMasterPw, setShowMasterPw] = useState(false);
+  const [cloneTargetMode, setCloneTargetMode] = useState<"register" | "login">("register");
+  const [cloneStatus, setCloneStatus] = useState<string[]>([]);
 
   // Restore Studio state (works with Register or Login, injects all selected modules at once)
   const [restoreAuthMode, setRestoreAuthMode] = useState<"login" | "register">("login");
@@ -722,6 +730,46 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     }
   });
 
+  const cloneAcc = useCloneAccount({
+    mutation: {
+      onSuccess: (d: any) => {
+        if (d.success) {
+          toast({
+            title: "Master Clone Complete! 🧬",
+            description: d.message || "Master profile cloned onto target account cleanly!"
+          });
+          if (d.stepsCompleted) {
+            setCloneStatus(d.stepsCompleted);
+          }
+          if (d.token) {
+            onSuccess({
+              token: d.token,
+              carxId: d.carxId || "",
+              email: d.email || email,
+              password: d.password || password,
+              deviceId: d.deviceId || "",
+              uniqueId: d.uniqueId || "",
+              profileStats: d.profileStats
+            });
+          }
+        } else {
+          toast({
+            title: "Clone Failed",
+            description: d.message || "Clone sync encountered an issue.",
+            variant: "destructive"
+          });
+          if (d.stepsCompleted) {
+            setCloneStatus(d.stepsCompleted);
+          }
+        }
+      },
+      onError: (err: any) => {
+        const msg = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Clone failed";
+        toast({ title: "Clone Failed", description: msg, variant: "destructive" });
+      }
+    }
+  });
+
   const handleDelete = () => {
     if (!email || !password) {
       toast({ title: "Missing Information", description: "Please enter account email and password to delete.", variant: "destructive" });
@@ -775,8 +823,40 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     });
   };
 
+  const handleClone = () => {
+    const cleanMasterEmail = masterEmail.trim();
+    const cleanMasterPass = masterPassword.trim();
+    const cleanTargetEmail = email.trim();
+    const finalTargetEmail = (cloneTargetMode === "register" && cleanTargetEmail && !cleanTargetEmail.includes("@")) ? `${cleanTargetEmail}@carxming.com` : cleanTargetEmail;
+    const finalTargetPass = password.trim() || (cloneTargetMode === "register" ? "CARXMING" : "");
+    if (!cleanMasterEmail || !cleanMasterPass) {
+      toast({ title: "Missing Master Credentials", description: "Enter Master account email and password to clone from.", variant: "destructive" });
+      return;
+    }
+    if (!finalTargetEmail || !finalTargetPass) {
+      toast({ title: "Missing Target Credentials", description: `Enter Target email and password to ${cloneTargetMode} & clone into.`, variant: "destructive" });
+      return;
+    }
+    setCloneStatus([`Connecting to Master (${cleanMasterEmail}) & preparing ${cloneTargetMode.toUpperCase()} clone...`]);
+    cloneAcc.mutate({
+      data: {
+        master_email: cleanMasterEmail,
+        master_password: cleanMasterPass,
+        target_mode: cloneTargetMode,
+        target_email: finalTargetEmail,
+        target_password: finalTargetPass,
+        userToken,
+        token: userToken,
+      }
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === "clone") {
+      handleClone();
+      return;
+    }
     if (!email || !password) return;
 
     if (mode === "delete") {
@@ -833,9 +913,9 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     }
   };
 
-  const handleModeChange = (m: "login" | "register" | "restore" | "delete" | "bulk") => {
+  const handleModeChange = (m: "login" | "register" | "restore" | "clone" | "delete" | "bulk") => {
     setMode(m);
-    if (m === "register" || (m === "restore" && restoreAuthMode === "register")) {
+    if (m === "register" || (m === "restore" && restoreAuthMode === "register") || (m === "clone" && cloneTargetMode === "register")) {
       if (!password) setPassword("CARXMING");
       if (!email) {
         const rand = Math.floor(100000 + Math.random() * 900000);
@@ -844,13 +924,13 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
     }
   };
 
-  const isPending = login.isPending || register.isPending || deleteAcc.isPending || restoreAcc.isPending;
+  const isPending = login.isPending || register.isPending || deleteAcc.isPending || restoreAcc.isPending || cloneAcc.isPending;
 
   if (mode === "bulk") {
     return (
       <div>
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 p-1.5 bg-black/60 rounded-2xl mb-4 border border-zinc-800">
-          {(["login", "register", "restore", "delete", "bulk"] as const).map((m) => (
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 p-1.5 bg-black/60 rounded-2xl mb-4 border border-zinc-800">
+          {(["login", "register", "restore", "clone", "delete", "bulk"] as const).map((m) => (
             <button
               key={m}
               onClick={() => handleModeChange(m)}
@@ -860,12 +940,14 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
                       ? "bg-red-600 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]"
                       : m === "restore"
                       ? "bg-cyan-500 text-black shadow-[0_0_15px_rgba(6,182,212,0.4)]"
+                      : m === "clone"
+                      ? "bg-purple-500 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)]"
                       : "bg-emerald-500 text-black shadow-[0_0_15px_rgba(16,185,129,0.4)]")
                   : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/40"
               }`}
             >
-              {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "restore" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
-              {m === "login" ? "Login" : m === "register" ? "Register" : m === "restore" ? "Restore" : m === "delete" ? "Purge" : "Batch"}
+              {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "restore" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "clone" ? <Copy className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
+              {m === "login" ? "Login" : m === "register" ? "Register" : m === "restore" ? "Restore" : m === "clone" ? "Clone" : m === "delete" ? "Purge" : "Batch"}
             </button>
           ))}
         </div>
@@ -877,8 +959,8 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
   return (
     <div className="cyber-card rounded-3xl p-4 sm:p-7 border border-zinc-800 space-y-5">
       {/* Mode Navigation Tabs */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 p-1.5 bg-black/70 rounded-2xl border border-zinc-800/80">
-        {(["login", "register", "restore", "delete", "bulk"] as const).map((m) => (
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 p-1.5 bg-black/70 rounded-2xl border border-zinc-800/80">
+        {(["login", "register", "restore", "clone", "delete", "bulk"] as const).map((m) => (
           <button
             key={m}
             onClick={() => handleModeChange(m)}
@@ -888,14 +970,16 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
                     ? "bg-red-600 text-white shadow-[0_0_20px_rgba(239,68,68,0.5)] border border-red-400/50"
                     : m === "restore"
                     ? "bg-gradient-to-r from-cyan-500 to-emerald-400 text-black shadow-[0_0_20px_rgba(6,182,212,0.5)] font-extrabold"
+                    : m === "clone"
+                    ? "bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white shadow-[0_0_20px_rgba(168,85,247,0.5)] font-extrabold"
                     : m === "register"
                     ? "bg-gradient-to-r from-cyan-500 to-teal-400 text-black shadow-[0_0_20px_rgba(6,182,212,0.4)] font-extrabold"
                     : "bg-gradient-to-r from-amber-500 to-yellow-400 text-black shadow-[0_0_20px_rgba(245,158,11,0.4)] font-extrabold")
                 : "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-900/50"
             }`}
           >
-            {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "restore" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
-            {m === "login" ? "Login" : m === "register" ? "Register" : m === "restore" ? "Restore" : m === "delete" ? "Purge" : "Batch"}
+            {m === "login" ? <User className="w-3.5 h-3.5" /> : m === "register" ? <UserPlus className="w-3.5 h-3.5" /> : m === "restore" ? <RefreshCw className="w-3.5 h-3.5" /> : m === "clone" ? <Copy className="w-3.5 h-3.5" /> : m === "delete" ? <Trash2 className="w-3.5 h-3.5 text-red-400" /> : <Users className="w-3.5 h-3.5" />}
+            {m === "login" ? "Login" : m === "register" ? "Register" : m === "restore" ? "Restore" : m === "clone" ? "Clone" : m === "delete" ? "Purge" : "Batch"}
           </button>
         ))}
       </div>
@@ -1042,10 +1126,84 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        {mode === "clone" && (
+          <motion.div
+            initial={{ opacity: 0, y: -5 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="p-4 bg-purple-950/30 border border-purple-500/40 rounded-2xl text-xs font-chakra space-y-3 text-purple-100"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-purple-300 font-gaming font-bold uppercase tracking-wider text-[11px]">
+                <Copy className="w-4 h-4 shrink-0" />
+                <span>MASTER ACCOUNT TO CLONE FROM</span>
+              </div>
+              <div className="flex items-center gap-1 bg-black/60 p-1 rounded-xl border border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCloneTargetMode("register");
+                    if (!password) setPassword("CARXMING");
+                    if (!email) {
+                      const rand = Math.floor(100000 + Math.random() * 900000);
+                      setEmail(`driver${rand}@carxming.com`);
+                    }
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold cursor-pointer transition-all ${cloneTargetMode === "register" ? "bg-purple-500 text-white" : "text-zinc-400 hover:text-white"}`}
+                >
+                  🔑 Register Target
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCloneTargetMode("login")}
+                  className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold cursor-pointer transition-all ${cloneTargetMode === "login" ? "bg-amber-500 text-black" : "text-zinc-400 hover:text-white"}`}
+                >
+                  👤 Login Target
+                </button>
+              </div>
+            </div>
+            <p className="text-[11px] text-zinc-300/80">
+              Logs into your Master account, downloads its full save (cars, tunes, maps, houses, clubs &amp; currency), then clones it into a {cloneTargetMode === "register" ? "freshly registered" : "logged-in"} Target account.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="text-[10px] font-mono font-bold text-purple-300 uppercase mb-1 block">Master Email</label>
+                <input
+                  data-testid="input-clone-master-email"
+                  type="email"
+                  value={masterEmail}
+                  onChange={(e) => setMasterEmail(e.target.value)}
+                  placeholder="master@email.com"
+                  className="w-full bg-zinc-900/90 border border-purple-500/40 rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-purple-400 font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-mono font-bold text-purple-300 uppercase mb-1 block">Master Password</label>
+                <div className="relative">
+                  <input
+                    data-testid="input-clone-master-password"
+                    type={showMasterPw ? "text" : "password"}
+                    value={masterPassword}
+                    onChange={(e) => setMasterPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full bg-zinc-900/90 border border-purple-500/40 rounded-xl px-3.5 py-2 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-purple-400 font-mono pr-9"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowMasterPw(!showMasterPw)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-300 cursor-pointer"
+                  >
+                    {showMasterPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         <div>
           <label className="text-[11px] font-chakra font-bold text-zinc-400 mb-1.5 flex items-center justify-between uppercase tracking-wider">
-            <span>DRIVER IDENTIFIER // EMAIL</span>
-            {(mode === "register" || (mode === "restore" && restoreAuthMode === "register")) && (
+            <span>{mode === "clone" ? `TARGET DESTINATION EMAIL (${cloneTargetMode === "register" ? "NEW REGISTER" : "EXISTING LOGIN"})` : "DRIVER IDENTIFIER // EMAIL"}</span>
+            {(mode === "register" || (mode === "restore" && restoreAuthMode === "register") || (mode === "clone" && cloneTargetMode === "register")) && (
               <button
                 type="button"
                 onClick={() => {
@@ -1064,7 +1222,7 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={mode === "register" ? "driver@carxming.com" : "your@email.com"}
+              placeholder={mode === "register" || (mode === "clone" && cloneTargetMode === "register") ? "driver@carxming.com" : "your@email.com"}
               className="w-full bg-zinc-900/90 border border-zinc-700/80 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-amber-400 focus:shadow-[0_0_15px_rgba(245,158,11,0.25)] transition-all font-mono"
             />
           </div>
@@ -1072,7 +1230,7 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
 
         <div>
           <label className="text-[11px] font-chakra font-bold text-zinc-400 mb-1.5 flex items-center justify-between uppercase tracking-wider">
-            <span>SECURITY KEY // PASSWORD</span>
+            <span>{mode === "clone" ? "TARGET PASSWORD" : "SECURITY KEY // PASSWORD"}</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1099,7 +1257,7 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
                 <Bookmark className="w-3 h-3" />
                 <span>Save Password</span>
               </button>
-              {(mode === "register" || (mode === "restore" && restoreAuthMode === "register")) && (
+              {(mode === "register" || (mode === "restore" && restoreAuthMode === "register") || (mode === "clone" && cloneTargetMode === "register")) && (
                 <button
                   type="button"
                   onClick={() => setPassword("CARXMING")}
@@ -1144,6 +1302,21 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
           </div>
         )}
 
+        {cloneStatus.length > 0 && mode === "clone" && (
+          <div className="p-3 rounded-xl bg-black/60 border border-purple-500/30 space-y-1.5 font-mono text-[11px]">
+            <div className="text-purple-400 font-bold uppercase text-[10px] flex items-center gap-1.5">
+              <RefreshCw className={`w-3 h-3 ${cloneAcc.isPending ? "animate-spin" : ""} text-purple-400`} />
+              <span>Master Clone Execution:</span>
+            </div>
+            {cloneStatus.map((step, idx) => (
+              <div key={idx} className="flex items-center gap-1.5 text-zinc-300">
+                <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                <span>{step}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {mode === "delete" ? (
           <button
             data-testid="button-carx-delete"
@@ -1179,6 +1352,25 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
               <>
                 <RefreshCw className="w-4 h-4" />
                 {restoreAuthMode === "register" ? "REGISTER, RESTORE & INJECT SELECTED" : "LOGIN, RESTORE & INJECT SELECTED"}
+              </>
+            )}
+          </button>
+        ) : mode === "clone" ? (
+          <button
+            data-testid="button-carx-clone"
+            type="submit"
+            disabled={isPending || !masterEmail || !masterPassword || !email || !password}
+            className="w-full py-3.5 rounded-xl font-gaming font-bold text-xs tracking-widest uppercase bg-gradient-to-r from-purple-600 via-fuchsia-500 to-purple-500 text-white hover:from-purple-500 hover:to-fuchsia-400 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-[0_0_25px_rgba(168,85,247,0.4)] flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {cloneAcc.isPending ? (
+              <span className="flex items-center justify-center gap-2">
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                CLONING MASTER ACCOUNT (V76 SYNC)...
+              </span>
+            ) : (
+              <>
+                <Copy className="w-4 h-4" />
+                {cloneTargetMode === "register" ? "CLONE MASTER -> REGISTER TARGET" : "CLONE MASTER -> LOGIN TARGET"}
               </>
             )}
           </button>
@@ -1659,6 +1851,10 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             level: d.stats.level !== undefined ? d.stats.level : p.level,
             exp: d.stats.exp !== undefined ? d.stats.exp : p.exp,
             cars: d.stats.cars || d.stats.cars_count || p.cars,
+            maps_count: d.stats.maps_count !== undefined ? d.stats.maps_count : p.maps_count,
+            unlocked_maps: d.stats.unlocked_maps || p.unlocked_maps,
+            real_estates_count: d.stats.real_estates_count !== undefined ? d.stats.real_estates_count : p.real_estates_count,
+            clubs_count: d.stats.clubs_count !== undefined ? d.stats.clubs_count : p.clubs_count,
             current_car: d.stats.current_car || p.current_car,
             current_car_id: d.stats.current_car_id || p.current_car_id,
             cars_list: d.stats.cars_list || p.cars_list,
@@ -1668,7 +1864,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
-        if (["tune_studio", "style_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
+        if (["remove_maps", "tune_studio", "style_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
           toast({ title: "NRE Sync Complete!", description: d.message || "Operation synced cleanly." });
         }
         fetchProfile();
@@ -1951,6 +2147,22 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
         service_type: "inject_custom_real_estate",
+        userToken
+      }
+    });
+  };
+
+  const handleRemoveMaps = () => {
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        email: session.email,
+        password: session.password || localStorage.getItem("carx_default_password") || "CARXMING",
+        service_type: "remove_maps",
+        startingMap: "suburb",
         userToken
       }
     });
@@ -4956,6 +5168,50 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </button>
             </div>
 
+            {/* Map Remove: Reset unlocked zones back to Starting Map only (Suburb) */}
+            <div className="p-3.5 rounded-2xl bg-red-950/30 border border-red-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-xs font-gaming font-bold text-red-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <span>🗑️</span> MAP REMOVE (RESET TO STARTING MAP)
+                </h4>
+                <p className="text-[11px] font-chakra text-red-300/80 mt-0.5">
+                  Removes Industrial, Midtown, Port, Mountain &amp; Sunset DLC maps and leaves only the starting map (Suburb · 1/6 Active).
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="button-remove-maps"
+                onClick={handleRemoveMaps}
+                disabled={anyPending}
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-600 via-rose-600 to-red-500 hover:from-red-500 hover:to-rose-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shrink-0 shadow-[0_0_16px_rgba(239,68,68,0.28)]"
+              >
+                {injectCustomPerk.isPending ? "REMOVING MAPS..." : "🗑️ REMOVE EXTRA MAPS"}
+              </button>
+            </div>
+
+            {(results.mapsHouses || results.maps || results.remove_maps) && (
+              <div className="space-y-1">
+                {results.mapsHouses && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{results.mapsHouses.msg}</span>
+                  </div>
+                )}
+                {results.maps && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.maps.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.maps.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{results.maps.msg}</span>
+                  </div>
+                )}
+                {results.remove_maps && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.remove_maps.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.remove_maps.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{results.remove_maps.msg}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Side-by-Side Real Estates, Properties & Racing Clubs inside Elite Pack Tier */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-cyan-500/20">
               {/* Real Estates & 52 Properties Fixer */}
@@ -5020,23 +5276,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 )}
               </div>
             </div>
-
-            {(results.mapsHouses || results.maps) && (
-              <div className="space-y-1">
-                {results.mapsHouses && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                    <span>{results.mapsHouses.msg}</span>
-                  </div>
-                )}
-                {results.maps && (
-                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.maps.ok ? "text-emerald-400" : "text-red-400"}`}>
-                    {results.maps.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                    <span>{results.maps.msg}</span>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Elite Pack Hero: Inject Complete Elite Pack */}

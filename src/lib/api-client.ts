@@ -126,6 +126,14 @@ export function useRestoreAccount(options?: any) {
   });
 }
 
+export function useCloneAccount(options?: any) {
+  return useMutation({
+    mutationFn: (vars: { data: any }) =>
+      fetchApi("/api/carx/clone-account", { method: "POST", body: JSON.stringify(vars.data) }),
+    ...(options?.mutation || {}),
+  });
+}
+
 export function useGetSavedCredentials(options?: any) {
   return useQuery({
     queryKey: ["/api/carx/saved-credentials"],
