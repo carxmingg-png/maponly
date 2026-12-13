@@ -10907,9 +10907,19 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
+    const indexHtmlPath = path.join(distPath, "index.html");
+    const cachedIndexHtml = fs.existsSync(indexHtmlPath) ? fs.readFileSync(indexHtmlPath, "utf-8") : "";
+    app.use(express.static(distPath, { index: false }));
     app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+      if (cachedIndexHtml) {
+        const host = String(req.headers["x-forwarded-host"] || req.get("host") || "").trim();
+        const proto = String(req.headers["x-forwarded-proto"] || req.protocol || "https").split(",")[0].trim();
+        if (host) {
+          const origin = `${proto}://${host}`;
+          return res.type("html").send(cachedIndexHtml.replaceAll("https://movierecap-d7sa.onrender.com", origin));
+        }
+      }
+      res.sendFile(indexHtmlPath);
     });
   }
 
