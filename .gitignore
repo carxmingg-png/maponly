@@ -7,6 +7,8 @@ Thumbs.db
 .vscode/
 .idea/
 keys.json
+keys_db.json
+saved_credentials.json
 verified_devices.json
 __pycache__/
 *.pyc

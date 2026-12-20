@@ -19,31 +19,86 @@ app.use(express.urlencoded({ limit: "50mb", extended: true }));
 // Resolve paths
 const KEYS_FILE = path.join(process.cwd(), "keys.json");
 const TMP_KEYS_FILE = path.join("/tmp", "keys.json");
+const TMP_SAVED_CREDENTIALS_FILE = path.join("/tmp", "saved_credentials.json");
 const VERIFIED_DEVICES_FILE = path.join(process.cwd(), "verified_devices.json");
 const SAVED_CREDENTIALS_FILE = path.join(process.cwd(), "saved_credentials.json");
 
-function getSavedCredentials() {
+function getSavedCredentialsFilePath() {
+  if (process.env.SAVED_CREDENTIALS_PATH) {
+    return process.env.SAVED_CREDENTIALS_PATH;
+  }
+  if (fs.existsSync("/data") && !process.env.VERCEL) {
+    return "/data/saved_credentials.json";
+  }
+  if (process.env.VERCEL && fs.existsSync(TMP_SAVED_CREDENTIALS_FILE)) {
+    return TMP_SAVED_CREDENTIALS_FILE;
+  }
+  return SAVED_CREDENTIALS_FILE;
+}
+
+let _savedCredsCache: any = null;
+
+async function getSavedCredentials() {
+  const defaultPw = (process.env.DEFAULT_PASSWORD || "CARXMING").trim() || "CARXMING";
   const fallback = {
-    default_password: "CARXMING",
+    default_password: defaultPw,
     default_email_domain: "@carxming.com",
-    saved_passwords: { default: "CARXMING" },
+    saved_passwords: { default: defaultPw },
     updated_at: new Date().toISOString()
   };
+  if (_savedCredsCache) return _savedCredsCache;
+
+  // 1. Try MongoDB persistent settings first so container updates never reset passwords
   try {
-    if (fs.existsSync(SAVED_CREDENTIALS_FILE)) {
-      const content = fs.readFileSync(SAVED_CREDENTIALS_FILE, "utf-8");
-      const parsed = JSON.parse(content);
-      return { ...fallback, ...parsed };
+    const client = await getMongoClient();
+    if (client) {
+      const doc = await client.db("rymenbot").collection("app_settings").findOne({ _id: "saved_credentials" as any });
+      if (doc && doc.default_password) {
+        _savedCredsCache = { ...fallback, ...doc };
+        return _savedCredsCache;
+      }
     }
   } catch (e) {
-    console.error("[CREDENTIALS] Failed to read saved credentials file:", e);
+    console.error("[CREDENTIALS DB ERROR] Failed to load from MongoDB:", e);
+  }
+
+  // 2. Try Vercel KV if configured
+  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+    try {
+      const res = await fetch(`${process.env.KV_REST_API_URL}/get/rymenbot_saved_credentials`, {
+        headers: { Authorization: `Bearer ${process.env.KV_REST_API_TOKEN}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.result) {
+          const parsed = typeof data.result === "string" ? JSON.parse(data.result) : data.result;
+          _savedCredsCache = { ...fallback, ...parsed };
+          return _savedCredsCache;
+        }
+      }
+    } catch (e) {
+      console.error("[CREDENTIALS KV ERROR] Failed to load from KV:", e);
+    }
+  }
+
+  // 3. Persistent disk /data or local untracked saved_credentials.json
+  for (const p of [getSavedCredentialsFilePath(), SAVED_CREDENTIALS_FILE, TMP_SAVED_CREDENTIALS_FILE]) {
+    try {
+      if (fs.existsSync(p)) {
+        const parsed = JSON.parse(fs.readFileSync(p, "utf-8"));
+        _savedCredsCache = { ...fallback, ...parsed };
+        return _savedCredsCache;
+      }
+    } catch (e) {
+      console.error("[CREDENTIALS] Failed to read saved credentials file:", p, e);
+    }
   }
   return fallback;
 }
 
-function saveSavedCredentials(data: any) {
+async function saveSavedCredentials(data: any) {
   try {
-    const current = getSavedCredentials();
+    const current = await getSavedCredentials();
     const updated = {
       ...current,
       ...(data.default_password ? { default_password: String(data.default_password).trim() } : {}),
@@ -55,7 +110,41 @@ function saveSavedCredentials(data: any) {
       },
       updated_at: new Date().toISOString()
     };
-    fs.writeFileSync(SAVED_CREDENTIALS_FILE, JSON.stringify(updated, null, 2), "utf-8");
+    delete (updated as any)._id;
+    _savedCredsCache = updated;
+
+    // 1. Persist to MongoDB if configured
+    try {
+      const client = await getMongoClient();
+      if (client) {
+        await client.db("rymenbot").collection("app_settings").updateOne(
+          { _id: "saved_credentials" as any },
+          { $set: updated },
+          { upsert: true }
+        );
+      }
+    } catch (e) {
+      console.error("[CREDENTIALS DB ERROR] Failed to save to MongoDB:", e);
+    }
+
+    // 2. Persist to Vercel KV if configured
+    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+      try {
+        await fetch(`${process.env.KV_REST_API_URL}/set/rymenbot_saved_credentials`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${process.env.KV_REST_API_TOKEN}` },
+          body: JSON.stringify(updated)
+        });
+      } catch {}
+    }
+
+    // 3. Mirror to persistent file path (/data or untracked local saved_credentials.json)
+    const targetPath = getSavedCredentialsFilePath();
+    try {
+      fs.writeFileSync(targetPath, JSON.stringify(updated, null, 2), "utf-8");
+    } catch {
+      fs.writeFileSync(TMP_SAVED_CREDENTIALS_FILE, JSON.stringify(updated, null, 2), "utf-8");
+    }
     return { success: true, credentials: updated };
   } catch (e: any) {
     console.error("[CREDENTIALS] Failed to write saved credentials file:", e);
@@ -5223,10 +5312,12 @@ class CarXClient {
         }
 
         const profile = JSON.parse(found.decompressed.toString("utf-8"));
+        const envelopeVer = Number(jsonData?.d?.playerDataVersion ?? jsonData?.playerDataVersion ?? profile?.data_version ?? profile?.playerDataVersion ?? 0) || undefined;
         return {
           success: true,
           profile,
           header: found.header,
+          envelopeVer,
           response: res,
           isWrappedInD: Boolean(jsonData?.d !== undefined),
           isWrappedInData: Boolean(jsonData?.data !== undefined)
@@ -5464,7 +5555,8 @@ class CarXClient {
     isWrappedInData = false,
     deviceId?: string,
     uniqueId?: string,
-    surgicalCurrencyOnly = false
+    surgicalCurrencyOnly = false,
+    overrideEnvelopeVer?: number
   ) {
     let payload = profile;
     for (let depth = 0; depth < 5; depth++) {
@@ -5531,8 +5623,12 @@ class CarXClient {
 
     const clean = CarXClient.cleanToken(token);
     const envelopeVer = surgicalCurrencyOnly
-      ? (Number(payload.data_version ?? payload.playerDataVersion ?? PLAYER_DATA_VERSION) || PLAYER_DATA_VERSION)
+      ? (Number(overrideEnvelopeVer ?? payload.data_version ?? payload.playerDataVersion ?? PLAYER_DATA_VERSION) || PLAYER_DATA_VERSION)
       : PLAYER_DATA_VERSION;
+    if (surgicalCurrencyOnly) {
+      const carCount = payload?.cars?.items && typeof payload.cars.items === "object" ? Object.keys(payload.cars.items).length : 0;
+      console.log(`[SURGICAL CURRENCY] Preserving ${carCount} car(s), tuning & builds untouched (PDV=${envelopeVer})`);
+    }
     const bodyStr = JSON.stringify({
       compressed_data: compressedB64,
       playerDataVersion: envelopeVer
@@ -5680,7 +5776,8 @@ class CarXClient {
           download.isWrappedInData,
           activeDevId,
           activeUniqId,
-          Boolean(params.surgicalCurrencyOnly)
+          Boolean(params.surgicalCurrencyOnly),
+          download.envelopeVer
         );
         if (upload.success) {
           // Ensure at least 5 seconds total sync pacing so CarX server commits cleanly
@@ -8123,13 +8220,13 @@ app.post(["/api/carx/delete", "/carx/delete", "/api/carx/delete-account", "/carx
 });
 
 // Saved Passwords & Credentials Configuration Endpoints
-app.get(["/api/carx/saved-credentials", "/carx/saved-credentials"], authMiddleware, (req, res) => {
-  const creds = getSavedCredentials();
+app.get(["/api/carx/saved-credentials", "/carx/saved-credentials"], authMiddleware, async (req, res) => {
+  const creds = await getSavedCredentials();
   res.json({ success: true, credentials: creds });
 });
 
-app.post(["/api/carx/saved-credentials", "/carx/saved-credentials"], authMiddleware, (req, res) => {
-  const result = saveSavedCredentials(req.body);
+app.post(["/api/carx/saved-credentials", "/carx/saved-credentials"], authMiddleware, async (req, res) => {
+  const result = await saveSavedCredentials(req.body);
   res.json(result);
 });
 
@@ -8829,6 +8926,8 @@ export async function executeBotCurrencySync(
           res.experience = { amount: safeExp, award_index: calculateLevelFromExp(safeExp) };
         }
       }
+      // Bump cloud save timestamp so mobile game client sees updated currency without reverting to cached older save
+      profile.date_time = new Date().toISOString().replace("T", " ").slice(0, 19);
       return { profile };
     }
   );
@@ -8967,6 +9066,31 @@ export async function handleMapRemoveCore(
   );
 }
 
+export async function handleFixMapsCore(
+  token: string,
+  userId?: string,
+  deviceId?: string,
+  uniqueId?: string,
+  email?: string,
+  password?: string
+): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
+  console.log("[FIX MAPS ALL-IN-ONE] Healing slots, unlocking all 6 maps, Mountain/Sunset DLCs, 52 estates (156 slots), shops & 20 clubs via NRE-Safe v76...");
+  return await CarXClient.runNexusV76Sync(
+    { token, userId, deviceId, uniqueId, email, password, allowFreshInit: true, label: "FIX_MAPS_ALL" },
+    (profile) => {
+      let modified = sanitizeAndHealProfile(profile, userId, email);
+      modified = injectExtremeMapsAndRealEstate(modified);
+      modified = unlockMapsUltimate(modified);
+      ensureRealEstateSlotsValid(modified, true);
+      modified = injectExtremeClubs(modified);
+      return {
+        profile: modified,
+        message: "✅ Fix Maps Complete! All 6 Zones, Mountain/Sunset DLCs, 52 Estates (156 Slots), 9 Styling/15 Tuning/Gas/Showroom Pins & 20 Racing Clubs synced cleanly!"
+      };
+    }
+  );
+}
+
 // ── Dedicated Map & Club Endpoints (Per pathways spec) ───────────────────────
 app.post(["/api/profile/unlock-maps", "/api/carx/unlock-maps", "/api/profile/unlock-maps-houses", "/api/carx/unlock-maps-houses"], authMiddleware, async (req, res) => {
   const { token, userId, deviceId, uniqueId, email, password, mapName, map, oneByOne, includeClubs } = req.body;
@@ -8986,6 +9110,16 @@ app.post(["/api/profile/remove-maps", "/api/carx/remove-maps"], authMiddleware, 
   const { token, userId, deviceId, uniqueId, email, password, startingMap } = req.body;
   if (!token) return res.status(400).json({ success: false, message: "No token provided." });
   const result = await handleMapRemoveCore(token, userId, deviceId, uniqueId, email, password, startingMap || "suburb");
+  if (result.success) {
+    return res.json({ success: true, message: result.message, stats: result.stats || (result.profile ? extractProfileStats(result.profile, false) : undefined) });
+  }
+  return res.status(400).json({ success: false, message: result.message });
+});
+
+app.post(["/api/profile/fix-maps", "/api/carx/fix-maps"], authMiddleware, async (req, res) => {
+  const { token, userId, deviceId, uniqueId, email, password } = req.body;
+  if (!token) return res.status(400).json({ success: false, message: "No token provided." });
+  const result = await handleFixMapsCore(token, userId, deviceId, uniqueId, email, password);
   if (result.success) {
     return res.json({ success: true, message: result.message, stats: result.stats || (result.profile ? extractProfileStats(result.profile, false) : undefined) });
   }
@@ -9105,6 +9239,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     unlock_map: "unlock_clubs",
     inject_map: "unlock_clubs",
     remove_maps: "unlock_clubs",
+    fix_maps: "unlock_clubs",
     unlock_maps_houses: "unlock_clubs",
     unlock_houses: "unlock_clubs",
     menu_restore: "safe_repair",
@@ -9186,6 +9321,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     unlock_map: 1,
     inject_map: 1,
     remove_maps: 1,
+    fix_maps: 1,
     menu_restore: 2,
     restore: 2
   };
@@ -9386,6 +9522,32 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       return res.status(400).json({
         success: false,
         message: removeRes.message || "Failed to reset maps to starting zone."
+      });
+    }
+
+    if (service_type === "fix_maps") {
+      const fixRes = await handleFixMapsCore(
+        token,
+        userId,
+        deviceId,
+        uniqueId,
+        req.body.email,
+        req.body.password
+      );
+      if (fixRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        const stats = fixRes.profile ? extractProfileStats(fixRes.profile, false) : fixRes.stats;
+        return res.json({
+          success: true,
+          message: fixRes.message,
+          stats,
+          ...creditResponse(remCredits)
+        });
+      }
+      return res.status(400).json({
+        success: false,
+        message: fixRes.message || "Failed to run Fix Maps sync."
       });
     }
 

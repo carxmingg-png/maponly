@@ -190,10 +190,11 @@ function BatchForm({ userToken }: { userToken: string }) {
   const { toast } = useToast();
   const savedCredsQuery = useGetSavedCredentials();
   const [count, setCount] = useState("5");
-  const [password, setPassword] = useState("CARXMING");
+  const [password, setPassword] = useState(() => localStorage.getItem("carx_default_password") || "CARXMING");
 
   useEffect(() => {
-    if (savedCredsQuery.data?.credentials?.default_password) {
+    const localSaved = localStorage.getItem("carx_default_password");
+    if (!localSaved && savedCredsQuery.data?.credentials?.default_password) {
       setPassword(savedCredsQuery.data.credentials.default_password);
     }
   }, [savedCredsQuery.data]);
@@ -569,7 +570,7 @@ function BatchForm({ userToken }: { userToken: string }) {
 function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s: CarXSession) => void }) {
   const [mode, setMode] = useState<"login" | "register" | "restore" | "clone" | "delete" | "bulk">("login");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(() => localStorage.getItem("carx_default_password") || "");
   const [showPw, setShowPw] = useState(false);
 
   // Clone Account state (login Master source -> clone into Register OR Login Target)
@@ -600,7 +601,12 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
   const saveCredsMutation = useSaveCredentials();
 
   useEffect(() => {
-    if (savedCredsQuery.data?.credentials?.default_password && !password) {
+    const localSaved = localStorage.getItem("carx_default_password");
+    if (localSaved && !password) {
+      setPassword(localSaved);
+      return;
+    }
+    if (!localSaved && savedCredsQuery.data?.credentials?.default_password && !password) {
       setPassword(savedCredsQuery.data.credentials.default_password);
     }
   }, [savedCredsQuery.data]);
@@ -1864,7 +1870,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
-        if (["remove_maps", "tune_studio", "style_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
+        if (["fix_maps", "remove_maps", "tune_studio", "style_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
           toast({ title: "NRE Sync Complete!", description: d.message || "Operation synced cleanly." });
         }
         fetchProfile();
@@ -2037,6 +2043,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       data: {
         token: session.token,
         userId: session.carxId,
+        email: session.email,
+        password: session.password || localStorage.getItem("carx_default_password") || "CARXMING",
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
         service_type: service,
@@ -2131,6 +2139,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       data: {
         token: session.token,
         userId: session.carxId,
+        email: session.email,
+        password: session.password || localStorage.getItem("carx_default_password") || "CARXMING",
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
         service_type: "inject_custom_treasury",
@@ -2163,6 +2173,21 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         password: session.password || localStorage.getItem("carx_default_password") || "CARXMING",
         service_type: "remove_maps",
         startingMap: "suburb",
+        userToken
+      }
+    });
+  };
+
+  const handleFixMaps = () => {
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        email: session.email,
+        password: session.password || localStorage.getItem("carx_default_password") || "CARXMING",
+        service_type: "fix_maps",
         userToken
       }
     });
@@ -2379,6 +2404,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       data: {
         token: session.token,
         userId: session.carxId,
+        email: session.email,
+        password: session.password || localStorage.getItem("carx_default_password") || "CARXMING",
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
         service_type: "inject_extreme_treasury",
@@ -5168,6 +5195,27 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </button>
             </div>
 
+            {/* Fix Maps All-In-One: Combines every map fixer (All 6 zones, Mountain/Sunset DLCs, 52 Estates, 156 Slots, Shops & 20 Clubs) */}
+            <div className="p-3.5 rounded-2xl bg-emerald-950/35 border border-emerald-500/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-xs font-gaming font-bold text-emerald-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <span>🛠️</span> FIX MAPS (ALL-IN-ONE COMPLETE MAP FIXER)
+                </h4>
+                <p className="text-[11px] font-chakra text-emerald-300/85 mt-0.5">
+                  Runs every Fixed Maps feature together: all 6 zones, Mountain &amp; Sunset DLCs, 52 properties (156 repaired slots), styling/tuning/gas shops &amp; 20 clubs.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="button-fix-maps"
+                onClick={handleFixMaps}
+                disabled={anyPending}
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 hover:from-emerald-400 hover:to-cyan-300 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shrink-0 shadow-[0_0_18px_rgba(16,185,129,0.35)]"
+              >
+                {injectCustomPerk.isPending ? "FIXING MAPS..." : "🛠️ FIX MAPS (ALL IN ONE)"}
+              </button>
+            </div>
+
             {/* Map Remove: Reset unlocked zones back to Starting Map only (Suburb) */}
             <div className="p-3.5 rounded-2xl bg-red-950/30 border border-red-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -5189,8 +5237,14 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </button>
             </div>
 
-            {(results.mapsHouses || results.maps || results.remove_maps) && (
+            {(results.fix_maps || results.mapsHouses || results.maps || results.remove_maps) && (
               <div className="space-y-1">
+                {results.fix_maps && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.fix_maps.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.fix_maps.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>{results.fix_maps.msg}</span>
+                  </div>
+                )}
                 {results.mapsHouses && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.mapsHouses.ok ? "text-emerald-400" : "text-red-400"}`}>
                     {results.mapsHouses.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
