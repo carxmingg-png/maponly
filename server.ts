@@ -8205,8 +8205,12 @@ app.post(["/api/carx/profile", "/carx/profile"], authMiddleware, async (req, res
   }
 });
 
-// Account JSON Extractor (Supports Email/Password cloud login, Token, Compressed String, or Raw JSON)
+// Account JSON Extractor (Admin/Owner Only — Supports Email/Password cloud login, Token, Compressed String, or Raw JSON)
 app.post(["/api/carx/extract-account", "/carx/extract-account"], authMiddleware, async (req, res) => {
+  const role = (req as any).role;
+  if (role !== "owner" && role !== "admin") {
+    return res.status(403).json({ success: false, message: "Forbidden. Admin access required." });
+  }
   try {
     const {
       email,
@@ -8336,6 +8340,10 @@ app.post(["/api/carx/extract-account", "/carx/extract-account"], authMiddleware,
 });
 
 app.post(["/api/carx/compress-part", "/carx/compress-part"], authMiddleware, (req, res) => {
+  const role = (req as any).role;
+  if (role !== "owner" && role !== "admin") {
+    return res.status(403).json({ success: false, message: "Forbidden. Admin access required." });
+  }
   try {
     const { data } = req.body || {};
     if (data === undefined || data === null) {
