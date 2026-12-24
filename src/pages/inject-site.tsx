@@ -64,6 +64,7 @@ interface ProfileStats {
   current_car_name?: string;
   current_car_image?: string;
   streetPass: boolean;
+  ep?: number;
   premium: boolean;
   isVerified: boolean;
   isBanned?: boolean;
@@ -1516,6 +1517,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [cloneCopyStyling, setCloneCopyStyling] = useState<boolean>(true);
   const [cloneCopyTuning, setCloneCopyTuning] = useState<boolean>(false);
 
+  const [selectedEpTarget, setSelectedEpTarget] = useState<number>(500);
+  const [epResetCooldowns, setEpResetCooldowns] = useState<boolean>(true);
+
   // ── Sequential One-Car-at-a-Time Neon/Styling Cycle State ─────────────────
   const [carCycleJob, setCarCycleJob] = useState<{
     jobId: string;
@@ -1660,6 +1664,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             current_car_name: d.stats.current_car_name || "",
             current_car_image: d.stats.current_car_image || "",
             streetPass: !!d.stats.street_pass,
+            ep: d.stats.ep !== undefined ? d.stats.ep : 0,
             premium: true,
             isVerified: !!d.stats.isVerified,
             isBanned: isBannedAcc,
@@ -1898,6 +1903,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             gold: d.stats.gold !== undefined ? d.stats.gold : p.gold,
             level: d.stats.level !== undefined ? d.stats.level : p.level,
             exp: d.stats.exp !== undefined ? d.stats.exp : p.exp,
+            ep: d.stats.ep !== undefined ? d.stats.ep : p.ep,
             cars: d.stats.cars || d.stats.cars_count || p.cars,
             maps_count: d.stats.maps_count !== undefined ? d.stats.maps_count : p.maps_count,
             unlocked_maps: d.stats.unlocked_maps || p.unlocked_maps,
@@ -1912,7 +1918,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
-        if (["fix_maps", "remove_maps", "tune_studio", "style_studio", "stance_studio", "auto_park_garages", "clean_garage", "clone_car_build", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
+        if (["fix_maps", "remove_maps", "step_ep", "tune_studio", "style_studio", "stance_studio", "auto_park_garages", "clean_garage", "clone_car_build", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
           toast({ title: "NRE Sync Complete!", description: d.message || "Operation synced cleanly." });
         }
         fetchProfile();
@@ -2403,7 +2409,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   };
 
   const startCarCycleSync = async (
-    mode: "elite_neon" | "style_studio",
+    mode: "elite_neon" | "style_studio" | "ep_rounds",
     resultKey: string,
     studioOpts?: Record<string, any>
   ) => {
@@ -2434,9 +2440,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       completed: 0,
       succeeded: 0,
       failed: 0,
-      phase: "Step 1/3: Building & syncing Master Car #1...",
+      phase: mode === "ep_rounds" ? "Step 1: Reading current EP & starting +500 EP round..." : "Step 1/3: Building & syncing Master Car #1...",
       currentCarLabel: "",
-      logs: [`🚀 Starting Master Car #1 -> Copy All -> Fast Restore Sync (${mode})...`],
+      logs: [mode === "ep_rounds" ? `🎫 Starting 500-EP Round Cycle up to ${Number(studioOpts?.targetEp || 4000).toLocaleString()} EP...` : `🚀 Starting Master Car #1 -> Copy All -> Fast Restore Sync (${mode})...`],
     });
 
     try {
@@ -2567,6 +2573,30 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         userToken
       }
     });
+  };
+
+  const handleStepEpSingle = (epMode: "add_round" | "set_step", targetEpVal?: number) => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "step_ep",
+        epMode,
+        targetEp: targetEpVal ?? selectedEpTarget,
+        resetCooldowns: epResetCooldowns,
+        userToken
+      }
+    });
+  };
+
+  const handleStartEpRoundCycle = () => {
+    const capped = Math.min(4000, Math.max(500, Math.round(selectedEpTarget / 500) * 500));
+    startCarCycleSync("ep_rounds", "step_ep", { targetEp: capped, resetCooldowns: epResetCooldowns });
   };
 
   const handleInjectExtremeTreasury = () => {
@@ -3442,7 +3472,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         )}
 
         {/* Live Profile Stats Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
           <StatBadge
             label="Cash (Silver)"
             value={profile ? `$${profile.silver.toLocaleString()}` : "Loading..."}
@@ -3460,6 +3490,12 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             value={profile ? `Lv ${profile.level} · ${profile.xp.toLocaleString()} XP` : "Loading..."}
             icon="⚡"
             accent="border-blue-500/40 bg-blue-950/20"
+          />
+          <StatBadge
+            label="Event Points (EP)"
+            value={profile ? `${(profile.ep ?? 0).toLocaleString()} / 4,000 EP` : "Loading..."}
+            icon="🎫"
+            accent="border-pink-500/40 bg-pink-950/20"
           />
           <StatBadge
             label="Garage Cars"
@@ -3629,7 +3665,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-xs font-gaming font-black text-white uppercase tracking-wider">
-                    CAR-BY-CAR NEON SYNC ({carCycleJob.completed}/{carCycleJob.total || "?"} CARS)
+                    {carCycleJob.mode === "ep_rounds"
+                      ? `STEP EP ROUND SYNC (${carCycleJob.completed}/${carCycleJob.total || "?"} ROUNDS)`
+                      : `CAR-BY-CAR NEON SYNC (${carCycleJob.completed}/${carCycleJob.total || "?"} CARS)`}
                   </h4>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold">
                     {carCycleJob.progress}%
@@ -6308,6 +6346,119 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.streetPass.ok ? "text-emerald-400" : "text-red-400"}`}>
                     {results.streetPass.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
                     {results.streetPass.msg}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Card 14: Step EP & Race Round Sync (500 - 4,000 Max EP) */}
+            <div className="cyber-card cyber-card-glow-pink rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-pink-500/40">
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-pink-500/10 border border-pink-500/30 flex items-center justify-center text-sm">
+                      🏁
+                    </div>
+                    <div>
+                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">STEP EP &amp; RACE ROUND SYNC</h3>
+                      <p className="text-[10px] font-chakra text-pink-300/80">500 EP / Round · Max 4,000 EP (8 Rounds)</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={fetchProfile}
+                    disabled={loadingProfile}
+                    className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 border border-pink-500/40 font-bold uppercase cursor-pointer"
+                  >
+                    {loadingProfile ? "SYNCING..." : "🔄 REFRESH EP"}
+                  </button>
+                </div>
+
+                {/* Live Current EP Meter */}
+                <div className="p-3 rounded-xl bg-zinc-900/80 border border-pink-500/30 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="text-zinc-400">CURRENT EP:</span>
+                    <span className="text-pink-300 font-black">
+                      {(profile?.ep ?? 0).toLocaleString()} / 4,000 EP{" "}
+                      <span className="text-zinc-500">(Round {Math.min(8, Math.floor((profile?.ep ?? 0) / 500))}/8)</span>
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-black border border-zinc-800 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-cyan-400 transition-all duration-300"
+                      style={{ width: `${Math.min(100, Math.round(((profile?.ep ?? 0) / 4000) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 500 - 4000 Step Selector */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 uppercase">
+                    <span>Select Target EP (500–4,000 Max)</span>
+                    <span className="text-pink-300 font-bold">{selectedEpTarget.toLocaleString()} EP ({Math.round(selectedEpTarget / 500)} Rounds)</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[500, 1000, 1500, 2000, 2500, 3000, 3500, 4000].map((epStep) => (
+                      <button
+                        key={epStep}
+                        type="button"
+                        onClick={() => setSelectedEpTarget(epStep)}
+                        className={`py-1.5 rounded-xl font-mono text-[11px] font-bold transition-all border cursor-pointer ${
+                          selectedEpTarget === epStep
+                            ? "bg-pink-600 border-pink-400 text-white shadow-[0_0_12px_rgba(236,72,153,0.4)]"
+                            : "bg-zinc-900/70 border-zinc-800 text-zinc-400 hover:text-white hover:border-pink-500/40"
+                        }`}
+                      >
+                        {epStep}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-[11px] font-chakra text-zinc-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={epResetCooldowns}
+                    onChange={(e) => setEpResetCooldowns(e.target.checked)}
+                    className="accent-pink-500 w-3.5 h-3.5 cursor-pointer"
+                  />
+                  <span>Also reset race cooldown timers (`races_ts` / `event_ts`) on sync</span>
+                </label>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-zinc-800/80">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleStepEpSingle("add_round")}
+                    disabled={anyPending || (profile?.ep ?? 0) >= 4000}
+                    className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white font-gaming font-bold text-[11px] uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                  >
+                    {(profile?.ep ?? 0) >= 4000 ? "✅ MAX 4,000 EP REACHED" : "+500 EP (1 ROUND & SYNC)"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepEpSingle("set_step", selectedEpTarget)}
+                    disabled={anyPending}
+                    className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-pink-500/50 text-pink-300 font-gaming font-bold text-[11px] uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
+                  >
+                    SET {selectedEpTarget.toLocaleString()} EP &amp; SYNC
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleStartEpRoundCycle}
+                  disabled={anyPending || (profile?.ep ?? 0) >= selectedEpTarget}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-rose-500 hover:from-fuchsia-500 hover:to-rose-400 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(236,72,153,0.25)]"
+                >
+                  {carCycleJob?.status === "running" && carCycleJob.mode === "ep_rounds" ? (
+                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> CYCLING ROUND {carCycleJob.completed}/{carCycleJob.total || "?"}...</span>
+                  ) : `🏁 CYCLE 500 -> ${selectedEpTarget.toLocaleString()} EP (COMPLETE EACH ROUND & SYNC)`}
+                </button>
+                {results.step_ep && (
+                  <div className={`flex items-center gap-1.5 text-xs font-mono ${results.step_ep.ok ? "text-emerald-400" : "text-red-400"}`}>
+                    {results.step_ep.ok ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
+                    {results.step_ep.msg}
                   </div>
                 )}
               </div>

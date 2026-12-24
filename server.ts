@@ -5282,6 +5282,73 @@ export function maxStreetPassPointsFromBot(profile: any, points = 1000000): any 
   return profile;
 }
 
+export const MAX_STEP_EP = 4000;
+export const EP_ROUND_STEP = 500;
+
+export function extractProfileEP(profile: any): number {
+  if (!profile || typeof profile !== "object") return 0;
+  const res = profile.resources || profile.profile?.resources || profile.data?.resources || {};
+  const candidates = [
+    profile.battle_pass_resource_amount,
+    res?.event_points?.amount,
+    res?.battle_pass_points?.amount,
+    res?.battle_pass_resource?.amount,
+    res?.street_pass?.amount,
+    res?.ep?.amount,
+    res?.bp?.amount,
+  ];
+  for (const v of candidates) {
+    if (v !== undefined && v !== null) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+    }
+  }
+  return 0;
+}
+
+/** Sets Battle Pass / Event EP in clean 500-point increments up to 4,000 max and optionally resets race/event cooldown timers. */
+export function injectStepEpAndResetRaces(
+  profile: any,
+  opts: { mode?: "add_round" | "set_step"; targetEp?: number; resetCooldowns?: boolean }
+): { profile: any; prevEp: number; newEp: number; roundIndex: number } {
+  const prevEp = extractProfileEP(profile);
+  let target = opts.mode === "add_round"
+    ? Math.min(MAX_STEP_EP, Math.max(EP_ROUND_STEP, Math.floor(prevEp / EP_ROUND_STEP) * EP_ROUND_STEP + EP_ROUND_STEP))
+    : Number(opts.targetEp ?? prevEp);
+  if (!Number.isFinite(target)) target = EP_ROUND_STEP;
+  target = Math.min(MAX_STEP_EP, Math.max(0, Math.round(target / EP_ROUND_STEP) * EP_ROUND_STEP));
+
+  profile.resources = profile.resources || {};
+  for (const k of ["street_pass", "battle_pass_points", "battle_pass_resource", "event_points", "ep", "bp"]) {
+    profile.resources[k] = { amount: target };
+  }
+  profile.battle_pass_resource_amount = target;
+  profile.is_pass_owned = true;
+  profile.has_premium = true;
+  profile.is_premium_active = true;
+  if (!profile.postprogression_counter) profile.postprogression_counter = {};
+  if (!profile.battle_pass_event_rewards) profile.battle_pass_event_rewards = { keys: [] };
+
+  if (opts.resetCooldowns !== false) {
+    profile.races_ts = { keys: [], values: [] };
+    profile.event_ts = {};
+    if (profile.race_generators && typeof profile.race_generators === "object") {
+      for (const gen of Object.values(profile.race_generators) as any[]) {
+        if (gen && typeof gen === "object" && gen.timer !== undefined) {
+          gen.timer = 0;
+        }
+      }
+    }
+  }
+
+  return {
+    profile,
+    prevEp,
+    newEp: target,
+    roundIndex: Math.min(8, Math.floor(target / EP_ROUND_STEP)),
+  };
+}
+
 
 function intParse(val: string): number {
   const p = parseInt(val, 10);
@@ -5583,6 +5650,7 @@ export function extractProfileStats(profile: any, debug = false) {
     current_car_name: resolveCarDisplayMeta(currentCarDesc).name,
     current_car_image: resolveCarDisplayMeta(currentCarDesc).image,
     street_pass: hasStreetPass,
+    ep: extractProfileEP(profile),
     avatars_count: avatarsCount,
     frames_count: framesCount,
     banners_count: bannersCount,
@@ -10498,6 +10566,57 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       });
     }
 
+    if (service_type === "step_ep") {
+      const epMode = req.body.epMode === "add_round" ? "add_round" : "set_step";
+      const resetCooldowns = req.body.resetCooldowns !== false;
+      const requestedEp = req.body.targetEp !== undefined ? Number(req.body.targetEp) : EP_ROUND_STEP;
+      if (epMode === "set_step" && (!Number.isFinite(requestedEp) || requestedEp < 0 || requestedEp > MAX_STEP_EP)) {
+        return res.status(400).json({ success: false, message: `EP target must be between 0 and ${MAX_STEP_EP} in steps of 500.` });
+      }
+      // Also ping ep receipt cleanly before profile sync
+      const epObj = JSON.parse(STREETPASS_BODY.replace(/com\.carxtech\.sr\.bank\.event\.bp/g, "com.carxtech.sr.bank.event.ep_big"));
+      await CarXClient.verifyStreetPass(token, epObj, deviceId, uniqueId).catch(() => false);
+
+      let resultMeta = { prevEp: 0, newEp: 0, roundIndex: 0 };
+      const epRes = await CarXClient.runNexusV76Sync(
+        {
+          token,
+          userId,
+          deviceId,
+          uniqueId,
+          email: req.body.email,
+          password: req.body.password,
+          allowFreshInit: true,
+          cleanOverwriteNoBlueprint: true,
+          label: `STEP_EP:${epMode}:${requestedEp}`
+        },
+        (profile) => {
+          const out = injectStepEpAndResetRaces(profile, {
+            mode: epMode,
+            targetEp: requestedEp,
+            resetCooldowns
+          });
+          resultMeta = { prevEp: out.prevEp, newEp: out.newEp, roundIndex: out.roundIndex };
+          return {
+            profile: out.profile,
+            message: `🎫 Synced EP: ${out.newEp.toLocaleString()} / 4,000 EP (Round ${out.roundIndex}/8)${resetCooldowns ? " · Race timers reset" : ""}!`
+          };
+        }
+      );
+      if (epRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({
+          success: true,
+          message: epRes.message,
+          ep: resultMeta.newEp,
+          stats: epRes.stats,
+          ...creditResponse(remCredits)
+        });
+      }
+      return res.status(400).json({ success: false, message: epRes.message || "Failed to sync Step EP." });
+    }
+
     const isStreetPassService = [
       "battlepass",
       "custom_ep",
@@ -12029,7 +12148,7 @@ app.post(["/api/carx/bulk-cancel/:jobId", "/carx/bulk-cancel/:jobId"], authMiddl
   res.json({ success: true, message: "Cancellation request received." });
 });
 
-// ── Sequential One-Car-at-a-Time Neon/Styling Cycle ──
+// ── Sequential One-Car-at-a-Time Neon/Styling Cycle & Sequential 500-EP Round Sync ──
 app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware, async (req, res) => {
   const { token, userId, deviceId, uniqueId, email, password, mode = "elite_neon", studioOpts = {} } = req.body || {};
   if (!token) {
@@ -12037,17 +12156,18 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
   }
 
   const jobId = "cycle_" + crypto.randomBytes(6).toString("hex");
+  const isEpMode = mode === "ep_rounds";
   const job: typeof carSyncJobs[string] = {
     status: "running",
     mode: String(mode),
     progress: 5,
-    total: 0,
+    total: isEpMode ? Math.min(8, Math.max(1, Math.round(Math.min(MAX_STEP_EP, Number(studioOpts?.targetEp || MAX_STEP_EP)) / EP_ROUND_STEP))) : 0,
     completed: 0,
     succeeded: 0,
     failed: 0,
-    phase: "Step 1/3: Building & syncing Master Car #1...",
+    phase: isEpMode ? "Reading current EP & starting Round 1 (+500 EP)..." : "Step 1/3: Building & syncing Master Car #1...",
     currentCarLabel: "",
-    logs: [`🚀 [RESTORE NEON SYNC] Step 1/3: Forging Master Car #1 (${mode})...`],
+    logs: [isEpMode ? "🎫 [EP ROUND CYCLE] Reading current EP & cycling +500 EP rounds up to target..." : `🚀 [RESTORE NEON SYNC] Step 1/3: Forging Master Car #1 (${mode})...`],
   };
   carSyncJobs[jobId] = job;
 
@@ -12063,6 +12183,108 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
     let carList: Array<{ carId: string; descId: string }> = [];
 
     try {
+      if (isEpMode) {
+        const capEp = Math.min(MAX_STEP_EP, Math.max(EP_ROUND_STEP, Math.round(Number(studioOpts?.targetEp || MAX_STEP_EP) / EP_ROUND_STEP) * EP_ROUND_STEP));
+        const resetCd = studioOpts?.resetCooldowns !== false;
+        const epObj = JSON.parse(STREETPASS_BODY.replace(/com\.carxtech\.sr\.bank\.event\.bp/g, "com.carxtech.sr.bank.event.ep_big"));
+
+        // First scan current EP cleanly
+        const dlRes = await CarXClient.getProfile(activeToken, userId, activeDevId, activeUniqId);
+        if (dlRes.isBanned) {
+          job.status = "failed";
+          job.error = "ACCOUNT BANNED (HTTP 403 / status 703)";
+          job.phase = "Stopped (Account Banned)";
+          return;
+        }
+        let curEp = dlRes.profile ? extractProfileEP(dlRes.profile) : 0;
+        const startAligned = Math.min(capEp, Math.floor(curEp / EP_ROUND_STEP) * EP_ROUND_STEP);
+        const steps: number[] = [];
+        for (let val = startAligned + EP_ROUND_STEP; val <= capEp; val += EP_ROUND_STEP) {
+          steps.push(val);
+        }
+        if (steps.length === 0) {
+          job.status = "completed";
+          job.total = Math.min(8, Math.floor(capEp / EP_ROUND_STEP));
+          job.completed = job.total;
+          job.succeeded = job.total;
+          job.progress = 100;
+          job.phase = `Already at ${curEp.toLocaleString()} / 4,000 EP!`;
+          job.logs.push(`✅ EP already at target (${curEp.toLocaleString()} / ${capEp.toLocaleString()} EP).`);
+          return;
+        }
+
+        job.total = steps.length;
+        job.logs.push(`📊 Current EP: ${curEp.toLocaleString()} -> Queued ${steps.length} round(s) (+500 EP each up to ${capEp.toLocaleString()} EP)`);
+
+        for (let idx = 0; idx < steps.length; idx++) {
+          if (job.status === "cancelled") {
+            job.phase = `Stopped cleanly (${curEp.toLocaleString()} EP saved)`;
+            job.logs.push(`⏹ Stopped cleanly at ${curEp.toLocaleString()} EP.`);
+            return;
+          }
+          const nextEp = steps[idx];
+          const roundNum = Math.floor(nextEp / EP_ROUND_STEP);
+          job.currentCarLabel = `Round ${roundNum}/8 (${nextEp.toLocaleString()} EP)`;
+          job.phase = `Round ${idx + 1}/${steps.length}: Syncing ${nextEp.toLocaleString()} / 4,000 EP...`;
+          job.logs.push(`🏁 [Round ${idx + 1}/${steps.length}] Completing +500 EP -> ${nextEp.toLocaleString()} EP & syncing...`);
+
+          await CarXClient.verifyStreetPass(activeToken, epObj, activeDevId, activeUniqId).catch(() => false);
+          const syncStep = await CarXClient.runNexusV76Sync(
+            {
+              token: activeToken,
+              userId,
+              deviceId: activeDevId,
+              uniqueId: activeUniqId,
+              email,
+              password,
+              allowFreshInit: true,
+              cleanOverwriteNoBlueprint: true,
+              label: `EP_ROUND_${nextEp}`
+            },
+            (profile) => {
+              const out = injectStepEpAndResetRaces(profile, {
+                mode: "set_step",
+                targetEp: nextEp,
+                resetCooldowns: resetCd
+              });
+              return { profile: out.profile, message: `Round ${roundNum}/8 synced (${out.newEp} EP)` };
+            }
+          );
+
+          if (syncStep.token) activeToken = syncStep.token;
+          job.completed = idx + 1;
+          job.progress = Math.min(99, Math.round(((idx + 1) / steps.length) * 100));
+
+          if (syncStep.success) {
+            curEp = nextEp;
+            job.succeeded++;
+            if (syncStep.stats) job.stats = syncStep.stats;
+            job.logs.push(`✅ [Round ${idx + 1}/${steps.length}] Synced ${nextEp.toLocaleString()} / 4,000 EP -> moving to next round...`);
+          } else {
+            job.failed++;
+            const errMsg = syncStep.message || "Sync failed";
+            job.logs.push(`❌ [Round ${idx + 1}/${steps.length}] Failed: ${errMsg}`);
+            if (errMsg.includes("BANNED")) {
+              job.status = "failed";
+              job.error = errMsg;
+              job.phase = "Stopped (Account Banned)";
+              return;
+            }
+          }
+          if (job.status === "cancelled") {
+            job.phase = `Stopped cleanly (${curEp.toLocaleString()} EP saved)`;
+            job.logs.push(`⏹ Stopped cleanly at ${curEp.toLocaleString()} EP.`);
+            return;
+          }
+        }
+
+        job.status = "completed";
+        job.progress = 100;
+        job.phase = `Done! EP synced to ${curEp.toLocaleString()} / 4,000 EP!`;
+        job.logs.push(`🏁 All rounds complete! Current EP: ${curEp.toLocaleString()} / 4,000 EP.`);
+        return;
+      }
+
       // STEP 1: Sync Master Car #1 + account unlocks cleanly via Nexus v76 sync
       const firstRes = await CarXClient.runNexusV76Sync(
         {
