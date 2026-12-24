@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   useLoginCarX,
@@ -1516,6 +1516,33 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [cloneCopyStyling, setCloneCopyStyling] = useState<boolean>(true);
   const [cloneCopyTuning, setCloneCopyTuning] = useState<boolean>(false);
 
+  // ── Sequential One-Car-at-a-Time Neon/Styling Cycle State ─────────────────
+  const [carCycleJob, setCarCycleJob] = useState<{
+    jobId: string;
+    mode: string;
+    resultKey: string;
+    status: "running" | "completed" | "cancelled" | "failed";
+    progress: number;
+    total: number;
+    completed: number;
+    succeeded: number;
+    failed: number;
+    phase: string;
+    currentCarLabel: string;
+    logs: string[];
+    error?: string;
+  } | null>(null);
+  const carCycleTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (carCycleTimerRef.current) {
+        clearInterval(carCycleTimerRef.current);
+        carCycleTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const [fleetModalOpen, setFleetModalOpen] = useState(false);
   const [fleetSearch, setFleetSearch] = useState("");
 
@@ -2104,7 +2131,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const anyPending =
     injectCurrency.isPending || unlockMaps.isPending || unlockClubs.isPending || unlockMapsHouses.isPending ||
-    injectCars.isPending || injectCustomCars.isPending || injectCustomPerk.isPending || unlockStreetPass.isPending || unlockProfileStyle.isPending || injectAll.isPending || safeRepair.isPending || checkBan.isPending;
+    injectCars.isPending || injectCustomCars.isPending || injectCustomPerk.isPending || unlockStreetPass.isPending || unlockProfileStyle.isPending || injectAll.isPending || safeRepair.isPending || checkBan.isPending || carCycleJob?.status === "running";
 
   const customCarsQuery = useGetCustomCars({ query: { queryKey: getGetCustomCarsQueryKey(), enabled: true } });
   const totalCustomCars = customCarsQuery.data?.total || 117;
@@ -2375,17 +2402,145 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     });
   };
 
-  const handleInjectEliteNeon = () => {
-    injectCustomPerk.mutate({
-      data: {
-        token: session.token,
-        userId: session.carxId,
-        deviceId: session.deviceId,
-        uniqueId: session.uniqueId,
-        service_type: "inject_elite_neon",
-        userToken
-      }
+  const startCarCycleSync = async (
+    mode: "elite_neon" | "style_studio",
+    resultKey: string,
+    studioOpts?: Record<string, any>
+  ) => {
+    if (carCycleJob?.status === "running") {
+      toast({ title: "Cycle Already Running", description: "Wait for or stop the active car-by-car cycle first.", variant: "destructive" });
+      return;
+    }
+    if (carCycleTimerRef.current) {
+      clearInterval(carCycleTimerRef.current);
+      carCycleTimerRef.current = null;
+    }
+
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    const devTok = (() => { try { return localStorage.getItem("carx_device_token") || ""; } catch { return ""; } })();
+    const reqHeaders: Record<string, string> = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${userToken}`,
+      ...(devTok ? { "x-device-token": devTok } : {}),
+    };
+
+    setCarCycleJob({
+      jobId: "starting",
+      mode,
+      resultKey,
+      status: "running",
+      progress: 2,
+      total: 0,
+      completed: 0,
+      succeeded: 0,
+      failed: 0,
+      phase: "Starting sequential car-by-car neon cycle...",
+      currentCarLabel: "",
+      logs: [`🚀 Starting ${mode} one-car-at-a-time sync...`],
     });
+
+    try {
+      const startRes = await fetch("/api/carx/car-cycle-start", {
+        method: "POST",
+        headers: reqHeaders,
+        body: JSON.stringify({
+          token: session.token,
+          userId: session.carxId,
+          email: session.email,
+          password: pw,
+          deviceId: session.deviceId,
+          uniqueId: session.uniqueId,
+          userToken,
+          mode,
+          studioOpts: studioOpts || {},
+        }),
+      });
+      const startData = await startRes.json().catch(() => ({}));
+      if (!startRes.ok || !startData.jobId) {
+        const msg = startData.message || `Failed to start car cycle (HTTP ${startRes.status})`;
+        setCarCycleJob(prev => prev ? { ...prev, status: "failed", phase: "Failed to start", error: msg, logs: [...prev.logs, `❌ ${msg}`] } : null);
+        setResults(r => ({ ...r, [resultKey]: { ok: false, msg } }));
+        toast({ title: "Cycle Failed", description: msg, variant: "destructive" });
+        return;
+      }
+
+      const jobId = startData.jobId as string;
+      const pollCycle = async () => {
+        try {
+          const stRes = await fetch(`/api/carx/car-cycle-status/${jobId}`, {
+            headers: reqHeaders,
+          });
+          const stData = await stRes.json().catch(() => ({}));
+          if (!stData.success || !stData.job) return;
+          const j = stData.job;
+          setCarCycleJob({
+            jobId,
+            mode: j.mode,
+            resultKey,
+            status: j.status,
+            progress: typeof j.progress === "number" ? j.progress : 0,
+            total: j.total || 0,
+            completed: j.completed || 0,
+            succeeded: j.succeeded || 0,
+            failed: j.failed || 0,
+            phase: j.phase || "",
+            currentCarLabel: j.currentCarLabel || "",
+            logs: Array.isArray(j.logs) ? j.logs : [],
+            error: j.error,
+          });
+
+          if (j.status === "completed" || j.status === "cancelled" || j.status === "failed") {
+            if (carCycleTimerRef.current) {
+              clearInterval(carCycleTimerRef.current);
+              carCycleTimerRef.current = null;
+            }
+            const ok = j.status === "completed" && (j.failed === 0 || j.succeeded > 0);
+            const summaryMsg = j.status === "completed"
+              ? `✅ Synced ${j.succeeded}/${j.total} car(s) one-by-one${j.failed ? ` (${j.failed} skipped)` : ""}!`
+              : j.status === "cancelled"
+              ? `⏹ Stopped cleanly (${j.succeeded}/${j.total} completed cars saved).`
+              : `❌ ${j.error || "Car cycle failed"}`;
+            setResults(r => ({ ...r, [resultKey]: { ok, msg: summaryMsg } }));
+            toast({
+              title: j.status === "completed" ? "Neon Cycle Complete!" : j.status === "cancelled" ? "Cycle Stopped" : "Cycle Failed",
+              description: summaryMsg,
+              variant: j.status === "failed" ? "destructive" : "default",
+            });
+            fetchProfile();
+          }
+        } catch {
+          // ignore transient poll error
+        }
+      };
+
+      await pollCycle();
+      carCycleTimerRef.current = setInterval(pollCycle, 1200);
+    } catch (err: any) {
+      const msg = err?.message || "Network error starting car cycle";
+      setCarCycleJob(prev => prev ? { ...prev, status: "failed", error: msg, logs: [...prev.logs, `❌ ${msg}`] } : null);
+      setResults(r => ({ ...r, [resultKey]: { ok: false, msg } }));
+      toast({ title: "Cycle Failed", description: msg, variant: "destructive" });
+    }
+  };
+
+  const cancelCarCycleSync = async () => {
+    if (!carCycleJob || carCycleJob.status !== "running" || carCycleJob.jobId === "starting") return;
+    const devTok = (() => { try { return localStorage.getItem("carx_device_token") || ""; } catch { return ""; } })();
+    try {
+      await fetch(`/api/carx/car-cycle-cancel/${carCycleJob.jobId}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${userToken}`,
+          ...(devTok ? { "x-device-token": devTok } : {}),
+        },
+      });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleInjectEliteNeon = () => {
+    startCarCycleSync("elite_neon", "inject_elite_neon");
   };
 
   const handleInjectElitePack = () => {
@@ -2626,6 +2781,40 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const handleApplyStyleStudio = () => {
     const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    const studioPayload = {
+      targetCarId: tuneTargetCarId,
+      neonEnabled: styleNeonEnabled,
+      animatedNeonId: styleAnimatedNeonId,
+      neonMain: styleNeonMain,
+      neonSecondary: styleNeonSecondary,
+      smokeColor: styleSmokeColor,
+      headlightColor: styleHeadlightColor,
+      tailColor: styleTailColor,
+      windowTint: styleWindowTint,
+      applyBodyPaint: styleApplyBodyPaint,
+      bodyColor: styleBodyColor,
+      bodyMaterial: styleBodyMaterial,
+      applyRimPaint: styleApplyRimPaint,
+      rimId: styleRimId || undefined,
+      tireSidewallId: styleTireSidewallId || undefined,
+      shifterId: styleShifterId || undefined,
+      steeringWheelId: styleSteeringId || undefined,
+      rimColor: styleRimColor,
+      spokesColor: styleSpokesColor,
+      rimMaterial: styleRimMaterial,
+      caliperColor: styleCaliperColor,
+      rotorId: styleRotorId || undefined,
+      backfireId: styleBackfireId || undefined,
+      nitroId: styleNitroId || undefined,
+      plateId: stylePlateId || undefined,
+      cloneLiveryFromExtreme: styleCloneLivery,
+    };
+
+    if (tuneTargetCarId === "__ALL__") {
+      startCarCycleSync("style_studio", "style_studio", studioPayload);
+      return;
+    }
+
     injectCustomPerk.mutate({
       data: {
         token: session.token,
@@ -2635,32 +2824,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
         service_type: "style_studio",
-        targetCarId: tuneTargetCarId,
-        neonEnabled: styleNeonEnabled,
-        animatedNeonId: styleAnimatedNeonId,
-        neonMain: styleNeonMain,
-        neonSecondary: styleNeonSecondary,
-        smokeColor: styleSmokeColor,
-        headlightColor: styleHeadlightColor,
-        tailColor: styleTailColor,
-        windowTint: styleWindowTint,
-        applyBodyPaint: styleApplyBodyPaint,
-        bodyColor: styleBodyColor,
-        bodyMaterial: styleBodyMaterial,
-        applyRimPaint: styleApplyRimPaint,
-        rimId: styleRimId || undefined,
-        tireSidewallId: styleTireSidewallId || undefined,
-        shifterId: styleShifterId || undefined,
-        steeringWheelId: styleSteeringId || undefined,
-        rimColor: styleRimColor,
-        spokesColor: styleSpokesColor,
-        rimMaterial: styleRimMaterial,
-        caliperColor: styleCaliperColor,
-        rotorId: styleRotorId || undefined,
-        backfireId: styleBackfireId || undefined,
-        nitroId: styleNitroId || undefined,
-        plateId: stylePlateId || undefined,
-        cloneLiveryFromExtreme: styleCloneLivery,
+        ...studioPayload,
         userToken
       }
     });
@@ -3443,6 +3607,84 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           </button>
         </div>
       </div>
+
+      {/* ── SEQUENTIAL ONE-CAR-AT-A-TIME NEON CYCLE MONITOR ── */}
+      {carCycleJob && (
+        <div className={`cyber-card rounded-3xl p-4 sm:p-5 space-y-3 border-2 ${
+          carCycleJob.status === "running"
+            ? "border-cyan-500/60 bg-gradient-to-br from-cyan-950/40 via-zinc-950 to-fuchsia-950/30 shadow-[0_0_28px_rgba(6,182,212,0.28)]"
+            : carCycleJob.status === "completed"
+            ? "border-emerald-500/50 bg-emerald-950/20"
+            : "border-amber-500/50 bg-zinc-950/80"
+        }`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {carCycleJob.status === "running" ? (
+                <RefreshCw className="w-4 h-4 text-cyan-400 animate-spin shrink-0" />
+              ) : carCycleJob.status === "completed" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="text-xs font-gaming font-black text-white uppercase tracking-wider">
+                    CAR-BY-CAR NEON SYNC ({carCycleJob.completed}/{carCycleJob.total || "?"} CARS)
+                  </h4>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold">
+                    {carCycleJob.progress}%
+                  </span>
+                </div>
+                <p className="text-[11px] font-chakra text-zinc-300 truncate">{carCycleJob.phase}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-mono text-emerald-400 font-bold">OK: {carCycleJob.succeeded}</span>
+              {carCycleJob.failed > 0 && (
+                <span className="text-[10px] font-mono text-red-400 font-bold">ERR: {carCycleJob.failed}</span>
+              )}
+              {carCycleJob.status === "running" ? (
+                <button
+                  type="button"
+                  onClick={cancelCarCycleSync}
+                  className="px-3 py-1 rounded-xl bg-red-600/25 hover:bg-red-600/40 border border-red-500/50 text-red-300 font-gaming font-bold text-[10px] uppercase cursor-pointer"
+                >
+                  Stop Cycle
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCarCycleJob(null)}
+                  className="px-3 py-1 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300 font-gaming font-bold text-[10px] uppercase cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="w-full h-2.5 rounded-full bg-zinc-900 border border-zinc-800 overflow-hidden">
+            <div
+              className={`h-full transition-all duration-300 ${
+                carCycleJob.status === "completed"
+                  ? "bg-gradient-to-r from-emerald-500 to-teal-400"
+                  : carCycleJob.status === "failed"
+                  ? "bg-gradient-to-r from-red-500 to-amber-500"
+                  : "bg-gradient-to-r from-cyan-500 via-sky-400 to-fuchsia-500"
+              }`}
+              style={{ width: `${Math.max(2, Math.min(100, carCycleJob.progress))}%` }}
+            />
+          </div>
+
+          {carCycleJob.logs.length > 0 && (
+            <div className="p-2.5 rounded-xl bg-black/50 border border-zinc-800/90 max-h-28 overflow-y-auto space-y-0.5 font-mono text-[10px] text-zinc-300">
+              {carCycleJob.logs.slice(-6).map((line, i) => (
+                <div key={i} className="truncate">{line}</div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── NORMAL TIER SECTION ── */}
       {activeTier === "normal" && (
@@ -5458,9 +5700,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   disabled={anyPending}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 via-teal-600 to-cyan-500 hover:from-cyan-500 hover:to-teal-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(6,182,212,0.25)]"
                 >
-                  {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> ADDING ALL PARTS TO EVERY CAR...</span>
-                  ) : "⚡ ADD ALL NEONS & PARTS TO EVERY CAR"}
+                  {injectCustomPerk.isPending || (carCycleJob?.status === "running" && carCycleJob.mode === "elite_neon") ? (
+                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> CYCLING {carCycleJob?.completed || 0}/{carCycleJob?.total || "?"} CARS...</span>
+                  ) : "⚡ ADD ALL NEONS & PARTS (1-BY-1 CAR CYCLE)"}
                 </button>
                 {results.inject_elite_neon && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_elite_neon.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -7408,9 +7650,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 onClick={handleApplyStyleStudio}
                 className="px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-cyan-500 hover:from-fuchsia-500 hover:to-cyan-400 text-white font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_24px_rgba(217,70,239,0.45)] shrink-0"
               >
-                {injectCustomPerk.isPending ? (
-                  <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> SYNCING SHOWCAR STYLE...</span>
-                ) : "✨ APPLY NEONS, PAINT & VISUAL STYLING"}
+                {injectCustomPerk.isPending || (carCycleJob?.status === "running" && carCycleJob.mode === "style_studio") ? (
+                  <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> {carCycleJob?.status === "running" ? `CYCLING CAR ${carCycleJob.completed}/${carCycleJob.total || "?"}...` : "SYNCING SHOWCAR STYLE..."}</span>
+                ) : tuneTargetCarId === "__ALL__" ? "✨ APPLY TO ALL CARS (1-BY-1 CYCLE)" : "✨ APPLY NEONS, PAINT & VISUAL STYLING"}
               </button>
             </div>
             {results.style_studio && (

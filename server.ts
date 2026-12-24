@@ -622,6 +622,22 @@ const bulkJobs: Record<string, {
   results: Array<{ email: string; status: string; message?: string; password?: string; user_id?: string }>;
 }> = {};
 
+// In-memory Sequential One-Car-at-a-Time Neon/Styling Cycle tracker
+const carSyncJobs: Record<string, {
+  status: "running" | "completed" | "cancelled" | "failed";
+  mode: string;
+  progress: number;
+  total: number;
+  completed: number;
+  succeeded: number;
+  failed: number;
+  phase: string;
+  currentCarLabel: string;
+  logs: string[];
+  stats?: any;
+  error?: string;
+}> = {};
+
 import { EMBEDDED_PROFILE_TEMPLATE } from "./profile_template";
 
 // Decode and decompress EMBEDDED_PROFILE_TEMPLATE at startup
@@ -2906,37 +2922,112 @@ export function injectExtremeCollectables(profile: any): any {
   return profile;
 }
 
+export const ELITE_NEON_PALETTES = [
+  { main: "#00F0FFFF", secondary: "#A855F7FF", smoke: "#00F0FFFF", headlight: "#00F0FFFF" },
+  { main: "#A3FF12FF", secondary: "#00FF66FF", smoke: "#A3FF12FF", headlight: "#A3FF12FF" },
+  { main: "#FF007FFF", secondary: "#FFD700FF", smoke: "#FF007FFF", headlight: "#FF007FFF" },
+  { main: "#FF8C00FF", secondary: "#FFCC00FF", smoke: "#FF8C00FF", headlight: "#FF8C00FF" },
+  { main: "#BA55D3FF", secondary: "#9900FFFF", smoke: "#BA55D3FF", headlight: "#BA55D3FF" },
+  { main: "#00E5FFFF", secondary: "#E0FFFFFF", smoke: "#00E5FFFF", headlight: "#00E5FFFF" },
+  { main: "#FF0033FF", secondary: "#FF6600FF", smoke: "#FF0033FF", headlight: "#FF0033FF" },
+  { main: "#DA70D6FF", secondary: "#00F0FFFF", smoke: "#DA70D6FF", headlight: "#DA70D6FF" },
+  { main: "#00FFAAFF", secondary: "#A3FF12FF", smoke: "#00FFAAFF", headlight: "#00FFAAFF" },
+  { main: "#FFD700FF", secondary: "#FF8C00FF", smoke: "#FFD700FF", headlight: "#FFD700FF" },
+  { main: "#FFE600FF", secondary: "#00F0FFFF", smoke: "#FFE600FF", headlight: "#FFE600FF" },
+  { main: "#7B68EEFF", secondary: "#4B0082FF", smoke: "#7B68EEFF", headlight: "#7B68EEFF" },
+];
+
+function getExtremeCarDescMap(): Record<string, any> {
+  const extCars = EXTREME_PROFILE?.cars?.items || {};
+  const extDescMap: Record<string, any> = {};
+  for (const item of Object.values(extCars)) {
+    if ((item as any)?.__desc_id) extDescMap[(item as any).__desc_id] = item;
+  }
+  return extDescMap;
+}
+
+/** Applies verified PDV-81 parts, 3-way static RGB neons, sidewalls, shifters, steering, plates & optional pro livery to ONE car cleanly. */
+export function applyEliteStylingToSingleCar(car: any, idx = 0, extDescMap?: Record<string, any>): any {
+  if (!car || typeof car !== "object") return car;
+  const ALL_EXHAUST_BACKFIRES = [
+    "exhaust_flame_back_fire_1", "exhaust_flame_back_fire_2", "exhaust_flame_back_fire_3",
+    "exhaust_flame_back_fire_4", "exhaust_flame_back_fire_5", "exhaust_flame_back_fire_6",
+    "exhaust_flame_back_fire_7", "exhaust_flame_back_fire_8", "exhaust_flame_back_fire_9",
+    "exhaust_flame_back_fire_10"
+  ];
+  const ALL_EXHAUST_NITROS = [
+    "exhaust_flame_nitro_1", "exhaust_flame_nitro_2", "exhaust_flame_nitro_3",
+    "exhaust_flame_nitro_4", "exhaust_flame_nitro_7", "exhaust_flame_nitro_8"
+  ];
+  const ALL_TIRE_SIDEWALLS = ["tire_side_wall_donuts", "tire_side_wall_empty"];
+  const ALL_SHIFTERS = ["shifter_schprothracing", "shifter_rcorp", "shifter_recarx", "shifter_crescent", "shifter_iready"];
+  const ALL_STEERING_WHEELS = [
+    "steering_wheel_crescent", "steering_wheel_mono", "steering_wheel_rcorp",
+    "steering_wheel_recarx", "steering_wheel_schprothracing", "steering_wheel_toccata"
+  ];
+  const ALL_PLATES = [...VERIFIED_SAFE_PLATES.filter(p => p !== "number_plate_empty")];
+
+  const descId = car.__desc_id;
+  applyAllPdv81PartsToCar(car);
+  repairCarStylingAndWheels(car);
+
+  const lMap = extDescMap || getExtremeCarDescMap();
+  const currentVinylCount = Object.keys(car.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
+  if (currentVinylCount === 0 && descId && lMap[descId]?.vinyls_slots) {
+    car.vinyls_slots = structuredClone(lMap[descId].vinyls_slots);
+    car.selected_vinyls_slot = "vinyls_slot_0";
+    if (lMap[descId].damage_decals) {
+      car.damage_decals = structuredClone(lMap[descId].damage_decals);
+    }
+  }
+
+  const cells = getOrHydrateCarTuning(car);
+  const s5Key = findTuningCellKeyByPrefix(cells, "styling_", "5") || "5";
+  cells[s5Key] = cells[s5Key] || { stack: { id: "styling_stock", _lv: { level: 1, value: { cells: {} } } } };
+
+  const c5 = cells[s5Key];
+  c5.stack = c5.stack || { id: "styling_stock", _lv: { level: 1, value: { cells: {} } } };
+  if (c5.stack.id === "styling_node_0") c5.stack.id = "styling_stock";
+  c5.stack._lv = c5.stack._lv || { level: 1, value: { cells: {} } };
+  c5.stack._lv.value = c5.stack._lv.value || { cells: {} };
+  const val = c5.stack._lv.value;
+  val.cells = val.cells || {};
+
+  const pal = ELITE_NEON_PALETTES[idx % ELITE_NEON_PALETTES.length];
+  const backfireId = ALL_EXHAUST_BACKFIRES[idx % ALL_EXHAUST_BACKFIRES.length];
+  const nitroId = ALL_EXHAUST_NITROS[idx % ALL_EXHAUST_NITROS.length];
+  const tireWallId = ALL_TIRE_SIDEWALLS[idx % ALL_TIRE_SIDEWALLS.length];
+  const shifterId = ALL_SHIFTERS[idx % ALL_SHIFTERS.length];
+  const steeringId = ALL_STEERING_WHEELS[idx % ALL_STEERING_WHEELS.length];
+
+  val.smoke_paint = { color: pal.smoke };
+  val.headlight_paint = { color: pal.headlight };
+  val.front_light_glass_paint = { color: pal.headlight, material: 7 };
+  val.fog_light_glass_paint = { color: pal.secondary, material: 7 };
+  val.rear_light_glass_paint = { color: "#FF0000FF", material: 7 };
+  val.glass_paint = { color: "#000000D0", material: 7 };
+
+  const neonPaints = { main: { color: pal.main }, secondary: { color: pal.secondary } };
+  val.cells.styling_neon_front = { stack: { id: "neon_front_static", _lv: { value: { paints: neonPaints } } } };
+  val.cells.styling_neon_side = { stack: { id: "neon_side_static", _lv: { value: { paints: neonPaints } } } };
+  val.cells.styling_neon_rear = { stack: { id: "neon_rear_static", _lv: { value: { paints: neonPaints } } } };
+  val.cells.styling_tire_side_wall_front = { stack: { id: tireWallId, _lv: { value: {} } } };
+  val.cells.styling_tire_side_wall_rear = { stack: { id: tireWallId, _lv: { value: {} } } };
+  val.cells.styling_shifter = { stack: { id: shifterId, _lv: { value: {} } } };
+  val.cells.styling_steering_wheel = { stack: { id: steeringId, _lv: { value: {} } } };
+  val.cells.styling_exhaust_flame_back_fire = { stack: { id: backfireId, _lv: { value: { paint: { color: pal.main } } } } };
+  val.cells.styling_exhaust_flame_nitro = { stack: { id: nitroId, _lv: { value: { paint: { color: pal.secondary } } } } };
+  val.cells.styling_number_plate = { stack: { id: ALL_PLATES[idx % ALL_PLATES.length], _lv: { value: {} } } };
+  return car;
+}
+
 // ── Elite Pack Neon & Pro Car Styling Unlocks ─────────────────────────────────
 export function injectEliteNeonsAndStyling(profile: any): any {
   if (!profile || !profile.cars || !profile.cars.items) return profile;
 
-  // 12 Vibrant High-Luminosity RGB Themes
-  const NEON_PALETTES = [
-    { main: "#00F0FFFF", secondary: "#A855F7FF", smoke: "#00F0FFFF", headlight: "#00F0FFFF" }, // Cyber Cyan / Purple
-    { main: "#A3FF12FF", secondary: "#00FF66FF", smoke: "#A3FF12FF", headlight: "#A3FF12FF" }, // Acid Lime / Cyber Mint
-    { main: "#FF007FFF", secondary: "#FFD700FF", smoke: "#FF007FFF", headlight: "#FF007FFF" }, // Hot Neon Pink / Gold
-    { main: "#FF8C00FF", secondary: "#FFCC00FF", smoke: "#FF8C00FF", headlight: "#FF8C00FF" }, // Amber Flame / Yellow
-    { main: "#BA55D3FF", secondary: "#9900FFFF", smoke: "#BA55D3FF", headlight: "#BA55D3FF" }, // Royal Orchid / Deep Violet
-    { main: "#00E5FFFF", secondary: "#E0FFFFFF", smoke: "#00E5FFFF", headlight: "#00E5FFFF" }, // Ice Blue / Arctic White
-    { main: "#FF0033FF", secondary: "#FF6600FF", smoke: "#FF0033FF", headlight: "#FF0033FF" }, // Crimson Red / Orange
-    { main: "#DA70D6FF", secondary: "#00F0FFFF", smoke: "#DA70D6FF", headlight: "#DA70D6FF" }, // Toxic Purple / Cyan
-    { main: "#00FFAAFF", secondary: "#A3FF12FF", smoke: "#00FFAAFF", headlight: "#00FFAAFF" }, // Cyber Mint / Acid Lime
-    { main: "#FFD700FF", secondary: "#FF8C00FF", smoke: "#FFD700FF", headlight: "#FFD700FF" }, // Solar Gold / Amber
-    { main: "#FFE600FF", secondary: "#00F0FFFF", smoke: "#FFE600FF", headlight: "#FFE600FF" }, // Cyberpunk Yellow / Blue
-    { main: "#7B68EEFF", secondary: "#4B0082FF", smoke: "#7B68EEFF", headlight: "#7B68EEFF" }, // Midnight Indigo / Purple
-  ];
-
-  // Pre-index extreme profile cars for transferring custom multi-layer vinyl liveries
-  const extCars = EXTREME_PROFILE?.cars?.items || {};
-  const extDescMap: Record<string, any> = {};
-  for (const [_, item] of Object.entries(extCars)) {
-    if ((item as any)?.__desc_id) extDescMap[(item as any).__desc_id] = item;
-  }
-
-  // Unlock all 318 PDV-81 rewards (animated neons, rims, tire sidewalls, plates, vinyls, shifters, steering wheels, avatars 1-18)
+  const extDescMap = getExtremeCarDescMap();
   unlockAllPdv81AccountRewards(profile);
 
-  // Pre-populate global shop owned packs
   if (EXTREME_PROFILE?.shop_owned_packs?.keys) {
     profile.shop_owned_packs = profile.shop_owned_packs || { keys: [] };
     const shopPacks = new Set(profile.shop_owned_packs.keys || []);
@@ -2946,176 +3037,11 @@ export function injectEliteNeonsAndStyling(profile: any): any {
     profile.shop_owned_packs.keys = Array.from(shopPacks);
   }
 
-  const ALL_EXHAUST_BACKFIRES = [
-    "exhaust_flame_back_fire_1", "exhaust_flame_back_fire_2", "exhaust_flame_back_fire_3",
-    "exhaust_flame_back_fire_4", "exhaust_flame_back_fire_5", "exhaust_flame_back_fire_6",
-    "exhaust_flame_back_fire_7", "exhaust_flame_back_fire_8", "exhaust_flame_back_fire_9",
-    "exhaust_flame_back_fire_10"
-  ];
-
-  const ALL_EXHAUST_NITROS = [
-    "exhaust_flame_nitro_1", "exhaust_flame_nitro_2", "exhaust_flame_nitro_3",
-    "exhaust_flame_nitro_4", "exhaust_flame_nitro_7", "exhaust_flame_nitro_8"
-  ];
-
-  const ALL_TIRE_SIDEWALLS = [
-    "tire_side_wall_donuts",
-    "tire_side_wall_empty"
-  ];
-
-  const ALL_SHIFTERS = [
-    "shifter_schprothracing", "shifter_rcorp", "shifter_recarx", "shifter_crescent", "shifter_iready"
-  ];
-
-  const ALL_STEERING_WHEELS = [
-    "steering_wheel_crescent", "steering_wheel_mono", "steering_wheel_rcorp",
-    "steering_wheel_recarx", "steering_wheel_schprothracing", "steering_wheel_toccata"
-  ];
-
-  const ALL_PLATES = [...VERIFIED_SAFE_PLATES.filter(p => p !== "number_plate_empty")];
-
   let idx = 0;
   for (const carId of Object.keys(profile.cars.items)) {
     const car = profile.cars.items[carId];
     if (!car || typeof car !== "object") continue;
-    const descId = car.__desc_id;
-
-    // 1. Heal any broken c4/c5 parts & add verified body_part_set + vinyl_pack_set
-    applyAllPdv81PartsToCar(car);
-    repairCarStylingAndWheels(car);
-
-    // 2. Transfer full multi-layer vinyl liveries if car has no vinyls
-    const currentVinylCount = Object.keys(car.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
-    if (currentVinylCount === 0 && descId && extDescMap[descId]?.vinyls_slots) {
-      car.vinyls_slots = structuredClone(extDescMap[descId].vinyls_slots);
-      car.selected_vinyls_slot = "vinyls_slot_0";
-      if (extDescMap[descId].damage_decals) {
-        car.damage_decals = structuredClone(extDescMap[descId].damage_decals);
-      }
-    }
-
-    // 4. Hydrate full car tuning safely (so engine/trans/c4 exist) & use real "styling_stock" root
-    const cells = getOrHydrateCarTuning(car);
-    const s5Key = findTuningCellKeyByPrefix(cells, "styling_", "5") || "5";
-    cells[s5Key] = cells[s5Key] || { stack: { id: "styling_stock", _lv: { level: 1, value: { cells: {} } } } };
-
-    const c5 = cells[s5Key];
-    c5.stack = c5.stack || { id: "styling_stock", _lv: { level: 1, value: { cells: {} } } };
-    if (c5.stack.id === "styling_node_0") c5.stack.id = "styling_stock";
-    c5.stack._lv = c5.stack._lv || { level: 1, value: { cells: {} } };
-    c5.stack._lv.value = c5.stack._lv.value || { cells: {} };
-    const val = c5.stack._lv.value;
-    val.cells = val.cells || {};
-
-    const pal = NEON_PALETTES[idx % NEON_PALETTES.length];
-    const backfireId = ALL_EXHAUST_BACKFIRES[idx % ALL_EXHAUST_BACKFIRES.length];
-    const nitroId = ALL_EXHAUST_NITROS[idx % ALL_EXHAUST_NITROS.length];
-    const tireWallId = ALL_TIRE_SIDEWALLS[idx % ALL_TIRE_SIDEWALLS.length];
-    const shifterId = ALL_SHIFTERS[idx % ALL_SHIFTERS.length];
-    const steeringId = ALL_STEERING_WHEELS[idx % ALL_STEERING_WHEELS.length];
-    idx++;
-
-    // Drift smoke paint
-    val.smoke_paint = { color: pal.smoke };
-
-    // Headlight & glass tints
-    val.headlight_paint = { color: pal.headlight };
-    val.front_light_glass_paint = { color: pal.headlight, material: 7 };
-    val.fog_light_glass_paint = { color: pal.secondary, material: 7 };
-    val.rear_light_glass_paint = { color: "#FF0000FF", material: 7 };
-    val.glass_paint = { color: "#000000D0", material: 7 };
-
-    // Active Static 3-Way Neons (Front, Side, Rear)
-    val.cells.styling_neon_front = {
-      stack: {
-        id: "neon_front_static",
-        _lv: {
-          value: {
-            paints: {
-              main: { color: pal.main },
-              secondary: { color: pal.secondary }
-            }
-          }
-        }
-      }
-    };
-
-    val.cells.styling_neon_side = {
-      stack: {
-        id: "neon_side_static",
-        _lv: {
-          value: {
-            paints: {
-              main: { color: pal.main },
-              secondary: { color: pal.secondary }
-            }
-          }
-        }
-      }
-    };
-
-    val.cells.styling_neon_rear = {
-      stack: {
-        id: "neon_rear_static",
-        _lv: {
-          value: {
-            paints: {
-              main: { color: pal.main },
-              secondary: { color: pal.secondary }
-            }
-          }
-        }
-      }
-    };
-
-    // Tire Sidewall lettering front & rear
-    val.cells.styling_tire_side_wall_front = {
-      stack: { id: tireWallId, _lv: { value: {} } }
-    };
-    val.cells.styling_tire_side_wall_rear = {
-      stack: { id: tireWallId, _lv: { value: {} } }
-    };
-
-    // Interior Pro Shifter & Steering Wheel
-    val.cells.styling_shifter = {
-      stack: { id: shifterId, _lv: { value: {} } }
-    };
-    val.cells.styling_steering_wheel = {
-      stack: { id: steeringId, _lv: { value: {} } }
-    };
-
-    // Exhaust flame backfire & nitro
-    val.cells.styling_exhaust_flame_back_fire = {
-      stack: {
-        id: backfireId,
-        _lv: {
-          value: {
-            paint: { color: pal.main }
-          }
-        }
-      }
-    };
-
-    val.cells.styling_exhaust_flame_nitro = {
-      stack: {
-        id: nitroId,
-        _lv: {
-          value: {
-            paint: { color: pal.secondary }
-          }
-        }
-      }
-    };
-
-    // Equip rare collector license plate
-    val.cells.styling_number_plate = {
-      stack: {
-        id: ALL_PLATES[idx % ALL_PLATES.length],
-        _lv: {
-          value: {}
-        }
-      }
-    };
+    applyEliteStylingToSingleCar(car, idx++, extDescMap);
   }
 
   return profile;
@@ -12099,6 +12025,210 @@ app.post(["/api/carx/bulk-cancel/:jobId", "/carx/bulk-cancel/:jobId"], authMiddl
   }
   job.status = "cancelled";
   res.json({ success: true, message: "Cancellation request received." });
+});
+
+// ── Sequential One-Car-at-a-Time Neon/Styling Cycle ──
+app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware, async (req, res) => {
+  const { token, userId, deviceId, uniqueId, email, password, mode = "elite_neon", studioOpts = {} } = req.body || {};
+  if (!token) {
+    return res.status(400).json({ success: false, message: "CarX session token is required." });
+  }
+
+  const jobId = "cycle_" + crypto.randomBytes(6).toString("hex");
+  const job: typeof carSyncJobs[string] = {
+    status: "running",
+    mode: String(mode),
+    progress: 2,
+    total: 0,
+    completed: 0,
+    succeeded: 0,
+    failed: 0,
+    phase: "Scanning garage cars & syncing Car #1...",
+    currentCarLabel: "",
+    logs: [`🚀 [NEON CYCLE] Starting car-by-car sync (${mode})...`],
+  };
+  carSyncJobs[jobId] = job;
+
+  const runCarCycle = async () => {
+    let activeToken = CarXClient.cleanToken(token);
+    const extDescMap = getExtremeCarDescMap();
+    let carList: Array<{ carId: string; descId: string }> = [];
+
+    try {
+      // Cycle 1: Unlock account rewards + apply & sync ONLY Car #1 immediately
+      const firstRes = await CarXClient.runNexusV76Sync(
+        {
+          token: activeToken,
+          userId,
+          deviceId,
+          uniqueId,
+          email,
+          password,
+          allowFreshInit: true,
+          cleanOverwriteNoBlueprint: true,
+          label: `NEON_CAR_1`
+        },
+        (profile) => {
+          unlockAllPdv81AccountRewards(profile);
+          if (mode === "elite_neon" && EXTREME_PROFILE?.shop_owned_packs?.keys) {
+            profile.shop_owned_packs = profile.shop_owned_packs || { keys: [] };
+            const spSet = new Set(profile.shop_owned_packs.keys || []);
+            for (const k of EXTREME_PROFILE.shop_owned_packs.keys) spSet.add(k);
+            profile.shop_owned_packs.keys = Array.from(spSet);
+          }
+
+          const items = profile.cars?.items || {};
+          carList = Object.entries(items).map(([carId, c]: [string, any]) => ({
+            carId,
+            descId: String(c?.__desc_id || "car")
+          }));
+
+          if (carList.length === 0) {
+            return { profile, message: "No cars in garage to style." };
+          }
+
+          const first = carList[0];
+          const firstCar = items[first.carId];
+          if (mode === "style_studio") {
+            const styled = modifyCarStylingAndNeon(profile, { ...studioOpts, targetCarId: first.carId });
+            return { profile: styled.profile, message: `Synced Car 1/${carList.length}: ${first.descId}` };
+          } else {
+            applyEliteStylingToSingleCar(firstCar, 0, extDescMap);
+            return { profile, message: `Synced Car 1/${carList.length}: ${first.descId}` };
+          }
+        }
+      );
+
+      if (!firstRes.success) {
+        job.status = "failed";
+        job.error = firstRes.message || "Failed to sync Car #1";
+        job.phase = "Failed on Car #1";
+        job.logs.push(`❌ Sync failed: ${job.error}`);
+        return;
+      }
+
+      if (firstRes.token) activeToken = firstRes.token;
+      if (firstRes.stats) job.stats = firstRes.stats;
+      job.total = carList.length;
+
+      if (carList.length === 0) {
+        job.status = "completed";
+        job.progress = 100;
+        job.phase = "0 cars in garage";
+        job.logs.push("⚠️ No cars found in garage.");
+        return;
+      }
+
+      const firstLabel = `${carList[0].descId} (#${carList[0].carId})`;
+      job.completed = 1;
+      job.succeeded = 1;
+      job.currentCarLabel = firstLabel;
+      job.progress = Math.round((1 / carList.length) * 100);
+      job.phase = `Synced 1/${carList.length}: ${firstLabel}`;
+      job.logs.push(`✅ [1/${carList.length}] ${firstLabel} synced cleanly!`);
+
+      // Cycles 2..N: Do ONE car at a time, wait until sync completes, then move to the next car
+      for (let i = 1; i < carList.length; i++) {
+        if (job.status === "cancelled") {
+          job.phase = `Stopped cleanly (${job.succeeded}/${carList.length} cars saved)`;
+          job.logs.push(`⏹ Cycle stopped (${job.succeeded} completed cars saved).`);
+          return;
+        }
+
+        const { carId, descId } = carList[i];
+        const carLabel = `${descId} (#${carId})`;
+        job.currentCarLabel = carLabel;
+        job.phase = `Syncing Car ${i + 1}/${carList.length}: ${carLabel}`;
+        job.logs.push(`🔄 [${i + 1}/${carList.length}] Adding neons/parts to ${carLabel} & syncing...`);
+
+        const stepRes = await CarXClient.runNexusV76Sync(
+          {
+            token: activeToken,
+            userId,
+            deviceId,
+            uniqueId,
+            email,
+            password,
+            cleanOverwriteNoBlueprint: true,
+            label: `NEON_CAR_${i + 1}_OF_${carList.length}`
+          },
+          (profile) => {
+            const car = profile.cars?.items?.[carId];
+            if (!car || typeof car !== "object") {
+              return { profile, message: `Car #${carId} missing in snapshot` };
+            }
+            if (mode === "style_studio") {
+              const styled = modifyCarStylingAndNeon(profile, { ...studioOpts, targetCarId: carId });
+              return { profile: styled.profile, message: `Synced ${carLabel}` };
+            } else {
+              applyEliteStylingToSingleCar(car, i, extDescMap);
+              return { profile, message: `Synced ${carLabel}` };
+            }
+          }
+        );
+
+        if (stepRes.token) activeToken = stepRes.token;
+        job.completed = i + 1;
+        job.progress = Math.min(99, Math.round(((i + 1) / carList.length) * 100));
+
+        if (stepRes.success) {
+          job.succeeded++;
+          if (stepRes.stats) job.stats = stepRes.stats;
+          job.logs.push(`✅ [${i + 1}/${carList.length}] ${carLabel} done -> moving to next car...`);
+        } else {
+          job.failed++;
+          const errMsg = stepRes.message || "Sync failed";
+          job.logs.push(`❌ [${i + 1}/${carList.length}] ${carLabel} failed: ${errMsg}`);
+          if (errMsg.includes("BANNED")) {
+            job.status = "failed";
+            job.error = errMsg;
+            job.phase = "Stopped (Account Banned)";
+            return;
+          }
+        }
+        if (job.status === "cancelled") {
+          job.phase = `Stopped cleanly (${job.succeeded}/${carList.length} cars saved)`;
+          job.logs.push(`⏹ Cycle stopped (${job.succeeded} completed cars saved).`);
+          return;
+        }
+        if (job.logs.length > 160) {
+          job.logs = [job.logs[0], ...job.logs.slice(-140)];
+        }
+      }
+
+      job.status = "completed";
+      job.progress = 100;
+      job.phase = `Done! ${job.succeeded}/${carList.length} cars synced one-by-one`;
+      job.logs.push(`🏁 All done: ${job.succeeded}/${carList.length} cars synced (${job.failed} failed).`);
+    } catch (e: any) {
+      job.status = "failed";
+      job.error = e?.message || "Car cycle failed";
+      job.phase = "Cycle error";
+      job.logs.push(`❌ Fatal cycle error: ${job.error}`);
+    }
+  };
+
+  runCarCycle();
+  res.json({ success: true, jobId, message: "Car-by-car neon sync started." });
+});
+
+app.get(["/api/carx/car-cycle-status/:jobId", "/carx/car-cycle-status/:jobId"], authMiddleware, (req, res) => {
+  const job = carSyncJobs[req.params.jobId];
+  if (!job) {
+    return res.status(404).json({ success: false, message: "Car cycle job not found or expired." });
+  }
+  res.json({ success: true, job });
+});
+
+app.post(["/api/carx/car-cycle-cancel/:jobId", "/carx/car-cycle-cancel/:jobId"], authMiddleware, (req, res) => {
+  const job = carSyncJobs[req.params.jobId];
+  if (!job) {
+    return res.status(404).json({ success: false, message: "Car cycle job not found." });
+  }
+  if (job.status === "running") {
+    job.status = "cancelled";
+  }
+  res.json({ success: true, message: "Car cycle cancellation requested." });
 });
 
 // Server configuration for development vs production
