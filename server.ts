@@ -814,9 +814,10 @@ export function compressProfileToBinaryBase64(profile: any): string {
 // ── Python 1.24.0 (data_version 76) Crash Guards & Schema Normalisers ────────
 export const V76_CLUBS = new Set<string>([
   "club_21_tribe", "club_arctic_outlaws", "club_black_lotus",
-  "club_burnout_rangers", "club_chimeras", "club_drift_united",
-  "club_emeralds", "club_falcons_outlaws", "club_grip_masters",
-  "club_hyper_sonic", "club_pitons", "club_pythons", "club_road_runner",
+  "club_burnout_rangers", "club_chimeras", "club_cold_start",
+  "club_drift_united", "club_emeralds", "club_evil_head",
+  "club_falcons_outlaws", "club_grip_masters", "club_hyper_sonic",
+  "club_pitons", "club_pythons", "club_road_runner",
   "club_savage", "club_speedline_syndicate", "club_speedstar_energy",
   "club_spitfire", "club_streethunters", "club_western_sierra",
   "club_white_tigers"
@@ -1923,7 +1924,8 @@ export const REAL_ESTATE_PROPERTIES: string[] = [
   "Mountain_apartment_1", "Mountain_apartment_2", "Mountain_apartment_3", "Mountain_apartment_4", "Mountain_apartment_5", "Mountain_apartment_6",
   "Mountain_apartment_7", "Mountain_apartment_8", "Mountain_apartment_9", "Mountain_apartment_11", "Mountain_apartment_13", "Mountain_apartment_14",
   "Mountain_apartment_15", "Mountain_apartment_16", "Mountain_apartment_17", "Mountain_apartment_18", "Mountain_apartment_19",
-  "Speedway_apartment_1", "Speedway_apartment_2", "Speedway_apartment_3"
+  "Speedway_apartment_1", "Speedway_apartment_2", "Speedway_apartment_3",
+  "Airport_apartment_1"
 ];
 
 export const EXTRA_LOCATION_KEYS: string[] = [
@@ -1943,12 +1945,12 @@ export const ALL_CLUBS: string[] = [
   "club_burnout_rangers", "club_black_lotus", "club_arctic_outlaws",
   "club_speedstar_energy", "club_grip_masters", "club_chimeras", "club_savage",
   "club_emeralds", "club_hyper_sonic", "club_spitfire", "club_drift_united",
-  "club_falcons_outlaws", "club_pitons", "club_pythons", "club_speedline_syndicate",
-  "club_streethunters", "club_white_tigers", "club_21_tribe", "club_road_runner",
-  "club_western_sierra"
+  "club_falcons_outlaws", "club_pitons", "club_pythons", "club_evil_head",
+  "club_cold_start", "club_speedline_syndicate", "club_streethunters",
+  "club_white_tigers", "club_21_tribe", "club_road_runner", "club_western_sierra"
 ];
 
-export const ALL_MAPS: string[] = ["industrial", "midtown", "suburb", "port", "mountain", "sunset"];
+export const ALL_MAPS: string[] = ["industrial", "midtown", "airport", "suburb", "port", "mountain", "sunset"];
 
 export const INTRO_QUESTS: string[] = [
   "car_choice_intro", "move_to_apartment_intro_quest",
@@ -1958,23 +1960,56 @@ export const INTRO_QUESTS: string[] = [
   "first_tuning_quest", "first_gas_station_quest", "apartment_tutorial_quest"
 ];
 
-export const VALID_COSMETIC_KEYS: string[] = [
-  "unlock_avatar_1", "unlock_frame_1", "unlock_banner_1",
-  "unlock_avatar_2", "unlock_frame_2", "unlock_banner_2",
-  "unlock_avatar_3", "unlock_frame_3", "unlock_banner_3",
-  "unlock_avatar_4", "unlock_frame_4", "unlock_banner_4",
-  "unlock_avatar_5", "unlock_frame_5", "unlock_banner_5",
-  "unlock_avatar_6", "unlock_frame_6", "unlock_banner_6",
-  "unlock_avatar_7", "unlock_frame_7", "unlock_banner_7",
-  "unlock_avatar_8", "unlock_frame_8", "unlock_banner_8",
-  "unlock_avatar_9", "unlock_frame_9", "unlock_banner_9",
-  "unlock_avatar_10", "unlock_frame_10", "unlock_banner_10",
-  "unlock_avatar_11", "unlock_frame_11", "unlock_banner_11",
-  "unlock_avatar_12", "unlock_frame_12", "unlock_banner_12",
-  "unlock_avatar_13", "unlock_frame_13", "unlock_banner_13",
-  "unlock_avatar_14", "unlock_frame_14", "unlock_banner_14",
-  "unlock_avatar_15", "unlock_frame_15", "unlock_banner_15",
-  "unlock_avatar_16", "unlock_frame_16", "unlock_banner_16",
+export const PDV81_BATTLE_PASS_REWARDS: string[] = [
+  "unlock_avatar_1","unlock_avatar_2","unlock_avatar_3","unlock_avatar_4","unlock_avatar_5","unlock_avatar_6","unlock_avatar_7","unlock_avatar_8","unlock_avatar_9","unlock_avatar_10","unlock_avatar_11","unlock_avatar_12","unlock_avatar_13","unlock_avatar_14","unlock_avatar_15","unlock_avatar_16","unlock_avatar_17","unlock_avatar_18",
+  "unlock_banner_1","unlock_banner_2","unlock_banner_3","unlock_banner_4","unlock_banner_5","unlock_banner_6","unlock_banner_7","unlock_banner_8","unlock_banner_9","unlock_banner_10","unlock_banner_11","unlock_banner_12","unlock_banner_13","unlock_banner_14","unlock_banner_15","unlock_banner_16","unlock_banner_17","unlock_banner_18",
+  "unlock_frame_1","unlock_frame_2","unlock_frame_3","unlock_frame_4","unlock_frame_5","unlock_frame_6","unlock_frame_7","unlock_frame_8","unlock_frame_9","unlock_frame_10","unlock_frame_11","unlock_frame_12","unlock_frame_13","unlock_frame_14","unlock_frame_15","unlock_frame_16","unlock_frame_17","unlock_frame_18",
+  "unlock_street_pass_emoji_ellis_3",
+  "unlock_neon_animated_1","unlock_neon_animated_2","unlock_neon_animated_3","unlock_neon_animated_4","unlock_neon_animated_5","unlock_neon_animated_6","unlock_neon_animated_7","unlock_neon_animated_8","unlock_neon_animated_9","unlock_neon_animated_10","unlock_neon_animated_11","unlock_neon_animated_12","unlock_neon_animated_13","unlock_neon_animated_14","unlock_neon_animated_15",
+  "unlock_tire_side_wall_1","unlock_tire_side_wall_2","unlock_tire_side_wall_3","unlock_tire_side_wall_4","unlock_tire_side_wall_6","unlock_tire_side_wall_7","unlock_tire_side_wall_8","unlock_tire_side_wall_9","unlock_tire_side_wall_10","unlock_tire_side_wall_11","unlock_tire_side_wall_12","unlock_tire_side_wall_13","unlock_tire_side_wall_14","unlock_tire_side_wall_faster_5",
+  "unlock_number_plate_0000","unlock_number_plate_2fast4u","unlock_number_plate_456897","unlock_number_plate_4zt3c","unlock_number_plate_500hp","unlock_number_plate_5tock","unlock_number_plate_5u5h1","unlock_number_plate_666666","unlock_number_plate_al13n","unlock_number_plate_b-005t","unlock_number_plate_blankcat","unlock_number_plate_brnrubr","unlock_number_plate_championship_fs2026","unlock_number_plate_championship_goal7","unlock_number_plate_championship_redcrd","unlock_number_plate_cla55ic","unlock_number_plate_donut","unlock_number_plate_dr-ft","unlock_number_plate_et82city","unlock_number_plate_et82ufo","unlock_number_plate_final_charge_bless","unlock_number_plate_final_charge_fire26","unlock_number_plate_final_charge_flame","unlock_number_plate_gr4ng3","unlock_number_plate_gymkhana_fest_2_13racing","unlock_number_plate_gymkhana_fest_2_show","unlock_number_plate_gymkhana_fest_2_steelpace","unlock_number_plate_h07dog","unlock_number_plate_halloween_2_h3llcar","unlock_number_plate_halloween_2_w1tch","unlock_number_plate_halloween_2_zmbie","unlock_number_plate_i_dont","unlock_number_plate_kawa11","unlock_number_plate_m4y4","unlock_number_plate_no1se","unlock_number_plate_no_noise_just_pace_team","unlock_number_plate_npc","unlock_number_plate_own3d","unlock_number_plate_p1zz4","unlock_number_plate_patrol_dep","unlock_number_plate_run","unlock_number_plate_s1mpl3","unlock_number_plate_serafim_g4m3r","unlock_number_plate_serafim_l1fexp","unlock_number_plate_serafim_xplpr","unlock_number_plate_snowfest_gift26","unlock_number_plate_snowfest_ny26","unlock_number_plate_snowfest_winter","unlock_number_plate_st756","unlock_number_plate_t3am13","unlock_number_plate_top-t13r","unlock_number_plate_ufo","unlock_number_plate_upgrad3","unlock_numberplate_confrontation_flame","unlock_numberplate_confrontation_skull","unlock_numberplate_gymkhana_fest_1_Logo","unlock_numberplate_gymkhana_fest_1_number_1","unlock_numberplate_gymkhana_fest_1_number_2","unlock_numberplate_lunarcarnival_gold","unlock_numberplate_lunarcarnival_white","unlock_number_plate_bubble_1","unlock_number_plate_bubble_2","unlock_number_plate_sunset_city_black","unlock_number_plate_street_500_black","unlock_number_plate_akuma_gold","unlock_number_plate_rock","unlock_number_plate_stock","unlock_number_plate_oni_gold","unlock_number_plate_gymkhana_fest_1_logo","unlock_number_plate_gymkhana_fest_1_number_2","unlock_number_plate_gymkhana_fest_1_number_1","unlock_number_plate_eternal_black","unlock_number_plate_akuma_black","unlock_number_plate_street_500_white","unlock_number_plate_empty","unlock_number_plate_oni_graffiti",
+  "unlock_wheel_rim_1379","unlock_wheel_rim_1380","unlock_wheel_rim_1381","unlock_wheel_rim_1382","unlock_wheel_rim_1383","unlock_wheel_rim_1384","unlock_wheel_rim_1385","unlock_wheel_rim_1386","unlock_wheel_rim_1387","unlock_wheel_rim_1388","unlock_wheel_rim_1389","unlock_wheel_rim_1390","unlock_wheel_rim_1391","unlock_wheel_rim_1392","unlock_wheel_rim_1393","unlock_wheel_rim_1394","unlock_wheel_rim_1395","unlock_wheel_rim_1396","unlock_wheel_rim_1397","unlock_wheel_rim_1398","unlock_wheel_rim_1399","unlock_wheel_rim_1400","unlock_wheel_rim_1401","unlock_wheel_rim_1402","unlock_wheel_rim_1403","unlock_wheel_rim_1404","unlock_wheel_rim_1405","unlock_wheel_rim_1406","unlock_wheel_rim_1407","unlock_wheel_rim_1408","unlock_wheel_rim_1409","unlock_wheel_rim_1410","unlock_wheel_rim_1411","unlock_wheel_rim_1412","unlock_wheel_rim_1413","unlock_wheel_rim_1414","unlock_wheel_rim_1415","unlock_wheel_rim_1416","unlock_wheel_rim_1417","unlock_wheel_rim_1418","unlock_wheel_rim_1419","unlock_wheel_rim_1420","unlock_wheel_rim_1421","unlock_wheel_rim_1422","unlock_wheel_rim_1423","unlock_wheel_rim_1424","unlock_wheel_rim_1425","unlock_wheel_rim_1426","unlock_wheel_rim_1427","unlock_wheel_rim_1428","unlock_wheel_rim_1429","unlock_wheel_rim_1430","unlock_wheel_rim_1431","unlock_wheel_rim_1432","unlock_wheel_rim_1433","unlock_wheel_rim_1434","unlock_wheel_rim_1435","unlock_wheel_rim_1436","unlock_wheel_rim_1438","unlock_wheel_rim_1439","unlock_wheel_rim_1440","unlock_wheel_rim_1441","unlock_wheel_rim_1442","unlock_wheel_rim_1443","unlock_wheel_rim_1444","unlock_wheel_rim_1445","unlock_wheel_rim_1446","unlock_wheel_rim_1447","unlock_wheel_rim_1448","unlock_wheel_rim_1449","unlock_wheel_rim_1450","unlock_wheel_rim_1451","unlock_wheel_rim_1452","unlock_wheel_rim_1453","unlock_wheel_rim_1454","unlock_wheel_rim_1455","unlock_wheel_rim_1456","unlock_wheel_rim_1457","unlock_wheel_rim_1458","unlock_wheel_rim_1459","unlock_wheel_rim_1460","unlock_wheel_rim_1461","unlock_wheel_rim_1462","unlock_wheel_rim_1463","unlock_wheel_rim_1464","unlock_wheel_rim_1465","unlock_wheel_rim_1474","unlock_wheel_rim_1475","unlock_wheel_rim_1476","unlock_wheel_rim_1477","unlock_wheel_rim_1478","unlock_wheel_rim_1479","unlock_wheel_rim_1482","unlock_wheel_rim_1483","unlock_wheel_rim_1484","unlock_wheel_rim_1485","unlock_wheel_rim_1486","unlock_wheel_rim_1489","unlock_wheel_rim_1490","unlock_wheel_rim_1491","unlock_wheel_rim_1492","unlock_wheel_rim_1493","unlock_wheel_rim_1494","unlock_wheel_rim_1499","unlock_wheel_rim_1500","unlock_wheel_rim_1501","unlock_wheel_rim_1502","unlock_wheel_rim_1503","unlock_wheel_rim_1504","unlock_wheel_rim_14841","unlock_wheel_rim_1502_t","unlock_wheel_rim_1503_t","unlock_wheel_rim_1504_t","unlock_wheel_rim_1505_t","unlock_wheel_rim_1506_t","unlock_wheel_rim_1508_t",
+  "unlock_livery_lunar_carnival_pack_1","unlock_serafim_pack_1","unlock_vinyls_1_7_0_pack_3","unlock_vinyls_champions",
+  "unlock_vinyls_Bubble_eye_1","unlock_vinyls_Bubble_eye_2","unlock_vinyls_Bubble_eye_3","unlock_vinyls_Bubble_eye_4","unlock_vinyls_Bubble_eye_5","unlock_vinyls_Bubble_head_1","unlock_vinyls_Bubble_head_2","unlock_vinyls_Bubble_head_3","unlock_vinyls_Bubble_line_1","unlock_vinyls_Bubble_line_2","unlock_vinyls_Bubble_line_3","unlock_vinyls_Bubble_lynx_1","unlock_vinyls_Bubble_lynx_2","unlock_vinyls_Bubble_lynx_3","unlock_vinyls_Bubble_lynx_4","unlock_vinyls_Bubble_patter_1","unlock_vinyls_Bubble_patter_3","unlock_vinyls_Bubble_patter_4","unlock_vinyls_Bubble_patter_5","unlock_vinyls_Bubble_star","unlock_vinyls_Bubble_world_1","unlock_vinyls_Bubble_world_2","unlock_vinyls_Bubble_world_logo_1","unlock_vinyls_Bubble_world_logo_2",
+  "unlock_shifter_schprothracing_1","unlock_shifter_schprothracing_2","unlock_shifter_schprothracing_3","unlock_shifter_schprothracing_4","unlock_shifter_schprothracing_5","unlock_shifter_schprothracing_6","unlock_shifter_schprothracing_7","unlock_shifter_schprothracing_8",
+  "unlock_steering_wheel_crescent_1","unlock_steering_wheel_mono_1","unlock_steering_wheel_rcorp_1","unlock_steering_wheel_recarx_1","unlock_steering_wheel_schprothracing_1","unlock_steering_wheel_toccata_1"
+];
+
+export const PDV81_EXTRA_CAR_RIMS: string[] = PDV81_BATTLE_PASS_REWARDS
+  .filter(k => k.startsWith("unlock_wheel_rim_"))
+  .map(k => k.replace(/^unlock_/, ""));
+
+export const PDV81_EXTRA_LOCATION_OBJECTS: string[] = [
+  "gas_station_40", "club_evil_head", "Airport_apartment_1",
+  "port_ice_race_farm_gymkhana_ao01", "port_ice_race_farm_gymkhana_ao02",
+  "ice_race_farm_free_drift_rg01", "ice_race_farm_free_drift_rg02", "ice_race_farm_sprint_rg01",
+  "industrial_ice_race_gymkhana_ao02", "prigorod_ice_race_gymkhana_ao01", "prigorod_ice_race_gymkhana_ao02", "prigorod_ice_race_gymkhana_ao03",
+  "mountain_ice_race_farm_gymkhana_ao01", "mountain_ice_race_farm_gymkhana_ao02", "mountain_ice_race_farm_gymkhana_ao03", "mountain_ice_race_farm_gymkhana_ao04", "mountain_ice_race_farm_gymkhana_ao05",
+  "ice_race_king_of_hill_rg01", "ice_race_drag_rg03_network_drag", "ice_race_drag_rg04_network_drag",
+  "ice_race_simple_sprint_rg01_speed_league", "ice_race_simple_sprint_rg02_speed_league", "ice_race_simple_sprint_rg03_speed_league", "ice_race_simple_sprint_rg04_speed_league", "ice_race_simple_sprint_ss01_speed_league",
+  "midtown_king_of_hill_rg02", "midtown_king_of_hill_MK01", "port_king_of_hill_MK01", "prigorod_king_of_hill_MK01",
+  "mountain_king_of_hill_rg", "mountain_king_of_hill_MK01", "mountain_king_of_hill_MK02",
+  "midtown_network_drift_area_AO04", "midtown_free_dirft_MK02_network_drift_area", "midtown_free_dirft_MK03_network_drift_area", "midtown_free_dirft_MK04_network_drift_area",
+  "port_network_drift_area_AO02", "port_free_drift_MK02_network_drift_area",
+  "mountain_free_dirft_MK02_network_drift_area", "mountain_free_dirft_MK03_network_drift_area",
+  "speedway_free_drift_MK01_network_drift_area", "ice_free_drift_rg01_network_drift_area", "ice_free_drift_rg02_network_drift_area",
+  "network_drag_1", "network_drag_2", "network_drag_3", "network_drag_4", "network_drag_5",
+  "network_drag_6", "network_drag_7", "network_drag_8", "network_drag_9", "network_drag_10",
+  "network_drag_11", "network_drag_12", "network_drag_13", "network_drag_14", "network_drag_15"
+];
+
+export const PDV81_COLLECTABLES_EVENTS = [
+  "first_event",
+  "halloween_2026",
+  "new_year_2027",
+  "new_year_2027_ramp_01",
+  "new_year_2027_ramp_02",
+  "new_year_2027_ramp_03",
+  "new_year_2027_ramp_06"
+];
+
+export const VALID_COSMETIC_KEYS: string[] = Array.from(new Set([
+  ...PDV81_BATTLE_PASS_REWARDS,
   "banner_champion_1", "frame_champion_1", "avatar_champion_1", "unlock_banner_champion_1", "unlock_frame_champion_1", "unlock_avatar_champion_1",
   "banner_champion_2", "frame_champion_2", "avatar_champion_2", "unlock_banner_champion_2", "unlock_frame_champion_2", "unlock_avatar_champion_2",
   "banner_champion_3", "frame_champion_3", "avatar_champion_3", "unlock_banner_champion_3", "unlock_frame_champion_3", "unlock_avatar_champion_3",
@@ -1988,7 +2023,7 @@ export const VALID_COSMETIC_KEYS: string[] = [
   "unlock_street_pass_emoji_ellis_10", "unlock_street_pass_emoji_ellis_11", "unlock_street_pass_emoji_ellis_12",
   "unlock_emoji_Сhampionship_1", "unlock_emoji_Сhampionship_2", "unlock_emoji_Сhampionship_3",
   "unlock_emoji_Сhampionship_4", "unlock_emoji_Сhampionship_5"
-];
+]));
 
 export const ORDERED_COSMETIC_SETS = [
   { id: 1, avatar: "avatar_1", frame: "frame_1", banner: "banner_1", unlock_avatar: "unlock_avatar_1", unlock_frame: "unlock_frame_1", unlock_banner: "unlock_banner_1", label: "Set 1" },
@@ -2007,10 +2042,12 @@ export const ORDERED_COSMETIC_SETS = [
   { id: 14, avatar: "avatar_14", frame: "frame_14", banner: "banner_14", unlock_avatar: "unlock_avatar_14", unlock_frame: "unlock_frame_14", unlock_banner: "unlock_banner_14", label: "Set 14" },
   { id: 15, avatar: "avatar_15", frame: "frame_15", banner: "banner_15", unlock_avatar: "unlock_avatar_15", unlock_frame: "unlock_frame_15", unlock_banner: "unlock_banner_15", label: "Set 15" },
   { id: 16, avatar: "avatar_16", frame: "frame_16", banner: "banner_16", unlock_avatar: "unlock_avatar_16", unlock_frame: "unlock_frame_16", unlock_banner: "unlock_banner_16", label: "Set 16" },
-  { id: 17, avatar: "avatar_champion_1", frame: "frame_champion_1", banner: "banner_champion_1", unlock_avatar: "unlock_avatar_champion_1", unlock_frame: "unlock_frame_champion_1", unlock_banner: "unlock_banner_champion_1", label: "Champion 1" },
-  { id: 18, avatar: "avatar_champion_2", frame: "frame_champion_2", banner: "banner_champion_2", unlock_avatar: "unlock_avatar_champion_2", unlock_frame: "unlock_frame_champion_2", unlock_banner: "unlock_banner_champion_2", label: "Champion 2" },
-  { id: 19, avatar: "avatar_champion_3", frame: "frame_champion_3", banner: "banner_champion_3", unlock_avatar: "unlock_avatar_champion_3", unlock_frame: "unlock_frame_champion_3", unlock_banner: "unlock_banner_champion_3", label: "Champion 3" },
-  { id: 20, avatar: "avatar_champion_4", frame: "frame_champion_4", banner: "banner_champion_4", unlock_avatar: "unlock_avatar_champion_4", unlock_frame: "unlock_frame_champion_4", unlock_banner: "unlock_banner_champion_4", label: "Champion 4" },
+  { id: 17, avatar: "avatar_17", frame: "frame_17", banner: "banner_17", unlock_avatar: "unlock_avatar_17", unlock_frame: "unlock_frame_17", unlock_banner: "unlock_banner_17", label: "Set 17" },
+  { id: 18, avatar: "avatar_18", frame: "frame_18", banner: "banner_18", unlock_avatar: "unlock_avatar_18", unlock_frame: "unlock_frame_18", unlock_banner: "unlock_banner_18", label: "Set 18" },
+  { id: 19, avatar: "avatar_champion_1", frame: "frame_champion_1", banner: "banner_champion_1", unlock_avatar: "unlock_avatar_champion_1", unlock_frame: "unlock_frame_champion_1", unlock_banner: "unlock_banner_champion_1", label: "Champion 1" },
+  { id: 20, avatar: "avatar_champion_2", frame: "frame_champion_2", banner: "banner_champion_2", unlock_avatar: "unlock_avatar_champion_2", unlock_frame: "unlock_frame_champion_2", unlock_banner: "unlock_banner_champion_2", label: "Champion 2" },
+  { id: 21, avatar: "avatar_champion_3", frame: "frame_champion_3", banner: "banner_champion_3", unlock_avatar: "unlock_avatar_champion_3", unlock_frame: "unlock_frame_champion_3", unlock_banner: "unlock_banner_champion_3", label: "Champion 3" },
+  { id: 22, avatar: "avatar_champion_4", frame: "frame_champion_4", banner: "banner_champion_4", unlock_avatar: "unlock_avatar_champion_4", unlock_frame: "unlock_frame_champion_4", unlock_banner: "unlock_banner_champion_4", label: "Champion 4" },
 ];
 
 export const ALL_MAP_LOCATION_OBJECTS: string[] = [
@@ -2033,10 +2070,12 @@ export const ALL_MAP_LOCATION_OBJECTS: string[] = [
   "Mountain_apartment_1", "Mountain_apartment_2", "Mountain_apartment_3", "Mountain_apartment_4", "Mountain_apartment_5", "Mountain_apartment_6",
   "Mountain_apartment_7", "Mountain_apartment_8", "Mountain_apartment_9", "Mountain_apartment_11", "Mountain_apartment_13", "Mountain_apartment_14",
   "Mountain_apartment_15", "Mountain_apartment_16", "Mountain_apartment_17", "Mountain_apartment_18", "Mountain_apartment_19",
-  "Speedway_apartment_1", "Speedway_apartment_2", "Speedway_apartment_3",
+  "Speedway_apartment_1", "Speedway_apartment_2", "Speedway_apartment_3", "Airport_apartment_1",
   "club_burnout_rangers", "club_black_lotus", "club_arctic_outlaws", "club_speedstar_energy", "club_grip_masters", "club_chimeras", "club_savage",
-  "club_emeralds", "club_hyper_sonic", "club_spitfire", "club_drift_united", "club_falcons_outlaws", "club_pitons", "club_pythons", "club_speedline_syndicate",
-  "club_streethunters", "club_white_tigers", "club_21_tribe", "club_road_runner", "club_western_sierra"
+  "club_emeralds", "club_hyper_sonic", "club_spitfire", "club_drift_united", "club_falcons_outlaws", "club_pitons", "club_pythons",
+  "club_evil_head", "club_cold_start", "club_speedline_syndicate",
+  "club_streethunters", "club_white_tigers", "club_21_tribe", "club_road_runner", "club_western_sierra",
+  ...PDV81_EXTRA_LOCATION_OBJECTS
 ];
 
 export const MAP_DLC_SHOP_PACKS = [
@@ -2366,16 +2405,120 @@ export function ensureRealEstateSlotsValid(profile: any, unlockAllWorldParts = t
   }
   profile.locations.default.location_objects_set.keys = Array.from(locSet);
 
-  // 4. Ensure all 6 world parts are unlocked (unless preserving 1-by-1 mode)
+  // 4. Ensure all world parts are unlocked (7 maps incl. Airport, unless preserving 1-by-1 mode)
   profile.game_world_parts = profile.game_world_parts || {};
   if (unlockAllWorldParts) {
-    for (const m of ["industrial", "midtown", "suburb", "port", "mountain", "sunset"]) {
+    for (const m of ALL_MAPS) {
       profile.game_world_parts[m] = { unlocked: true };
     }
   }
 
   profile.is_tutorial_finished = true;
   profile.tutorial_step = 600;
+}
+
+export const PDV81_CAR_BODY_PARTS: string[] = Array.from(new Set([
+  "neon_front_static", "neon_side_static", "neon_rear_static",
+  "neon_front_empty", "neon_side_empty", "neon_rear_empty",
+  ...Array.from({ length: 15 }, (_, i) => `neon_animated_${i + 1}`),
+  ...Array.from({ length: 15 }, (_, i) => `neon_front_animated_${i + 1}`),
+  ...Array.from({ length: 15 }, (_, i) => `neon_side_animated_${i + 1}`),
+  ...Array.from({ length: 15 }, (_, i) => `neon_rear_animated_${i + 1}`),
+  "tire_side_wall_empty", "tire_side_wall_donuts", "tire_side_wall_faster_5",
+  ...Array.from({ length: 14 }, (_, i) => `tire_side_wall_${i + 1}`),
+  "exhaust_flame_back_fire_1", "exhaust_flame_back_fire_2", "exhaust_flame_back_fire_3",
+  "exhaust_flame_back_fire_4", "exhaust_flame_back_fire_5", "exhaust_flame_back_fire_6",
+  "exhaust_flame_back_fire_7", "exhaust_flame_back_fire_8", "exhaust_flame_back_fire_9",
+  "exhaust_flame_back_fire_10",
+  "exhaust_flame_nitro_1", "exhaust_flame_nitro_2", "exhaust_flame_nitro_3",
+  "exhaust_flame_nitro_4", "exhaust_flame_nitro_7", "exhaust_flame_nitro_8",
+  "shifter_rcorp", "shifter_recarx", "shifter_crescent", "shifter_iready", "shifter_custom", "shifter_schprothracing",
+  ...Array.from({ length: 8 }, (_, i) => `shifter_schprothracing_${i + 1}`),
+  "steering_wheel_crescent", "steering_wheel_crescent_1",
+  "steering_wheel_mono", "steering_wheel_mono_1",
+  "steering_wheel_rcorp", "steering_wheel_rcorp_1",
+  "steering_wheel_recarx", "steering_wheel_recarx_1",
+  "steering_wheel_schprothracing", "steering_wheel_schprothracing_1",
+  "steering_wheel_toccata", "steering_wheel_toccata_1",
+  "steering_wheel_custom",
+  ...PDV81_EXTRA_CAR_RIMS,
+  ...PDV81_BATTLE_PASS_REWARDS
+    .filter(k => k.startsWith("unlock_number_plate_") || k.startsWith("unlock_numberplate_") || k.startsWith("unlock_wheel_rim_"))
+    .flatMap(k => [k, k.replace(/^unlock_/, "")]),
+  "serafim_pack_1", "livery_lunar_carnival_pack_1"
+]));
+
+export const PDV81_CAR_VINYL_PACKS: string[] = Array.from(new Set([
+  "styling_vinyl_hard_0", "styling_vinyl_hard_1", "styling_vinyl_hard_2", "styling_vinyl_hard_3",
+  "styling_vinyl_soft_0", "styling_vinyl_soft_1", "styling_vinyl_soft_2", "styling_vinyl_soft_3",
+  "vinyls_1_7_0_pack_3", "vinyls_champions", "serafim_pack_1", "livery_lunar_carnival_pack_1",
+  ...PDV81_BATTLE_PASS_REWARDS
+    .filter(k => k.startsWith("unlock_vinyls_") || k.startsWith("unlock_livery_") || k.startsWith("unlock_serafim_"))
+    .map(k => k.replace(/^unlock_/, ""))
+]));
+
+export function unlockAllPdv81AccountRewards(profile: any): any {
+  profile.battle_pass_event_rewards = profile.battle_pass_event_rewards || { keys: [] };
+  if (!Array.isArray(profile.battle_pass_event_rewards.keys)) {
+    profile.battle_pass_event_rewards.keys = [];
+  }
+  const existing = new Set<string>(profile.battle_pass_event_rewards.keys);
+  for (const k of VALID_COSMETIC_KEYS) {
+    existing.add(k);
+  }
+  profile.battle_pass_event_rewards.keys = Array.from(existing);
+
+  profile.owned_styling_vinyls_categories = profile.owned_styling_vinyls_categories || {};
+  const existingCats = new Set<string>(
+    Array.isArray(profile.owned_styling_vinyls_categories.keys) ? profile.owned_styling_vinyls_categories.keys : []
+  );
+  for (const cat of [
+    "Bubble", "Bubble_eye", "Bubble_head", "Bubble_line", "Bubble_lynx",
+    "Bubble_patter", "Bubble_star", "Bubble_world", "champions",
+    "1_7_0_pack_3", "serafim_pack_1", "lunar_carnival"
+  ]) {
+    existingCats.add(cat);
+  }
+  profile.owned_styling_vinyls_categories = { keys: Array.from(existingCats) };
+  return profile;
+}
+
+export function applyAllPdv81PartsToCar(car: any): any {
+  if (!car || typeof car !== "object") return car;
+  car.body_part_set = car.body_part_set || { keys: [] };
+  const bpSet = new Set<string>(Array.isArray(car.body_part_set.keys) ? car.body_part_set.keys : []);
+  for (const part of PDV81_CAR_BODY_PARTS) {
+    bpSet.add(part);
+  }
+  car.body_part_set.keys = Array.from(bpSet);
+
+  car.vinyl_pack_set = car.vinyl_pack_set || { keys: [] };
+  const vpSet = new Set<string>(Array.isArray(car.vinyl_pack_set.keys) ? car.vinyl_pack_set.keys : []);
+  for (const vp of PDV81_CAR_VINYL_PACKS) {
+    vpSet.add(vp);
+  }
+  car.vinyl_pack_set.keys = Array.from(vpSet);
+
+  if (!car.body_kit_set || !Array.isArray(car.body_kit_set.keys) || car.body_kit_set.keys.length === 0) {
+    car.body_kit_set = { keys: ["stock", "street", "drift", "pro_drift", "racing"] };
+  }
+  return car;
+}
+
+export function applyAllPdv81PartsToAllCars(profile: any): { profile: any; carsUpdated: number } {
+  unlockAllPdv81AccountRewards(profile);
+  const items = profile?.cars?.items;
+  if (!items || typeof items !== "object") {
+    return { profile, carsUpdated: 0 };
+  }
+  let carsUpdated = 0;
+  for (const car of Object.values(items) as any[]) {
+    if (car && typeof car === "object") {
+      applyAllPdv81PartsToCar(car);
+      carsUpdated++;
+    }
+  }
+  return { profile, carsUpdated };
 }
 
 export function injectCustomRealEstate(profile: any): any {
@@ -2386,16 +2529,17 @@ export function injectCustomRealEstate(profile: any): any {
 
 export function injectCustomVanity(profile: any): any {
   const custom = CUSTOM_CARS_FLEET;
-  if (!custom) return profile;
   profile.battle_pass_event_rewards = profile.battle_pass_event_rewards || { keys: [] };
   const existing = new Set(profile.battle_pass_event_rewards.keys || []);
-  if (custom.battle_pass_event_rewards?.keys) {
+  if (custom?.battle_pass_event_rewards?.keys) {
     for (const k of custom.battle_pass_event_rewards.keys) {
       existing.add(k);
     }
   }
   profile.battle_pass_event_rewards.keys = Array.from(existing);
-  if (custom.profile) {
+  unlockAllPdv81AccountRewards(profile);
+  applyAllPdv81PartsToAllCars(profile);
+  if (custom?.profile) {
     profile.profile = profile.profile || {};
     profile.profile.avatar = custom.profile.avatar || profile.profile.avatar || "avatar_18";
     profile.profile.banner = custom.profile.banner || profile.profile.banner || "banner_18";
@@ -2427,13 +2571,28 @@ export function injectCustomArmory(profile: any): any {
 
 export function injectCustomClubs(profile: any): any {
   const custom = CUSTOM_CARS_FLEET;
-  if (!custom) return profile;
   profile.clubs = profile.clubs || {};
-  if (custom.clubs) {
+  if (custom?.clubs) {
     for (const [k, v] of Object.entries(custom.clubs)) {
       profile.clubs[k] = profile.clubs[k] || structuredClone(v);
     }
   }
+  profile.race_generators = profile.race_generators || {};
+  for (const clubId of ALL_CLUBS) {
+    profile.clubs[clubId] = profile.clubs[clubId] || {
+      cars: {}, available_races: {}, complete_races: {}, car_statistics: {}
+    };
+    const eliteKey = `${clubId}_elite`;
+    profile.race_generators[eliteKey] = profile.race_generators[eliteKey] || { races_counter: {}, races_set: {} };
+  }
+  profile.locations = profile.locations || {};
+  profile.locations.default = profile.locations.default || {};
+  profile.locations.default.location_objects_set = profile.locations.default.location_objects_set || { keys: [] };
+  const locKeys: string[] = Array.isArray(profile.locations.default.location_objects_set.keys)
+    ? profile.locations.default.location_objects_set.keys
+    : [];
+  if (!locKeys.includes("club_evil_head")) locKeys.push("club_evil_head");
+  profile.locations.default.location_objects_set.keys = locKeys;
   return profile;
 }
 
@@ -2454,21 +2613,20 @@ export function injectExtremeShopPacks(profile: any): any {
 
 export function injectExtremeVanity(profile: any): any {
   const ext = EXTREME_PROFILE;
-  if (!ext) return profile;
   profile.battle_pass_event_rewards = profile.battle_pass_event_rewards || { keys: [] };
   const existing = new Set(profile.battle_pass_event_rewards.keys || []);
-  if (ext.battle_pass_event_rewards?.keys) {
+  if (ext?.battle_pass_event_rewards?.keys) {
     for (const k of ext.battle_pass_event_rewards.keys) {
       existing.add(k);
     }
   }
   profile.battle_pass_event_rewards.keys = Array.from(existing);
-  if (ext.profile) {
-    profile.profile = profile.profile || {};
-    profile.profile.avatar = ext.profile.avatar || profile.profile.avatar || "avatar_18";
-    profile.profile.banner = ext.profile.banner || profile.profile.banner || "banner_18";
-    profile.profile.frame = ext.profile.frame || profile.profile.frame || "frame_18";
-  }
+  unlockAllPdv81AccountRewards(profile);
+  applyAllPdv81PartsToAllCars(profile);
+  profile.profile = profile.profile || {};
+  profile.profile.avatar = ext?.profile?.avatar || profile.profile.avatar || "avatar_18";
+  profile.profile.banner = ext?.profile?.banner || profile.profile.banner || "banner_18";
+  profile.profile.frame = ext?.profile?.frame || profile.profile.frame || "frame_18";
   return profile;
 }
 
@@ -2504,23 +2662,55 @@ export function injectExtremeArmory(profile: any): any {
 
 export function injectExtremeClubs(profile: any): any {
   const ext = EXTREME_PROFILE;
-  if (!ext) return profile;
   profile.clubs = profile.clubs || {};
-  if (ext.clubs) {
+  if (ext?.clubs) {
     for (const [k, v] of Object.entries(ext.clubs)) {
       profile.clubs[k] = profile.clubs[k] || structuredClone(v);
     }
   }
+  profile.race_generators = profile.race_generators || {};
+  for (const clubId of ALL_CLUBS) {
+    profile.clubs[clubId] = profile.clubs[clubId] || {
+      cars: {}, available_races: {}, complete_races: {}, car_statistics: {}
+    };
+    const eliteKey = `${clubId}_elite`;
+    profile.race_generators[eliteKey] = profile.race_generators[eliteKey] || { races_counter: {}, races_set: {} };
+  }
+  profile.locations = profile.locations || {};
+  profile.locations.default = profile.locations.default || {};
+  profile.locations.default.location_objects_set = profile.locations.default.location_objects_set || { keys: [] };
+  const locKeys: string[] = Array.isArray(profile.locations.default.location_objects_set.keys)
+    ? profile.locations.default.location_objects_set.keys
+    : [];
+  if (!locKeys.includes("club_evil_head")) locKeys.push("club_evil_head");
+  profile.locations.default.location_objects_set.keys = locKeys;
   return profile;
 }
 
 export function injectExtremeCollectables(profile: any): any {
   const ext = EXTREME_PROFILE;
-  if (!ext) return profile;
-  if (ext.collectables_events) {
+  if (ext?.collectables_events) {
     profile.collectables_events = structuredClone(ext.collectables_events);
   }
-  if (ext.emoji) {
+  profile.collectables_events = profile.collectables_events || { seed: 0, items: {} };
+  profile.collectables_events.items = profile.collectables_events.items || {};
+  const existingNames = new Set(
+    Object.values(profile.collectables_events.items)
+      .filter((v: any) => v && typeof v === "object")
+      .map((v: any) => v.event_name)
+  );
+  let nextIdx = Object.keys(profile.collectables_events.items).length;
+  for (const evName of PDV81_COLLECTABLES_EVENTS) {
+    if (!existingNames.has(evName)) {
+      profile.collectables_events.items[String(nextIdx++)] = {
+        __desc_id: "default",
+        event_name: evName,
+        collected_objects_set: {}
+      };
+    }
+  }
+  profile.collectables_events.seed = Math.max(Number(profile.collectables_events.seed || 0), nextIdx);
+  if (ext?.emoji) {
     profile.emoji = structuredClone(ext.emoji);
   }
   return profile;
@@ -2553,15 +2743,8 @@ export function injectEliteNeonsAndStyling(profile: any): any {
     if ((item as any)?.__desc_id) extDescMap[(item as any).__desc_id] = item;
   }
 
-  // Pre-populate global Battle Pass rewards (71 license plates, 18 avatars, 18 frames, 18 banners)
-  if (EXTREME_PROFILE?.battle_pass_event_rewards?.keys) {
-    profile.battle_pass_event_rewards = profile.battle_pass_event_rewards || { keys: [] };
-    const bpRewards = new Set(profile.battle_pass_event_rewards.keys || []);
-    for (const k of EXTREME_PROFILE.battle_pass_event_rewards.keys) {
-      bpRewards.add(k);
-    }
-    profile.battle_pass_event_rewards.keys = Array.from(bpRewards);
-  }
+  // Unlock all 318 PDV-81 rewards (animated neons, rims, tire sidewalls, plates, vinyls, shifters, steering wheels, avatars 1-18)
+  unlockAllPdv81AccountRewards(profile);
 
   // Pre-populate global shop owned packs
   if (EXTREME_PROFILE?.shop_owned_packs?.keys) {
@@ -2573,15 +2756,11 @@ export function injectEliteNeonsAndStyling(profile: any): any {
     profile.shop_owned_packs.keys = Array.from(shopPacks);
   }
 
-  const ALL_VINYL_PACKS = [
-    "styling_vinyl_hard_0", "styling_vinyl_hard_1", "styling_vinyl_hard_2", "styling_vinyl_hard_3",
-    "styling_vinyl_soft_0", "styling_vinyl_soft_1", "styling_vinyl_soft_2", "styling_vinyl_soft_3"
-  ];
-
   const ALL_EXHAUST_BACKFIRES = [
     "exhaust_flame_back_fire_1", "exhaust_flame_back_fire_2", "exhaust_flame_back_fire_3",
     "exhaust_flame_back_fire_4", "exhaust_flame_back_fire_5", "exhaust_flame_back_fire_6",
-    "exhaust_flame_back_fire_7", "exhaust_flame_back_fire_8", "exhaust_flame_back_fire_9"
+    "exhaust_flame_back_fire_7", "exhaust_flame_back_fire_8", "exhaust_flame_back_fire_9",
+    "exhaust_flame_back_fire_10"
   ];
 
   const ALL_EXHAUST_NITROS = [
@@ -2589,7 +2768,27 @@ export function injectEliteNeonsAndStyling(profile: any): any {
     "exhaust_flame_nitro_4", "exhaust_flame_nitro_7", "exhaust_flame_nitro_8"
   ];
 
+  const ALL_TIRE_SIDEWALLS = [
+    "tire_side_wall_faster_5",
+    "tire_side_wall_1", "tire_side_wall_2", "tire_side_wall_3", "tire_side_wall_4",
+    "tire_side_wall_6", "tire_side_wall_7", "tire_side_wall_8", "tire_side_wall_9",
+    "tire_side_wall_10", "tire_side_wall_11", "tire_side_wall_12", "tire_side_wall_13", "tire_side_wall_14",
+    "tire_side_wall_donuts"
+  ];
+
+  const ALL_SHIFTERS = [
+    "shifter_schprothracing_1", "shifter_schprothracing_2", "shifter_schprothracing_3", "shifter_schprothracing_4",
+    "shifter_schprothracing_5", "shifter_schprothracing_6", "shifter_schprothracing_7", "shifter_schprothracing_8"
+  ];
+
+  const ALL_STEERING_WHEELS = [
+    "steering_wheel_crescent_1", "steering_wheel_mono_1", "steering_wheel_rcorp_1",
+    "steering_wheel_recarx_1", "steering_wheel_schprothracing_1", "steering_wheel_toccata_1"
+  ];
+
   const ALL_PLATES = [
+    "number_plate_bubble_1", "number_plate_bubble_2",
+    "numberplate_gymkhana_fest_1_Logo", "numberplate_gymkhana_fest_1_number_1", "numberplate_gymkhana_fest_1_number_2",
     "unlock_numberplate_lunarcarnival_gold", "unlock_numberplate_lunarcarnival_white",
     "unlock_numberplate_confrontation_skull", "unlock_numberplate_confrontation_flame",
     "unlock_number_plate_sunset_city_black", "number_plate_gold", "number_plate_stock"
@@ -2601,8 +2800,8 @@ export function injectEliteNeonsAndStyling(profile: any): any {
     if (!car || typeof car !== "object") continue;
     const descId = car.__desc_id;
 
-    // 1. Unlock all 8 vinyl pack sets on every car
-    car.vinyl_pack_set = { keys: [...ALL_VINYL_PACKS] };
+    // 1. Add ALL PDV-81 parts & vinyl packs onto every car (animated neons, rims, plates, tire sidewalls, shifters, steering wheels, flames)
+    applyAllPdv81PartsToCar(car);
 
     // 2. Transfer full multi-layer vinyl liveries if car has no vinyls
     const currentVinylCount = Object.keys(car.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
@@ -2614,25 +2813,7 @@ export function injectEliteNeonsAndStyling(profile: any): any {
       }
     }
 
-    // 3. Unlock all neon body parts, tire sidewalls, flame exhausts, and license plates
-    car.body_part_set = car.body_part_set || { keys: [] };
-    const bpSet = new Set(car.body_part_set.keys || []);
-    const neonParts = [
-      "neon_front_static", "neon_side_static", "neon_rear_static",
-      "neon_front_empty", "neon_side_empty", "neon_rear_empty",
-      "tire_side_wall_empty", "tire_side_wall_9",
-      ...ALL_EXHAUST_BACKFIRES,
-      ...ALL_EXHAUST_NITROS,
-      ...ALL_PLATES
-    ];
-    for (const p of neonParts) bpSet.add(p);
-    car.body_part_set.keys = Array.from(bpSet);
-
-    if (!car.body_kit_set || !Array.isArray(car.body_kit_set.keys) || car.body_kit_set.keys.length === 0) {
-      car.body_kit_set = { keys: ["stock", "street", "drift", "pro_drift", "racing"] };
-    }
-
-    // 4. Ensure Cell 5 (Styling node) exists and equip static neons + smoke + headlight tints
+    // 4. Ensure Cell 5 (Styling node) exists and equip static neons + tire sidewalls + shifters + steering wheels + smoke + headlight tints
     car.tuning = car.tuning || { cells: {} };
     car.tuning.cells = car.tuning.cells || {};
 
@@ -2660,6 +2841,9 @@ export function injectEliteNeonsAndStyling(profile: any): any {
     const pal = NEON_PALETTES[idx % NEON_PALETTES.length];
     const backfireId = ALL_EXHAUST_BACKFIRES[idx % ALL_EXHAUST_BACKFIRES.length];
     const nitroId = ALL_EXHAUST_NITROS[idx % ALL_EXHAUST_NITROS.length];
+    const tireWallId = ALL_TIRE_SIDEWALLS[idx % ALL_TIRE_SIDEWALLS.length];
+    const shifterId = ALL_SHIFTERS[idx % ALL_SHIFTERS.length];
+    const steeringId = ALL_STEERING_WHEELS[idx % ALL_STEERING_WHEELS.length];
     idx++;
 
     // Drift smoke paint
@@ -2713,6 +2897,22 @@ export function injectEliteNeonsAndStyling(profile: any): any {
           }
         }
       }
+    };
+
+    // Tire Sidewall lettering front & rear
+    val.cells.styling_tire_side_wall_front = {
+      stack: { id: tireWallId, _lv: { value: {} } }
+    };
+    val.cells.styling_tire_side_wall_rear = {
+      stack: { id: tireWallId, _lv: { value: {} } }
+    };
+
+    // Interior Pro Shifter & Steering Wheel
+    val.cells.styling_shifter = {
+      stack: { id: shifterId, _lv: { value: {} } }
+    };
+    val.cells.styling_steering_wheel = {
+      stack: { id: steeringId, _lv: { value: {} } }
     };
 
     // Exhaust flame backfire & nitro
@@ -2920,7 +3120,7 @@ export function injectTuningWarehouse(profile: any): any {
 
 export function injectEventCollectables(profile: any): any {
   profile.collectables_events = {
-    seed: 2,
+    seed: 7,
     items: {
       "0": {
         __desc_id: "default",
@@ -2931,7 +3131,12 @@ export function injectEventCollectables(profile: any): any {
         __desc_id: "default",
         event_name: "halloween_2026",
         collected_objects_set: { keys: ["pumpkin_0", "pumpkin_1", "pumpkin_2", "pumpkin_3", "pumpkin_4", "pumpkin_5", "pumpkin_6", "pumpkin_7", "pumpkin_8", "pumpkin_9"] }
-      }
+      },
+      "2": { __desc_id: "default", event_name: "new_year_2027", collected_objects_set: {} },
+      "3": { __desc_id: "default", event_name: "new_year_2027_ramp_01", collected_objects_set: {} },
+      "4": { __desc_id: "default", event_name: "new_year_2027_ramp_02", collected_objects_set: {} },
+      "5": { __desc_id: "default", event_name: "new_year_2027_ramp_03", collected_objects_set: {} },
+      "6": { __desc_id: "default", event_name: "new_year_2027_ramp_06", collected_objects_set: {} }
     }
   };
   return profile;
@@ -3849,6 +4054,11 @@ export const STYLING_NITRO_FLAMES = [
 ];
 
 export const STYLING_LICENSE_PLATES = [
+  { id: "number_plate_bubble_1", label: "Bubble World #1 (PDV 81)" },
+  { id: "number_plate_bubble_2", label: "Bubble World #2 (PDV 81)" },
+  { id: "numberplate_gymkhana_fest_1_Logo", label: "Gymkhana Fest 1 Logo (PDV 81)" },
+  { id: "numberplate_gymkhana_fest_1_number_1", label: "Gymkhana Fest #1 (PDV 81)" },
+  { id: "numberplate_gymkhana_fest_1_number_2", label: "Gymkhana Fest #2 (PDV 81)" },
   { id: "number_plate_akuma_black", label: "Akuma Black (JDM Demon)" },
   { id: "number_plate_al13n", label: "AL13N Area-51 Glow" },
   { id: "number_plate_eternal_black", label: "Eternal Night Black" },
@@ -3859,7 +4069,7 @@ export const STYLING_LICENSE_PLATES = [
   { id: "number_plate_stock", label: "Clean Stock Plate" },
 ];
 
-export const STYLING_WHEEL_RIMS = [
+export const STYLING_WHEEL_RIMS = Array.from(new Set([
   "wheel_rim_1", "wheel_rim_69", "wheel_rim_70", "wheel_rim_73", "wheel_rim_78",
   "wheel_rim_370", "wheel_rim_389", "wheel_rim_700", "wheel_rim_704",
   "wheel_rim_1319", "wheel_rim_1321", "wheel_rim_1322", "wheel_rim_1323",
@@ -3867,7 +4077,8 @@ export const STYLING_WHEEL_RIMS = [
   "wheel_rim_1349", "wheel_rim_1354", "wheel_rim_1357", "wheel_rim_1358",
   "wheel_rim_1362", "wheel_rim_1363", "wheel_rim_1366", "wheel_rim_1367",
   "wheel_rim_1370", "wheel_rim_1373", "wheel_rim_1376", "wheel_rim_1473",
-];
+  ...PDV81_EXTRA_CAR_RIMS
+]));
 
 export const SHOWCAR_VISUAL_THEMES = [
   {
@@ -4062,34 +4273,18 @@ export function modifyCarStylingAndNeon(
   const rimMat = Number.isFinite(Number(opts.rimMaterial)) ? Number(opts.rimMaterial) : 6;
 
   let styledCount = 0;
+  unlockAllPdv81AccountRewards(profile);
   for (const cid of targetKeys) {
     const car = carsObj[cid];
     if (!car || typeof car !== "object") continue;
 
-    // Ensure unlock sets contain neon, plates, flames, and vinyl packs
+    // Ensure all PDV-81 neons, rims, tire sidewalls, plates, shifters, steering wheels, flames & vinyl packs are on each targeted car
+    applyAllPdv81PartsToCar(car);
     car.body_part_set = car.body_part_set || { keys: [] };
     const bpSet = new Set<string>(Array.isArray(car.body_part_set.keys) ? car.body_part_set.keys : []);
-    for (const k of [
-      "neon_front_static", "neon_side_static", "neon_rear_static",
-      "neon_front_empty", "neon_side_empty", "neon_rear_empty",
-      "tire_side_wall_empty", "tire_side_wall_9",
-      ...STYLING_BACKFIRE_FLAMES,
-      ...STYLING_NITRO_FLAMES,
-      ...STYLING_LICENSE_PLATES.map(p => p.id),
-    ]) {
-      bpSet.add(k);
-    }
     if (opts.rimId) bpSet.add(opts.rimId);
     if (opts.rotorId) bpSet.add(opts.rotorId);
     car.body_part_set.keys = Array.from(bpSet);
-
-    car.vinyl_pack_set = car.vinyl_pack_set || { keys: [] };
-    const vpSet = new Set<string>(Array.isArray(car.vinyl_pack_set.keys) ? car.vinyl_pack_set.keys : []);
-    for (const vp of [
-      "styling_vinyl_hard_0", "styling_vinyl_hard_1", "styling_vinyl_hard_2", "styling_vinyl_hard_3",
-      "styling_vinyl_soft_0", "styling_vinyl_soft_1", "styling_vinyl_soft_2", "styling_vinyl_soft_3",
-    ]) vpSet.add(vp);
-    car.vinyl_pack_set.keys = Array.from(vpSet);
 
     // Optional livery transfer from pro build
     if (opts.cloneLiveryFromExtreme && car.__desc_id && extDescMap[car.__desc_id]?.vinyls_slots) {
@@ -4275,10 +4470,8 @@ export function injectVinylPacksAndCategories(
     customCategories?: string[];
   } = {}
 ): { profile: any; updatedCars: number } {
-  const defaultPacks = [
-    "styling_vinyl_hard_0", "styling_vinyl_hard_1", "styling_vinyl_hard_2", "styling_vinyl_hard_3",
-    "styling_vinyl_soft_0", "styling_vinyl_soft_1", "styling_vinyl_soft_2", "styling_vinyl_soft_3",
-  ];
+  const defaultPacks = PDV81_CAR_VINYL_PACKS;
+  unlockAllPdv81AccountRewards(profile);
   let updatedCars = 0;
   const carsObj = profile?.cars?.items;
   if (carsObj && typeof carsObj === "object") {
@@ -4289,6 +4482,7 @@ export function injectVinylPacksAndCategories(
     for (const cid of targetKeys) {
       const car = carsObj[cid];
       if (!car || typeof car !== "object") continue;
+      applyAllPdv81PartsToCar(car);
       const existing = Array.isArray(car.vinyl_pack_set?.keys) ? car.vinyl_pack_set.keys : [];
       car.vinyl_pack_set = { keys: Array.from(new Set([...existing, ...defaultPacks])) };
       updatedCars++;
@@ -4412,7 +4606,7 @@ export function unlockMapsUltimate(profile: any): any {
   if (!profile.game_world_parts || typeof profile.game_world_parts !== "object") {
     profile.game_world_parts = {};
   }
-  for (const m of ["industrial", "midtown", "suburb", "port", "mountain", "sunset"]) {
+  for (const m of ALL_MAPS) {
     profile.game_world_parts[m] = { unlocked: true };
   }
 
@@ -4479,17 +4673,24 @@ export function unlockMapsUltimate(profile: any): any {
   }
   profile.shop_owned_packs.keys = Array.from(ownedPacks);
 
-  // Ensure all 20 street clubs exist on the map without wiping existing completions
+  // Ensure all 22 street clubs + elite generators exist on the map without wiping existing completions
   profile.clubs = profile.clubs || {};
+  if (!profile.race_generators || typeof profile.race_generators !== "object") {
+    profile.race_generators = {};
+  }
   for (const clubId of ALL_CLUBS) {
     if (!profile.clubs[clubId] || typeof profile.clubs[clubId] !== "object") {
       profile.clubs[clubId] = { cars: {}, available_races: {}, complete_races: {}, car_statistics: {} };
     }
+    const eliteKey = `${clubId}_elite`;
+    if (!profile.race_generators[eliteKey]) {
+      profile.race_generators[eliteKey] = { races_counter: {}, races_set: {} };
+    }
   }
-
-  if (!profile.race_generators || typeof profile.race_generators !== "object") {
-    profile.race_generators = {};
+  if (!profile.race_generators.farm_races) {
+    profile.race_generators.farm_races = { races_counter: {}, races_set: {} };
   }
+  injectExtremeCollectables(profile);
   const ts = Math.floor(Date.now() / 1000);
   if (!profile.race_generators.game_world_mountain_farm_races) {
     profile.race_generators.game_world_mountain_farm_races = {};
@@ -6969,10 +7170,10 @@ export function modifyProfile(
           const bannerMatch = key.match(/^unlock_banner_(\d+)$/i);
           const frameMatch = key.match(/^unlock_frame_(\d+)$/i);
           const emojiMatch = key.match(/^unlock_emoji_(\d+)$/i);
-          if (avatarMatch && parseInt(avatarMatch[1], 10) <= 16) return true;
-          if (bannerMatch && parseInt(bannerMatch[1], 10) <= 16) return true;
-          if (frameMatch && parseInt(frameMatch[1], 10) <= 16) return true;
-          if (emojiMatch && parseInt(emojiMatch[1], 10) <= 4) return true;
+          if (avatarMatch && parseInt(avatarMatch[1], 10) <= 18) return true;
+          if (bannerMatch && parseInt(bannerMatch[1], 10) <= 18) return true;
+          if (frameMatch && parseInt(frameMatch[1], 10) <= 18) return true;
+          if (emojiMatch && parseInt(emojiMatch[1], 10) <= 12) return true;
           return false;
         });
       }
@@ -7283,6 +7484,9 @@ export function modifyProfile(
       carObj.consumed_resources.statistic_drive_time = carObj.consumed_resources.statistic_drive_time || { amount: 100 };
       carObj.consumed_resources.statistic_total_distance = carObj.consumed_resources.statistic_total_distance || { amount: 500 };
 
+      // Unlock all PDV-81 parts on newly injected car too
+      applyAllPdv81PartsToCar(carObj);
+
       // RAW ONLY: Do NOT assign to slot, house, or garage!
       profile.cars.items[newIdStr] = carObj;
       existingDescIds.add(descId);
@@ -7344,7 +7548,7 @@ export function modifyProfile(
         profile.profile.banner = nextSet.banner;
       }
     } else if (mode === "custom_count" && (mods.custom_cosmetic_count || 0) > 0) {
-      const count = Math.min(20, Math.max(1, mods.custom_cosmetic_count || 1));
+      const count = Math.min(ORDERED_COSMETIC_SETS.length, Math.max(1, mods.custom_cosmetic_count || 1));
       let added = 0;
       for (const setItem of ORDERED_COSMETIC_SETS) {
         if (!existingKeysSet.has(setItem.unlock_avatar) || !existingKeysSet.has(setItem.unlock_frame)) {
@@ -7371,14 +7575,13 @@ export function modifyProfile(
         profile.profile.banner = setItem.banner;
       }
     } else {
-      // Unlock all 20 sets & valid keys
-      for (const k of VALID_COSMETIC_KEYS) {
-        addKeys(profile.battle_pass_event_rewards.keys, k);
-      }
+      // Unlock all 22 cosmetic sets, all 318 PDV-81 rewards & add all new parts onto every car
+      unlockAllPdv81AccountRewards(profile);
+      applyAllPdv81PartsToAllCars(profile);
       profile.profile = profile.profile || {};
       if (!profile.profile.avatar) profile.profile.avatar = "avatar_champion_4";
-      if (!profile.profile.banner) profile.profile.banner = "banner_14";
-      if (!profile.profile.frame) profile.profile.frame = "frame_11";
+      if (!profile.profile.banner) profile.profile.banner = "banner_18";
+      if (!profile.profile.frame) profile.profile.frame = "frame_18";
     }
 
     profile.emoji = {
@@ -8641,13 +8844,13 @@ app.post(["/api/carx/restore-studio", "/carx/restore-studio"], authMiddleware, a
 
     const appliedTags: string[] = [];
     if (include_extreme_cars) appliedTags.push("117 Extreme Pro Cars");
-    if (include_maps) appliedTags.push("6 Fixed Maps");
-    if (include_real_estates) appliedTags.push("52 Real Estates");
-    if (include_clubs) appliedTags.push("20 Clubs");
+    if (include_maps) appliedTags.push("7 Fixed Maps (incl. Airport)");
+    if (include_real_estates) appliedTags.push("53 Real Estates");
+    if (include_clubs) appliedTags.push("22 Clubs");
     if (currency_mode && currency_mode !== "none") appliedTags.push(`${currency_mode.toUpperCase()} Currency`);
-    if (include_avatars) appliedTags.push("20 Avatar Sets");
+    if (include_avatars) appliedTags.push("22 Avatar Sets & 318 Cosmetics");
     if (include_armory) appliedTags.push("99x Armory");
-    if (include_neons) appliedTags.push("RGB Neons & Liveries");
+    if (include_neons) appliedTags.push("RGB + Animated Neons & All Car Parts");
     if (include_streetpass) appliedTags.push("StreetPass + 1M EP");
     stepsCompleted.push(`Synced all selected modules via NRE-Safe v76 (${appliedTags.join(", ") || "Base Restore"})`);
 
@@ -9147,11 +9350,22 @@ export async function executePythonMapUnlock(
           modified.shop_owned_packs.keys = Array.from(packs);
         }
         ensureRealEstateSlotsValid(modified, false);
+        if (res1.unlockedMap === "airport") {
+          modified.locations = modified.locations || { default: { location_objects_set: { keys: [] } } };
+          modified.locations.default = modified.locations.default || { location_objects_set: { keys: [] } };
+          const lKeys: string[] = Array.isArray(modified.locations.default.location_objects_set?.keys)
+            ? modified.locations.default.location_objects_set.keys
+            : [];
+          for (const k of ["Airport_apartment_1", "gas_station_40", "club_evil_head"]) {
+            if (!lKeys.includes(k)) lKeys.push(k);
+          }
+          modified.locations.default.location_objects_set = { keys: lKeys };
+        }
         return {
           profile: modified,
           message: res1.unlockedMap === "none"
-            ? `✅ All 6/6 World Maps already unlocked via NRE-Safe v76 sync!`
-            : `🗺️ Unlocked map "${res1.unlockedMap.toUpperCase()}" (${res1.totalUnlocked}/6 active) + All 52 Properties synced via NRE-Safe v76!`
+            ? `✅ All 7/7 World Maps (incl. Airport) already unlocked via NRE-Safe v76 sync!`
+            : `🗺️ Unlocked map "${res1.unlockedMap.toUpperCase()}" (${res1.totalUnlocked}/${ALL_MAPS.length} active) + All ${REAL_ESTATE_PROPERTIES.length} Properties synced via NRE-Safe v76!`
         };
       }
       modified = unlockMapsUltimate(modified);
@@ -9160,7 +9374,7 @@ export async function executePythonMapUnlock(
       }
       return {
         profile: modified,
-        message: "✅ Done. All 6 Maps, Mountain/Sunset DLCs, 52 Houses (156 Slots) & Map Properties (Gas/Tuning/Styling/Clubs) synced via NRE-Safe v76!"
+        message: "✅ Done. All 7 Maps (incl. Airport), Mountain/Sunset DLCs, 53 Houses (159 Slots) & Map Properties (Gas/Tuning/Styling/22 Clubs) synced via NRE-Safe v76!"
       };
     }
   );
@@ -9189,7 +9403,7 @@ export async function handleClubsUnlockCore(token: string, userId?: string, devi
       mod.clubs_count = ALL_CLUBS.length;
       return {
         profile: mod,
-        message: "✅ Done. All 20 Racing Clubs and elite records successfully unlocked!"
+        message: `✅ Done. All ${ALL_CLUBS.length} Racing Clubs (incl. Evil Head & Cold Start) and elite records successfully unlocked!`
       };
     }
   );
@@ -9213,7 +9427,7 @@ export async function handleMapRemoveCore(
       removeMapsToStarting(modified, safeMap);
       return {
         profile: modified,
-        message: `🗑️ Removed all extra maps! Only starting map (${safeMap.toUpperCase()}) remains (1/6 active) via NRE-Safe v76.`
+        message: `🗑️ Removed all extra maps! Only starting map (${safeMap.toUpperCase()}) remains (1/${ALL_MAPS.length} active) via NRE-Safe v76.`
       };
     }
   );
@@ -9227,7 +9441,7 @@ export async function handleFixMapsCore(
   email?: string,
   password?: string
 ): Promise<{ success: boolean; message: string; profile?: any; stats?: any }> {
-  console.log("[FIX MAPS ALL-IN-ONE] Healing slots, unlocking all 6 maps, Mountain/Sunset DLCs, 52 estates (156 slots), shops & 20 clubs via NRE-Safe v76...");
+  console.log("[FIX MAPS ALL-IN-ONE] Healing slots, unlocking all 7 maps (incl. Airport), Mountain/Sunset DLCs, 53 estates (159 slots), 57 PDV-81 pins, New Year 2027 & 22 clubs via NRE-Safe v76...");
   return await CarXClient.runNexusV76Sync(
     { token, userId, deviceId, uniqueId, email, password, allowFreshInit: true, label: "FIX_MAPS_ALL" },
     (profile) => {
@@ -9238,7 +9452,7 @@ export async function handleFixMapsCore(
       modified = injectExtremeClubs(modified);
       return {
         profile: modified,
-        message: "✅ Fix Maps Complete! All 6 Zones, Mountain/Sunset DLCs, 52 Estates (156 Slots), 9 Styling/15 Tuning/Gas/Showroom Pins & 20 Racing Clubs synced cleanly!"
+        message: "✅ Fix Maps Complete! All 7 Zones (incl. Airport), Mountain/Sunset DLCs, 53 Estates (159 Slots), 57 PDV-81 Pins, New Year 2027 & 22 Racing Clubs synced cleanly!"
       };
     }
   );
@@ -10175,22 +10389,22 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         successMsg = "✅ Successfully injected Custom Fleet Treasury (+59,664,340 Cash, +14,679 Gold, Lv. 50 EXP)!";
       } else if (service_type === "inject_custom_real_estate") {
         modified = injectCustomRealEstate(profile);
-        successMsg = "✅ Successfully unlocked all 52 Custom Fleet Real Estate properties and garage slots!";
+        successMsg = "✅ Successfully unlocked all 53 Real Estate properties (incl. Airport Apartment 1) and 159 garage slots!";
       } else if (service_type === "inject_custom_vanity") {
         modified = injectCustomVanity(profile);
-        successMsg = "✅ Successfully unlocked all 115+ Custom Fleet Battle Pass plates, liveries, and vanity rewards!";
+        successMsg = "✅ Successfully unlocked all 318 PDV-81 Cosmetics, Plates, Rims & Vinyl Packs and added all parts to every car!";
       } else if (service_type === "inject_custom_armory") {
         modified = injectCustomArmory(profile);
         successMsg = "✅ Successfully stocked your Armory with 99x tire sets and high-performance tuning parts!";
       } else if (service_type === "inject_custom_clubs") {
         modified = injectCustomClubs(profile);
-        successMsg = "✅ Successfully unlocked all 20 Racing Clubs and elite records from Custom Fleet!";
+        successMsg = "✅ Successfully unlocked all 22 Racing Clubs (incl. Evil Head & Cold Start) and elite records!";
       } else if (service_type === "inject_everything_normal") {
         modified = modifyProfile(profile, { get_all_cars: true, unlock_clubs: true, unlock_profile_style: true }, userId);
         modified = injectCustomRealEstate(modified);
         modified = unlockAllMaps(modified);
         modified = injectSafeCurrency(modified, 50000, 5000);
-        successMsg = "✅ Successfully injected Everything (Normal Tier): 98 Cars, All 6 Maps & 52 Real Estate Properties, 20 Racing Clubs, Profile Style, +50,000 Cash, +5,000 Gold, Lv. 50 (93,060 EXP)! Safe from bans.";
+        successMsg = "✅ Successfully injected Everything (Normal Tier): 98 Cars, All 7 Maps (incl. Airport) & 53 Real Estate Properties, 22 Racing Clubs, 318 Cosmetics & Parts on all cars, +50,000 Cash, +5,000 Gold, Lv. 50 (93,060 EXP)!";
       } else if (service_type === "inject_everything_special") {
         modified = modifyProfile(profile, { inject_custom_fleet: true }, userId);
         modified = injectCustomRealEstate(modified);
@@ -10199,7 +10413,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         modified = injectCustomArmory(modified);
         modified = injectCustomClubs(modified);
         modified = injectSafeCurrency(modified, 50000, 5000);
-        successMsg = "✅ Successfully injected Everything (Special Tier): 117 Custom Cars, All 6 Maps & 52 Real Estate Properties, 115+ Vanity Vault, 99x Tires & Armory, 20 Clubs, +50,000 Cash, +5,000 Gold, Lv. 50 (93,060 EXP)!";
+        successMsg = "✅ Successfully injected Everything (Special Tier): 117 Custom Cars, All 7 Maps (incl. Airport) & 53 Real Estates, 318 Vanity & Car Parts, 99x Tires & Armory, 22 Clubs, +50,000 Cash, +5,000 Gold, Lv. 50 (93,060 EXP)!";
       } else if (service_type === "inject_everything_extreme") {
         modified = modifyProfile(profile, { inject_extreme_fleet: true }, userId);
         modified = injectCustomRealEstate(modified);
@@ -10211,7 +10425,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         modified = injectExtremeCollectables(modified);
         modified = injectSafeCurrency(modified, 50000, 5000);
         modified = injectEliteNeonsAndStyling(modified);
-        successMsg = "✅ Successfully injected Everything (Extreme Tier): 117 Pro-Tuned Cars (Stage-5/Swaps), All 6 Maps & 52 Real Estate Properties, 90 Shop Packs, 128 Vanity Rewards, 99x Tires, 29 Tuning Parts, 20 Clubs, Event Collectables & Emojis, +50,000 Cash, +5,000 Gold, Lv. 50 (93,060 EXP)!";
+        successMsg = "✅ Successfully injected Everything (Extreme Tier): 117 Pro-Tuned Cars, All 7 Maps (incl. Airport) & 53 Real Estates, 90 Shop Packs, 318 Vanity Rewards + All Car Parts, 99x Tires, 22 Clubs, New Year 2027 Collectables, +50,000 Cash, +5,000 Gold, Lv. 50!";
       } else if (service_type === "inject_extreme_fleet") {
         const count = random_cars_count ? parseInt(random_cars_count, 10) : undefined;
         const initialCount = Object.keys(profile.cars?.items || {}).length;
@@ -10231,25 +10445,25 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         successMsg = "✅ Successfully unlocked all 90 Special Shop Owned Packs!";
       } else if (service_type === "inject_extreme_vanity") {
         modified = injectExtremeVanity(profile);
-        successMsg = "✅ Successfully unlocked all 128 Battle Pass & Elite Vanity rewards!";
+        successMsg = "✅ Successfully unlocked all 318 PDV-81 Battle Pass & Vanity rewards and added all rims, plates, neons & vinyls onto every car!";
       } else if (service_type === "inject_extreme_armory") {
         modified = injectExtremeArmory(profile);
         successMsg = "✅ Successfully stocked your Armory with 99x tire sets and 29 tuning inventory collections!";
       } else if (service_type === "inject_extreme_clubs") {
         modified = injectExtremeClubs(profile);
-        successMsg = "✅ Successfully unlocked all 20 Racing Clubs and elite boss records!";
+        successMsg = "✅ Successfully unlocked all 22 Racing Clubs (incl. Evil Head & Cold Start) and elite boss records!";
       } else if (service_type === "inject_extreme_collectables") {
         modified = injectExtremeCollectables(profile);
-        successMsg = "✅ Successfully unlocked Halloween 2026, First Event Collectables, and quick-chat emojis!";
+        successMsg = "✅ Successfully unlocked New Year 2027 (+ 4 Ramps), Halloween 2026, First Event Collectables & quick-chat emojis!";
       } else if (service_type === "inject_extreme_treasury") {
         modified = injectSafeCurrency(profile, 50000, 5000);
         successMsg = "✅ Successfully injected Safe Treasury (+50,000 Cash, +5,000 Gold, Lv. 50 93,060 EXP)!";
       } else if (service_type === "inject_elite_neon") {
         modified = injectEliteNeonsAndStyling(profile);
-        successMsg = "✅ Successfully unlocked & equipped 3-Way Static RGB Neons (12 Colorways), 16,000+ Vinyl Liveries, 8 Vinyl Packs, Drift Smoke, Headlight Tints, Limo Tint, and Spitting Exhaust Flames on all garage cars!";
+        successMsg = "✅ Unlocked & equipped 3-Way RGB + 15 Animated Neons, 145 Wheel Rims, 14 Tire Sidewalls, 76 Plates, 8 Shifters, 6 Steering Wheels, 26 Vinyl Packs, Drift Smoke & Flames onto EVERY car!";
       } else if (service_type === "inject_elite_pack" || service_type === "inject_everything_elite") {
         modified = injectCompleteElitePack(profile);
-        successMsg = "✅ Successfully unlocked Complete Elite Pack! 90 Shop Packs, 128 Vanity & 67 License Plates, 99x Tires & Armory, 20 Clubs & Boss Records, 3-Star Freeride Stunts, and Static Neons + Drift Smoke equipped on all cars!";
+        successMsg = "✅ Complete Elite Pack synced! Airport + 7 Maps, 53 Houses, 22 Clubs, New Year 2027, 90 Packs, 318 Rewards, 15 Animated + RGB Neons, 145 Rims, 76 Plates & All Parts applied on EVERY car!";
       } else if (service_type === "inject_everything_overdrive") {
         modified = injectEverythingOverdrive(profile);
         successMsg = "✅ Successfully injected Everything (Overdrive Tier): 3-Star Freeride Stunts, Instant Deliveries Reset, 100L Fleet Fuel & Nitro Overclock, Top-10 Leaderboard Badges, Quests Complete & Safe Currency!";
@@ -10338,13 +10552,13 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         const addedCount = Math.max(0, finalAvatars - initialAvatars);
 
         if (cosmeticMode === "next" || customCount === 1) {
-          successMsg = `✅ Successfully unlocked next Avatar & Frame one-by-one! (${finalAvatars}/20 Avatars, ${finalFrames}/20 Frames unlocked).`;
+          successMsg = `✅ Successfully unlocked next Avatar & Frame one-by-one! (${finalAvatars}/22 Avatars, ${finalFrames}/22 Frames unlocked).`;
         } else if (cosmeticMode === "custom_count" && customCount) {
-          successMsg = `✅ Successfully unlocked ${addedCount} Avatars & Frames one-by-one! (${finalAvatars}/20 Avatars, ${finalFrames}/20 Frames unlocked).`;
+          successMsg = `✅ Successfully unlocked ${addedCount} Avatars & Frames one-by-one! (${finalAvatars}/22 Avatars, ${finalFrames}/22 Frames unlocked).`;
         } else if (cosmeticMode === "specific" && setId) {
-          successMsg = `✅ Successfully unlocked & equipped Set ${setId}! (${finalAvatars}/20 Avatars, ${finalFrames}/20 Frames unlocked).`;
+          successMsg = `✅ Successfully unlocked & equipped Set ${setId}! (${finalAvatars}/22 Avatars, ${finalFrames}/22 Frames unlocked).`;
         } else {
-          successMsg = `✅ Successfully unlocked all ${finalAvatars}/20 Avatars & ${finalFrames}/20 Frames!`;
+          successMsg = `✅ Successfully unlocked all 22 Cosmetic Sets, 318 PDV-81 Rewards & added all parts to EVERY car!`;
         }
       } else if (service_type === "inject_car") {
         if (!inject_car) {

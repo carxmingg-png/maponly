@@ -407,12 +407,12 @@ function BatchForm({ userToken }: { userToken: string }) {
 
       {/* Row 4: Cooler Toggles */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-        <Toggle label="🗺️ All 6 Maps (Fixed Maps + DLCs)" checked={includeMaps} onChange={setIncludeMaps} accent="bg-cyan-500/10 border-cyan-500 text-cyan-300" />
-        <Toggle label="🏠 52 Real Estates & 156 Slots" checked={includeRealEstates} onChange={setIncludeRealEstates} accent="bg-emerald-500/10 border-emerald-500 text-emerald-300" />
-        <Toggle label="🏁 All 20 Racing Clubs & Bosses" checked={includeClubs} onChange={setIncludeClubs} accent="bg-purple-500/10 border-purple-500 text-purple-300" />
-        <Toggle label="🎭 20 Avatars, Frames, Banners & Emojis" checked={includeProfileStyle} onChange={setIncludeProfileStyle} accent="bg-pink-500/10 border-pink-500 text-pink-300" />
+        <Toggle label="🗺️ All 7 Maps (Airport + Fixed Maps + DLCs)" checked={includeMaps} onChange={setIncludeMaps} accent="bg-cyan-500/10 border-cyan-500 text-cyan-300" />
+        <Toggle label="🏠 53 Real Estates & 159 Slots" checked={includeRealEstates} onChange={setIncludeRealEstates} accent="bg-emerald-500/10 border-emerald-500 text-emerald-300" />
+        <Toggle label="🏁 All 22 Racing Clubs & Bosses" checked={includeClubs} onChange={setIncludeClubs} accent="bg-purple-500/10 border-purple-500 text-purple-300" />
+        <Toggle label="🎭 22 Avatars, Frames, Banners & 318 Rewards" checked={includeProfileStyle} onChange={setIncludeProfileStyle} accent="bg-pink-500/10 border-pink-500 text-pink-300" />
         <Toggle label="🔧 99x Tire Sets & Tuning Armory" checked={includeArmory} onChange={setIncludeArmory} accent="bg-rose-500/10 border-rose-500 text-rose-300" />
-        <Toggle label="🌈 3-Way RGB Neons & Master Liveries" checked={includeNeons} onChange={setIncludeNeons} accent="bg-indigo-500/10 border-indigo-500 text-indigo-300" />
+        <Toggle label="🌈 RGB + Animated Neons & All Car Parts" checked={includeNeons} onChange={setIncludeNeons} accent="bg-indigo-500/10 border-indigo-500 text-indigo-300" />
         <Toggle label="🎟️ StreetPass 1.25 + 1,000,000 EP" checked={includeStreetPass} onChange={setIncludeStreetPass} accent="bg-yellow-500/10 border-yellow-500 text-yellow-300" />
       </div>
 
@@ -1095,12 +1095,12 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
             <div className="text-[10px] font-mono uppercase text-zinc-400 font-bold">Select Everything To Inject At Once:</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               <Toggle label="🔥 Extreme Pro Cars (117 Stage-5)" checked={rsExtremeCars} onChange={setRsExtremeCars} accent="bg-rose-500/15 border-rose-500 text-rose-300" />
-              <Toggle label="🗺️ All 6 Maps (Fixed Maps + DLCs)" checked={rsMaps} onChange={setRsMaps} accent="bg-cyan-500/15 border-cyan-500 text-cyan-300" />
-              <Toggle label="🏠 52 Real Estates & Properties" checked={rsRealEstates} onChange={setRsRealEstates} accent="bg-emerald-500/15 border-emerald-500 text-emerald-300" />
-              <Toggle label="🏁 All 20 Racing Clubs & Bosses" checked={rsClubs} onChange={setRsClubs} accent="bg-teal-500/15 border-teal-500 text-teal-300" />
-              <Toggle label="🎭 20 Avatars, Banners & Frames" checked={rsAvatars} onChange={setRsAvatars} accent="bg-pink-500/15 border-pink-500 text-pink-300" />
+              <Toggle label="🗺️ All 7 Maps (Airport + Fixed Maps + DLCs)" checked={rsMaps} onChange={setRsMaps} accent="bg-cyan-500/15 border-cyan-500 text-cyan-300" />
+              <Toggle label="🏠 53 Real Estates & Properties" checked={rsRealEstates} onChange={setRsRealEstates} accent="bg-emerald-500/15 border-emerald-500 text-emerald-300" />
+              <Toggle label="🏁 All 22 Racing Clubs & Bosses" checked={rsClubs} onChange={setRsClubs} accent="bg-teal-500/15 border-teal-500 text-teal-300" />
+              <Toggle label="🎭 22 Avatars, Banners & 318 Cosmetics" checked={rsAvatars} onChange={setRsAvatars} accent="bg-pink-500/15 border-pink-500 text-pink-300" />
               <Toggle label="🔧 99x Tire Armory & Parts" checked={rsArmory} onChange={setRsArmory} accent="bg-amber-500/15 border-amber-500 text-amber-300" />
-              <Toggle label="🌈 3-Way RGB Neons & Liveries" checked={rsNeons} onChange={setRsNeons} accent="bg-purple-500/15 border-purple-500 text-purple-300" />
+              <Toggle label="🌈 RGB + Animated Neons & All Car Parts" checked={rsNeons} onChange={setRsNeons} accent="bg-purple-500/15 border-purple-500 text-purple-300" />
               <Toggle label="🎟️ StreetPass 1.25 + 1,000,000 EP" checked={rsStreetPass} onChange={setRsStreetPass} accent="bg-yellow-500/15 border-yellow-500 text-yellow-300" />
             </div>
             <div className="pt-1">
@@ -2821,7 +2821,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       countVal = 1;
     } else if (cosmeticsMode === "custom") {
       modeVal = "custom_count";
-      countVal = Math.min(20, Math.max(1, Number(customCosmeticCount) || 1));
+      countVal = Math.min(22, Math.max(1, Number(customCosmeticCount) || 1));
     } else if (cosmeticsMode === "specific") {
       modeVal = "specific";
       setId = selectedCosmeticSet;
@@ -2845,8 +2845,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const COSMETICS_MODES = [
     { v: "next", l: "Next (+1)", sub: "One by One" },
     { v: "custom", l: "Custom", sub: "Add X Sets" },
-    { v: "specific", l: "Specific", sub: "Pick Set 1-20" },
-    { v: "all", l: "All Sets", sub: "20 Avatars & Frames" },
+    { v: "specific", l: "Specific", sub: "Pick Set 1-22" },
+    { v: "all", l: "All Sets + Parts", sub: "22 Sets · 318 Items · All Cars" },
   ];
 
   const COSMETIC_SETS_OPTIONS = [
@@ -2866,10 +2866,12 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     { id: 14, label: "Set 14 (Avatar 14 / Frame 14)" },
     { id: 15, label: "Set 15 (Avatar 15 / Frame 15)" },
     { id: 16, label: "Set 16 (Avatar 16 / Frame 16)" },
-    { id: 17, label: "Champion 1 (Golden Cup 1)" },
-    { id: 18, label: "Champion 2 (Golden Cup 2)" },
-    { id: 19, label: "Champion 3 (Golden Cup 3)" },
-    { id: 20, label: "Champion 4 (Crown Champ 4)" },
+    { id: 17, label: "Set 17 (Avatar 17 / Frame 17)" },
+    { id: 18, label: "Set 18 (Avatar 18 / Frame 18)" },
+    { id: 19, label: "Champion 1 (Golden Cup 1)" },
+    { id: 20, label: "Champion 2 (Golden Cup 2)" },
+    { id: 21, label: "Champion 3 (Golden Cup 3)" },
+    { id: 22, label: "Champion 4 (Crown Champ 4)" },
   ];
 
   const filteredFleet = (profile?.cars_list || []).filter(c =>
@@ -3168,7 +3170,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               onClick={handleQuickRestoreCurrentAccount}
               disabled={restoreDashboardAcc.isPending}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 hover:from-cyan-500/30 hover:to-emerald-500/30 border border-cyan-500/40 text-cyan-300 font-mono text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-sm disabled:opacity-40"
-              title="Inject Extreme Cars + 6 Fixed Maps + 52 Real Estates + 20 Clubs + Medium Currency at once"
+              title="Inject Extreme Cars + 7 Fixed Maps (incl. Airport) + 53 Real Estates + 22 Clubs + Medium Currency at once"
             >
               <RefreshCw className={`h-3.5 w-3.5 text-cyan-400 ${restoreDashboardAcc.isPending ? "animate-spin" : ""}`} />
               {restoreDashboardAcc.isPending ? "Restoring..." : "Restore Pack"}
@@ -3296,7 +3298,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
           />
           <StatBadge
             label="Maps Unlocked"
-            value={profile ? `${profile.maps_count ?? 0}/6 Maps` : "Loading..."}
+            value={profile ? `${profile.maps_count ?? 0}/7 Maps` : "Loading..."}
             icon="🗺️"
             accent="border-teal-500/40 bg-teal-950/20"
           />
@@ -3607,8 +3609,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <Map className="w-4 h-4 text-cyan-400" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
-                  <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP &amp; REAL ESTATE</h3>
+                  <p className="text-[10px] font-chakra text-cyan-300/80">7 Zones (incl. Airport) · 53 Garages · 22 Clubs</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
@@ -3617,20 +3619,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
+              Unlocks Airport, Mountain, Sunset, Port, Suburb, Industrial &amp; Midtown map zones plus all 53 houses and 22 clubs safely without slot corruption.
             </p>
 
             <div className="grid grid-cols-2 gap-2 py-1">
               <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
                 <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
                 <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
-                  {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
+                  {profile ? `${profile.maps_count ?? 0} / 7 Active` : "7 Zones"}
                 </div>
               </div>
               <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
-                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages &amp; Clubs</div>
                 <div className="text-base font-black text-purple-300 font-mono mt-0.5">
-                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
+                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "53H · 22C"}
                 </div>
               </div>
             </div>
@@ -3680,30 +3682,30 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <Bookmark className="w-4 h-4 text-blue-400" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM REAL ESTATE PORTFOLIO (52 ESTATES)</h3>
-                  <p className="text-[10px] font-chakra text-blue-300/80">52 Estates · All Garages & Slots Unlocked</p>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM REAL ESTATE PORTFOLIO (53 ESTATES)</h3>
+                  <p className="text-[10px] font-chakra text-blue-300/80">53 Estates (incl. Airport Apt 1) · 159 Garage Slots</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 font-bold uppercase">
-                52 HOUSES
+                53 HOUSES
               </span>
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks all 52 luxury apartments across Midtown, Mountain, Speedway, and Industrial with 100% purchased status and active garage slots.
+              Unlocks all 53 luxury apartments across Airport, Midtown, Mountain, Speedway, and Industrial with 100% purchased status and active garage slots.
             </p>
 
             <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
               <div className="flex justify-between text-zinc-400">
-                <span>Midtown Apartments:</span>
-                <span className="text-blue-400 font-bold">12 Properties</span>
+                <span>Midtown &amp; Airport:</span>
+                <span className="text-blue-400 font-bold">13 Properties</span>
               </div>
               <div className="flex justify-between text-zinc-400">
                 <span>Mountain Villas:</span>
                 <span className="text-blue-400 font-bold">19 Properties</span>
               </div>
               <div className="flex justify-between text-zinc-400">
-                <span>Speedway & Suburb:</span>
+                <span>Speedway &amp; Suburb:</span>
                 <span className="text-blue-400 font-bold">15 Properties</span>
               </div>
               <div className="flex justify-between text-zinc-400">
@@ -3721,7 +3723,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             >
               {injectCustomPerk.isPending ? (
                 <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING ESTATES...</span>
-              ) : "🏠 UNLOCK ALL 52 REAL ESTATES & SLOTS"}
+              ) : "🏠 UNLOCK ALL 53 REAL ESTATES & SLOTS"}
             </button>
             {results.inject_custom_real_estate && (
               <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_real_estate.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -3826,17 +3828,17 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <Users className="w-4 h-4 text-teal-400" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM CLUBS SYNDICATE (20 CLUBS)</h3>
-                  <p className="text-[10px] font-chakra text-teal-300/80">20 Racing Clubs · Elite Boss Defeats & Records</p>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM CLUBS SYNDICATE (22 CLUBS)</h3>
+                  <p className="text-[10px] font-chakra text-teal-300/80">22 Racing Clubs (incl. Evil Head &amp; Cold Start)</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold uppercase">
-                20 CLUBS
+                22 CLUBS
               </span>
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks complete membership and boss challenge progress for all 20 street clubs (Burnout Rangers, Spitfire, Emeralds, White Tigers, etc.).
+              Unlocks complete membership and boss challenge progress for all 22 street clubs (including Evil Head, Cold Start, Burnout Rangers, Spitfire, Emeralds, White Tigers).
             </p>
 
             <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
@@ -3845,8 +3847,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 <span className="text-teal-400 font-bold">White Tigers, Pythons, Spitfire</span>
               </div>
               <div className="flex justify-between text-zinc-400">
-                <span>Tier 4-5 Clubs:</span>
-                <span className="text-teal-400 font-bold">Burnout Rangers, Black Lotus, Emeralds</span>
+                <span>New &amp; Elite Clubs:</span>
+                <span className="text-teal-400 font-bold">Evil Head, Cold Start, Emeralds</span>
               </div>
             </div>
           </div>
@@ -3859,7 +3861,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             >
               {injectCustomPerk.isPending ? (
                 <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING CLUBS...</span>
-              ) : "🏆 UNLOCK ALL 20 RACING CLUBS"}
+              ) : "🏆 UNLOCK ALL 22 RACING CLUBS"}
             </button>
             {results.inject_custom_clubs && (
               <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -3883,12 +3885,12 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30 font-bold uppercase">
-                {profile ? `${profile.avatars_count ?? 0}/20 Sets` : "20 Sets"}
+                {profile ? `${profile.avatars_count ?? 0}/22 Sets` : "22 Sets"}
               </span>
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Inject custom profile avatars, frames & banners one by one like cars or unlock all 20 sets at once.
+              Inject profile avatars 1-18, champion sets &amp; frames one-by-one, or unlock all 318 PDV-81 rewards + add all new parts to every garage car.
             </p>
 
             <div className="grid grid-cols-2 gap-1.5">
@@ -3922,7 +3924,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     value={customCosmeticCount}
                     onChange={setCustomCosmeticCount}
                     min={1}
-                    max={20}
+                    max={22}
                     placeholder="1"
                     icon="🎨"
                     accent="text-pink-300"
@@ -3975,7 +3977,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   ? `👤 INJECT ${customCosmeticCount || 1} SETS (ONE-BY-ONE)`
                   : cosmeticsMode === "specific"
                   ? `👤 EQUIP SET #${selectedCosmeticSet}`
-                  : "👤 UNLOCK ALL 20 AVATARS & FRAMES"
+                  : "👤 UNLOCK 22 SETS + 318 REWARDS & CAR PARTS"
               )}
             </button>
             {results.profileStyle && (
@@ -4185,8 +4187,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <Map className="w-4 h-4 text-cyan-400" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
-                  <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP &amp; REAL ESTATE</h3>
+                  <p className="text-[10px] font-chakra text-cyan-300/80">7 Zones (incl. Airport) · 53 Garages · 22 Clubs</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
@@ -4195,20 +4197,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
+              Unlocks Airport, Mountain, Sunset, Port, Suburb, Industrial &amp; Midtown map zones plus all 53 houses and 22 clubs safely without slot corruption.
             </p>
 
             <div className="grid grid-cols-2 gap-2 py-1">
               <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
                 <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
                 <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
-                  {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
+                  {profile ? `${profile.maps_count ?? 0} / 7 Active` : "7 Zones"}
                 </div>
               </div>
               <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
-                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages &amp; Clubs</div>
                 <div className="text-base font-black text-purple-300 font-mono mt-0.5">
-                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
+                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "53H · 22C"}
                 </div>
               </div>
             </div>
@@ -4315,30 +4317,30 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <Bookmark className="w-4 h-4 text-blue-400" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM REAL ESTATE PORTFOLIO (52 ESTATES)</h3>
-                  <p className="text-[10px] font-chakra text-blue-300/80">52 Estates · All Garages & Slots Unlocked</p>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM REAL ESTATE PORTFOLIO (53 ESTATES)</h3>
+                  <p className="text-[10px] font-chakra text-blue-300/80">53 Estates (incl. Airport Apt 1) · 159 Garage Slots</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/40 font-bold uppercase">
-                52 HOUSES
+                53 HOUSES
               </span>
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks all 52 luxury apartments across Midtown, Mountain, Speedway, and Industrial with 100% purchased status and active garage slots.
+              Unlocks all 53 luxury apartments across Airport, Midtown, Mountain, Speedway, and Industrial with 100% purchased status and active garage slots.
             </p>
 
             <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
               <div className="flex justify-between text-zinc-400">
-                <span>Midtown Apartments:</span>
-                <span className="text-blue-400 font-bold">12 Properties</span>
+                <span>Midtown &amp; Airport:</span>
+                <span className="text-blue-400 font-bold">13 Properties</span>
               </div>
               <div className="flex justify-between text-zinc-400">
                 <span>Mountain Villas:</span>
                 <span className="text-blue-400 font-bold">19 Properties</span>
               </div>
               <div className="flex justify-between text-zinc-400">
-                <span>Speedway & Suburb:</span>
+                <span>Speedway &amp; Suburb:</span>
                 <span className="text-blue-400 font-bold">15 Properties</span>
               </div>
               <div className="flex justify-between text-zinc-400">
@@ -4356,7 +4358,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             >
               {injectCustomPerk.isPending ? (
                 <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING ESTATES...</span>
-              ) : "🏠 UNLOCK ALL 52 REAL ESTATES & SLOTS"}
+              ) : "🏠 UNLOCK ALL 53 REAL ESTATES & SLOTS"}
             </button>
             {results.inject_custom_real_estate && (
               <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_real_estate.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -4376,31 +4378,31 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <Trophy className="w-4 h-4 text-fuchsia-400" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM VANITY VAULT (115+ REWARDS)</h3>
-                  <p className="text-[10px] font-chakra text-fuchsia-300/80">Lunar, Halloween & Championship Plates · 1-18 Avatars</p>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM VANITY &amp; CAR PARTS (318 REWARDS)</h3>
+                  <p className="text-[10px] font-chakra text-fuchsia-300/80">15 Animated Neons · 116 Rims · 76 Plates · 1-18 Avatars</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 font-bold uppercase">
-                115+ ITEMS
+                318 ITEMS
               </span>
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks all 115+ event numberplates, special festival liveries, tire sidewall lettering, and complete Avatars, Banners, and Frames 1-18.
+              Unlocks all 318 cosmetics (animated neons, wheel rims, bubble vinyls, 76 plates, tire sidewalls 1-14, shifters, steering wheels &amp; avatars 1-18) and applies all parts to every car.
             </p>
 
             <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
               <div className="flex justify-between text-zinc-400">
                 <span>Special Plates:</span>
-                <span className="text-fuchsia-400 font-bold">Lunar Gold, Halloween, Oni, etc.</span>
+                <span className="text-fuchsia-400 font-bold">76 Plates (Bubble, Gymkhana, Lunar)</span>
               </div>
               <div className="flex justify-between text-zinc-400">
                 <span>Vanity Sets:</span>
-                <span className="text-fuchsia-400 font-bold">Avatars 1-18, Banners & Frames</span>
+                <span className="text-fuchsia-400 font-bold">Avatars 1-18, Banners &amp; Frames</span>
               </div>
               <div className="flex justify-between text-zinc-400">
-                <span>Tires & Emojis:</span>
-                <span className="text-fuchsia-400 font-bold">Sidewall 9 & StreetPass Emojis</span>
+                <span>Added To Cars:</span>
+                <span className="text-fuchsia-400 font-bold">15 Neons · 145 Rims · 14 Sidewalls</span>
               </div>
             </div>
           </div>
@@ -4412,8 +4414,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               className="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-fuchsia-500 hover:from-fuchsia-500 hover:to-pink-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(217,70,239,0.25)] hover:shadow-[0_0_30px_rgba(217,70,239,0.4)] cursor-pointer"
             >
               {injectCustomPerk.isPending ? (
-                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING VANITY...</span>
-              ) : "🎖️ UNLOCK ALL 115+ VANITY ITEMS"}
+                <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING VANITY &amp; CAR PARTS...</span>
+              ) : "🎖️ UNLOCK 318 VANITY ITEMS + ALL CAR PARTS"}
             </button>
             {results.inject_custom_vanity && (
               <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_vanity.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -4484,17 +4486,17 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <Users className="w-4 h-4 text-teal-400" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM CLUBS SYNDICATE (20 CLUBS)</h3>
-                  <p className="text-[10px] font-chakra text-teal-300/80">20 Racing Clubs · Elite Boss Defeats & Records</p>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM CLUBS SYNDICATE (22 CLUBS)</h3>
+                  <p className="text-[10px] font-chakra text-teal-300/80">22 Racing Clubs (incl. Evil Head &amp; Cold Start)</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold uppercase">
-                20 CLUBS
+                22 CLUBS
               </span>
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks complete membership and boss challenge progress for all 20 street clubs (Burnout Rangers, Spitfire, Emeralds, White Tigers, etc.).
+              Unlocks complete membership and boss challenge progress for all 22 street clubs (including Evil Head, Cold Start, Burnout Rangers, Spitfire, Emeralds, White Tigers).
             </p>
 
             <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
@@ -4503,8 +4505,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 <span className="text-teal-400 font-bold">White Tigers, Pythons, Spitfire</span>
               </div>
               <div className="flex justify-between text-zinc-400">
-                <span>Tier 4-5 Clubs:</span>
-                <span className="text-teal-400 font-bold">Burnout Rangers, Black Lotus, Emeralds</span>
+                <span>New &amp; Elite Clubs:</span>
+                <span className="text-teal-400 font-bold">Evil Head, Cold Start, Emeralds</span>
               </div>
             </div>
           </div>
@@ -4517,7 +4519,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             >
               {injectCustomPerk.isPending ? (
                 <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING CLUBS...</span>
-              ) : "🏆 UNLOCK ALL 20 RACING CLUBS"}
+              ) : "🏆 UNLOCK ALL 22 RACING CLUBS"}
             </button>
             {results.inject_custom_clubs && (
               <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -4666,8 +4668,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <Map className="w-4 h-4 text-cyan-400" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP & REAL ESTATE</h3>
-                  <p className="text-[10px] font-chakra text-cyan-300/80">6 Zones · 52 Garages · 22 Clubs</p>
+                  <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">WORLD MAP &amp; REAL ESTATE</h3>
+                  <p className="text-[10px] font-chakra text-cyan-300/80">7 Zones (incl. Airport) · 53 Garages · 22 Clubs</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
@@ -4676,20 +4678,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks Mountain, Sunset, Port, Suburb & Midtown world map zones plus all 52 player houses and 22 clubs one-by-one under the hood without slot corruption.
+              Unlocks Airport, Mountain, Sunset, Port, Suburb, Industrial &amp; Midtown map zones plus all 53 houses and 22 clubs safely without slot corruption.
             </p>
 
             <div className="grid grid-cols-2 gap-2 py-1">
               <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-3 text-center">
                 <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">World Maps</div>
                 <div className="text-base font-black text-cyan-300 font-mono mt-0.5">
-                  {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
+                  {profile ? `${profile.maps_count ?? 0} / 7 Active` : "7 Zones"}
                 </div>
               </div>
               <div className="bg-black/60 border border-purple-500/30 rounded-xl p-3 text-center">
-                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages & Clubs</div>
+                <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase tracking-wider">Garages &amp; Clubs</div>
                 <div className="text-base font-black text-purple-300 font-mono mt-0.5">
-                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 22C"}
+                  {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "53H · 22C"}
                 </div>
               </div>
             </div>
@@ -4792,23 +4794,23 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       <Trophy className="w-4 h-4 text-fuchsia-400" />
                     </div>
                     <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">EXTREME VANITY VAULT (128 ITEMS)</h3>
-                      <p className="text-[10px] font-chakra text-fuchsia-300/80">Battle Pass Plates · Rare Avatars</p>
+                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">EXTREME VANITY &amp; PARTS (318 ITEMS)</h3>
+                      <p className="text-[10px] font-chakra text-fuchsia-300/80">15 Animated Neons · 116 Rims · 76 Plates</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 font-bold uppercase">
-                    128 KEYS
+                    318 KEYS
                   </span>
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks all 128 Battle Pass season rewards, event vanity items, custom license plates, frames, and driver avatars from the extreme profile.
+                  Unlocks all 318 Battle Pass &amp; PDV-81 rewards (animated neons, wheel rims, bubble vinyls, tire sidewalls, shifters, plates &amp; avatars 1-18) and applies all parts onto every car.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
                   <div className="flex justify-between text-zinc-400">
                     <span>Reward Keys:</span>
-                    <span className="text-fuchsia-400 font-bold">128 Total Unlocks</span>
+                    <span className="text-fuchsia-400 font-bold">318 Unlocks + All Cars Updated</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Avatar / Banner:</span>
@@ -4824,8 +4826,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 shadow-[0_0_20px_rgba(217,70,239,0.25)] hover:shadow-[0_0_30px_rgba(217,70,239,0.4)] cursor-pointer"
                 >
                   {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING VANITY...</span>
-                  ) : "👑 UNLOCK 128 BATTLE PASS & VANITY REWARDS"}
+                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING VANITY &amp; CAR PARTS...</span>
+                  ) : "👑 UNLOCK 318 REWARDS + ADD PARTS TO ALL CARS"}
                 </button>
                 {results.inject_extreme_vanity && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_extreme_vanity.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -4898,23 +4900,23 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       <Users className="w-4 h-4 text-teal-400" />
                     </div>
                     <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">EXTREME CLUBS (20 CLUBS & BOSSES)</h3>
-                      <p className="text-[10px] font-chakra text-teal-300/80">20 Racing Clubs · Authentic Boss Records</p>
+                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">EXTREME CLUBS (22 CLUBS &amp; BOSSES)</h3>
+                      <p className="text-[10px] font-chakra text-teal-300/80">22 Racing Clubs (incl. Evil Head &amp; Cold Start)</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold uppercase">
-                    20 CLUBS
+                    22 CLUBS
                   </span>
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks all 20 Racing Clubs with authentic leader progression, completed boss battles, trophies, and elite club triggers.
+                  Unlocks all 22 Racing Clubs (including Evil Head &amp; Cold Start) with authentic leader progression, completed boss battles, trophies, and elite club triggers.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
                   <div className="flex justify-between text-zinc-400">
                     <span>Clubs Total:</span>
-                    <span className="text-teal-400 font-bold">20 Official Clubs</span>
+                    <span className="text-teal-400 font-bold">22 Official Clubs</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Boss Victories:</span>
@@ -4931,7 +4933,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 >
                   {injectCustomPerk.isPending ? (
                     <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING CLUBS...</span>
-                  ) : "🏆 UNLOCK 20 CLUBS & BOSS RECORDS"}
+                  ) : "🏆 UNLOCK 22 CLUBS & BOSS RECORDS"}
                 </button>
                 {results.inject_extreme_clubs && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_extreme_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -4951,17 +4953,17 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       <Gift className="w-4 h-4 text-purple-400" />
                     </div>
                     <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">EVENT COLLECTABLES & EMOJIS</h3>
-                      <p className="text-[10px] font-chakra text-purple-300/80">Halloween 2026 · First Event · Emojis</p>
+                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">EVENT COLLECTABLES &amp; NEW YEAR 2027</h3>
+                      <p className="text-[10px] font-chakra text-purple-300/80">New Year 2027 + Ramps · Halloween 2026 · Emojis</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 font-bold uppercase">
-                    EVENTS
+                    7 EVENTS
                   </span>
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Injects exclusive event collectables records including Halloween 2026, First Event items, and equipped in-game quick emojis.
+                  Injects exclusive event collectables records including New Year 2027 (+ 4 ramp challenges), Halloween 2026, First Event items, and equipped quick emojis.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
@@ -5067,13 +5069,13 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
                 <div>
                   <h3 className="text-sm font-gaming font-black text-white tracking-wider uppercase flex flex-wrap items-center gap-2">
-                    <span>🗺️ WORLD MAPS, 52 PROPERTIES &amp; REAL ESTATE</span>
+                    <span>🗺️ WORLD MAPS, 53 PROPERTIES &amp; AIRPORT ZONE</span>
                     <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-bold uppercase">
-                      6 ZONES · 52 HOUSES · GAS · TUNING · STYLING · CLUBS
+                      7 ZONES · 53 HOUSES · 57 NEW PINS · 22 CLUBS
                     </span>
                   </h3>
                   <p className="text-xs font-chakra text-cyan-300/80">
-                    Unlocks all 6 zones, Mountain &amp; Sunset DLC packs, 52 houses (156 slots), 9 styling shops, 15 tuning shops, gas stations, car showrooms &amp; race pins
+                    Unlocks Airport + all 6 zones, Mountain &amp; Sunset DLC packs, 53 houses (159 slots), 9 styling shops, 15 tuning shops, 40 gas stations, ice/drag/king-of-hill pins &amp; New Year 2027
                   </p>
                 </div>
               </div>
@@ -5082,10 +5084,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-7 gap-2">
               {([
                 { id: "industrial", label: "🏭 Industrial" },
                 { id: "midtown", label: "🌆 Midtown" },
+                { id: "airport", label: "✈️ Airport" },
                 { id: "suburb", label: "🏘️ Suburb" },
                 { id: "port", label: "⚓ Port" },
                 { id: "mountain", label: "⛰️ Mountain" },
@@ -5117,13 +5120,13 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 <div className="bg-black/60 border border-cyan-500/30 rounded-xl p-2.5 text-center">
                   <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase">World Maps</div>
                   <div className="text-sm font-black text-cyan-300 font-mono">
-                    {profile ? `${profile.maps_count ?? 0} / 6 Active` : "6 Zones"}
+                    {profile ? `${profile.maps_count ?? 0} / 7 Active` : "7 Zones"}
                   </div>
                 </div>
                 <div className="bg-black/60 border border-purple-500/30 rounded-xl p-2.5 text-center">
                   <div className="text-[10px] font-chakra font-bold text-zinc-400 uppercase">Houses &amp; Clubs</div>
                   <div className="text-sm font-black text-purple-300 font-mono">
-                    {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "52H · 20C"}
+                    {profile ? `${profile.real_estates_count}H · ${profile.clubs_count}C` : "53H · 22C"}
                   </div>
                 </div>
               </div>
@@ -5135,6 +5138,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   className="px-2.5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-white min-w-0 flex-1"
                 >
                   <option value="next">Next Locked Map</option>
+                  <option value="airport">✈️ Airport (New Map)</option>
                   <option value="industrial">Industrial</option>
                   <option value="midtown">Midtown</option>
                   <option value="suburb">Suburb</option>
@@ -5195,14 +5199,14 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </button>
             </div>
 
-            {/* Fix Maps All-In-One: Combines every map fixer (All 6 zones, Mountain/Sunset DLCs, 52 Estates, 156 Slots, Shops & 20 Clubs) */}
+            {/* Fix Maps All-In-One: Combines every map fixer (All 7 zones incl. Airport, Mountain/Sunset DLCs, 53 Estates, 159 Slots, Shops, 57 New Pins & 22 Clubs) */}
             <div className="p-3.5 rounded-2xl bg-emerald-950/35 border border-emerald-500/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h4 className="text-xs font-gaming font-bold text-emerald-200 uppercase tracking-wider flex items-center gap-1.5">
                   <span>🛠️</span> FIX MAPS (ALL-IN-ONE COMPLETE MAP FIXER)
                 </h4>
                 <p className="text-[11px] font-chakra text-emerald-300/85 mt-0.5">
-                  Runs every Fixed Maps feature together: all 6 zones, Mountain &amp; Sunset DLCs, 52 properties (156 repaired slots), styling/tuning/gas shops &amp; 20 clubs.
+                  Runs every Fixed Maps feature together: all 7 zones (incl. Airport), Mountain &amp; Sunset DLCs, 53 properties (159 repaired slots), 57 PDV-81 ice/drag/drift/king-of-hill pins, New Year 2027 &amp; 22 clubs.
                 </p>
               </div>
               <button
@@ -5223,7 +5227,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <span>🗑️</span> MAP REMOVE (RESET TO STARTING MAP)
                 </h4>
                 <p className="text-[11px] font-chakra text-red-300/80 mt-0.5">
-                  Removes Industrial, Midtown, Port, Mountain &amp; Sunset DLC maps and leaves only the starting map (Suburb · 1/6 Active).
+                  Removes Industrial, Midtown, Airport, Port, Mountain &amp; Sunset DLC maps and leaves only the starting map (Suburb · 1/7 Active).
                 </p>
               </div>
               <button
@@ -5268,19 +5272,19 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
             {/* Side-by-Side Real Estates, Properties & Racing Clubs inside Elite Pack Tier */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-cyan-500/20">
-              {/* Real Estates & 52 Properties Fixer */}
+              {/* Real Estates & 53 Properties Fixer */}
               <div className="p-4 rounded-2xl bg-black/50 border border-emerald-500/40 flex flex-col justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                      <span>🏠</span> 52 REAL ESTATES &amp; 156 PROPERTIES
+                      <span>🏠</span> 53 REAL ESTATES &amp; 159 SLOTS
                     </h4>
                     <p className="text-[11px] font-chakra text-emerald-300/80 mt-0.5">
-                      Repairs orphan slot pointers &amp; unlocks every apartment, gas station, styling &amp; tuning property
+                      Repairs orphan slot pointers &amp; unlocks Airport Apartment 1 + every apartment, gas station, styling &amp; tuning property
                     </p>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold shrink-0">
-                    52 HOUSES
+                    53 HOUSES
                   </span>
                 </div>
                 <button
@@ -5289,7 +5293,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   disabled={anyPending}
                   className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_18px_rgba(16,185,129,0.25)]"
                 >
-                  {injectCustomPerk.isPending ? "SYNCING ESTATES..." : "🏠 UNLOCK ALL 52 REAL ESTATES & PROPERTIES"}
+                  {injectCustomPerk.isPending ? "SYNCING ESTATES..." : "🏠 UNLOCK ALL 53 REAL ESTATES & PROPERTIES"}
                 </button>
                 {results.inject_custom_real_estate && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_custom_real_estate.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -5299,19 +5303,19 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 )}
               </div>
 
-              {/* 20 Racing Clubs & Elite Bosses right next to Real Estates & Properties */}
+              {/* 22 Racing Clubs & Elite Bosses right next to Real Estates & Properties */}
               <div className="p-4 rounded-2xl bg-black/50 border border-teal-500/40 flex flex-col justify-between gap-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                      <span>🏁</span> 20 RACING CLUBS &amp; ELITE BOSSES
+                      <span>🏁</span> 22 RACING CLUBS &amp; ELITE BOSSES
                     </h4>
                     <p className="text-[11px] font-chakra text-teal-300/80 mt-0.5">
-                      Unlocks all 20 clubs (Burnout Rangers, Speedstar, Drift United, White Tigers) &amp; elite boss records
+                      Unlocks all 22 clubs (incl. Evil Head &amp; Cold Start, Burnout Rangers, White Tigers) &amp; elite boss records
                     </p>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold shrink-0">
-                    20 CLUBS
+                    22 CLUBS
                   </span>
                 </div>
                 <button
@@ -5320,7 +5324,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   disabled={anyPending}
                   className="w-full py-2.5 rounded-xl bg-gradient-to-r from-teal-600 via-cyan-600 to-teal-500 hover:from-teal-500 hover:to-cyan-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_18px_rgba(20,184,166,0.25)]"
                 >
-                  {injectCustomPerk.isPending ? "UNLOCKING CLUBS..." : "🏆 UNLOCK 20 RACING CLUBS & ELITE BOSSES"}
+                  {injectCustomPerk.isPending ? "UNLOCKING CLUBS..." : "🏆 UNLOCK 22 RACING CLUBS & ELITE BOSSES"}
                 </button>
                 {results.inject_extreme_clubs && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_extreme_clubs.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -5347,7 +5351,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     </span>
                   </h3>
                   <p className="text-xs font-chakra text-cyan-300/80">
-                    StreetPass (1.25.0.1017 + 1M EP) · Static RGB Neons & Drift Smoke · 90 Shop Packs · 128 Vanity & 67 Plates · 99x Tires · 20 Clubs · 3-Star Freeride
+                    StreetPass (1.25.0.1017 + 1M EP) · Airport + 7 Maps · 53 Estates · 22 Clubs · 15 Animated + RGB Neons · 145 Rims · 76 Plates · 318 Rewards &amp; All Car Parts
                   </p>
                 </div>
               </div>
@@ -5357,7 +5361,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
 
             <p className="text-xs font-chakra text-zinc-300 leading-relaxed py-2">
-              Injects the absolute complete Elite Pack extracted from the master profile plus StreetPass (1.25.0.1017 + 1,000,000 EP via NRE-Safe v76 sync): unlocks and equips static RGB underglow neons and drift smoke on every garage car, unlocks all 90 in-game shop packs, all 67 exclusive license plates, full Battle Pass vanity, 99x tire armory, all 20 clubs, and 3-star stunts.
+              Injects the absolute complete Elite Pack plus every PDV-81 unlock &amp; StreetPass (1.25.0.1017 + 1M EP): unlocks Airport, 53 houses, 22 clubs, New Year 2027, 90 shop packs, 318 cosmetics, and adds 15 animated neons, 3-way RGB neons, 145 wheel rims, 14 tire sidewalls, 76 plates, shifters, steering wheels, 26 vinyl packs &amp; flames onto EVERY car.
             </p>
 
             <button
@@ -5370,7 +5374,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <RefreshCw className="w-4 h-4 animate-spin" /> INJECTING COMPLETE ELITE PACK...
                 </span>
               ) : (
-                "👑 INJECT COMPLETE ELITE PACK (+ STREET PASS · NEONS · PLATES · PACKS)"
+                "👑 INJECT COMPLETE ELITE PACK (+ AIRPORT · 318 COSMETICS · ALL CAR PARTS)"
               )}
             </button>
             {results.inject_elite_pack && (
@@ -5391,35 +5395,35 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       🌈
                     </div>
                     <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">ULTIMATE NEONS, LIVERIES & STYLING</h3>
-                      <p className="text-[10px] font-chakra text-cyan-300/80">3-Way RGB Neons · 16,000+ Vinyl Liveries · Drift Smoke & Flames</p>
+                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">NEONS, COSMETICS &amp; ALL CAR PARTS</h3>
+                      <p className="text-[10px] font-chakra text-cyan-300/80">15 Animated + RGB Neons · 145 Rims · 14 Sidewalls · All Cars</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
-                    12 RGB THEMES
+                    ALL CARS PARTS
                   </span>
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Equips 3-way static underglow neons (front, sides, rear in 12 rotating RGB themes), transfers 16,000+ multi-layer vinyl liveries & unlocks 8 vinyl packs, custom burnout drift smoke, headlight glass dyes, limo blackout tint, and spitting backfire/nitro flames on all garage cars.
+                  Adds every new PDV-81 part onto EACH AND ALL cars in your garage: 15 Animated + 3-Way RGB Neons, 145 Wheel Rims, 14 Tire Sidewalls, 76 Plates, 8 Shifters, 6 Steering Wheels, 26 Vinyl Packs, 16,000+ Liveries, Drift Smoke, Tints &amp; Exhaust Flames.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
                   <div className="flex justify-between text-zinc-400">
-                    <span>3-Way Static Neons:</span>
-                    <span className="text-cyan-400 font-bold">Front / Sides / Rear (12 Themes)</span>
+                    <span>Neons (All Cars):</span>
+                    <span className="text-cyan-400 font-bold">15 Animated + 3-Way RGB</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
-                    <span>Livery & Vinyl Vault:</span>
-                    <span className="text-cyan-400 font-bold">16,000+ Layers & 8 Packs Unlocked</span>
+                    <span>Rims &amp; Sidewalls:</span>
+                    <span className="text-cyan-400 font-bold">145 Rims · 14 Tire Sidewalls</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
-                    <span>Drift Smoke & Optics:</span>
-                    <span className="text-cyan-400 font-bold">Custom Smoke, Headlights & Limo Tint</span>
+                    <span>Plates &amp; Vinyls:</span>
+                    <span className="text-cyan-400 font-bold">76 Plates · 26 Bubble/Champ Packs</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
-                    <span>Exhaust Flames:</span>
-                    <span className="text-cyan-400 font-bold">Nitro & Backfire Active</span>
+                    <span>Interior &amp; Exhausts:</span>
+                    <span className="text-cyan-400 font-bold">8 Shifters · 6 Wheels · Flames</span>
                   </div>
                 </div>
               </div>
@@ -5431,8 +5435,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 via-teal-600 to-cyan-500 hover:from-cyan-500 hover:to-teal-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(6,182,212,0.25)]"
                 >
                   {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> EQUIPPING NEONS, LIVERIES & FLAMES...</span>
-                  ) : "⚡ EQUIP MASTER NEONS, LIVERIES & FLAMES ON ALL CARS"}
+                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> ADDING ALL PARTS TO EVERY CAR...</span>
+                  ) : "⚡ ADD ALL NEONS & PARTS TO EVERY CAR"}
                 </button>
                 {results.inject_elite_neon && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_elite_neon.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -5452,31 +5456,31 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       🏆
                     </div>
                     <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">LICENSE PLATES & VANITY</h3>
-                      <p className="text-[10px] font-chakra text-purple-300/80">67 Plates · 18 Avatars · 18 Frames · 18 Banners</p>
+                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">PLATES, RIMS &amp; VANITY (318 ITEMS)</h3>
+                      <p className="text-[10px] font-chakra text-purple-300/80">76 Plates · 18 Avatars · 116 Rims · 15 Animated Neons</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-bold uppercase">
-                    128 ITEMS
+                    318 ITEMS
                   </span>
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks all 67 exclusive license plates (Lunar Carnival, Sunset City, Akuma Gold, etc.), plus all 18 Avatars, 18 Frames, 18 Banners, and Champion liveries.
+                  Unlocks all 318 cosmetics &amp; PDV-81 items (76 plates incl. Bubble &amp; Gymkhana Fest, 116 rims, 15 animated neons, 26 vinyls, 18 avatars/frames/banners) and attaches all parts to every car.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
                   <div className="flex justify-between text-zinc-400">
                     <span>Number Plates:</span>
-                    <span className="text-purple-400 font-bold">67 Rare & Event Plates</span>
+                    <span className="text-purple-400 font-bold">76 Rare &amp; Bubble/Gymkhana</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Driver Style:</span>
                     <span className="text-purple-400 font-bold">18 Avatars · Frames · Banners</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
-                    <span>Event Liveries:</span>
-                    <span className="text-purple-400 font-bold">Lunar Carnival & Champion</span>
+                    <span>Applied To Cars:</span>
+                    <span className="text-purple-400 font-bold">All Rims, Sidewalls, Vinyls &amp; Parts</span>
                   </div>
                 </div>
               </div>
@@ -5488,8 +5492,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-purple-500 hover:from-purple-500 hover:to-fuchsia-500 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(168,85,247,0.25)]"
                 >
                   {injectCustomPerk.isPending ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING PLATES & VANITY...</span>
-                  ) : "🎖️ UNLOCK ALL 67 LICENSE PLATES & 128 VANITY ITEMS"}
+                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> UNLOCKING 318 ITEMS &amp; CAR PARTS...</span>
+                  ) : "🎖️ UNLOCK 76 PLATES, 318 VANITY & ALL CAR PARTS"}
                 </button>
                 {results.inject_extreme_vanity && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.inject_extreme_vanity.ok ? "text-emerald-400" : "text-red-400"}`}>
