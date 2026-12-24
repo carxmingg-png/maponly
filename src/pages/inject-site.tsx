@@ -4403,7 +4403,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
                 <div>
                   <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">CUSTOM VANITY &amp; CAR PARTS (318 REWARDS)</h3>
-                  <p className="text-[10px] font-chakra text-fuchsia-300/80">15 Animated Neons · 116 Rims · 76 Plates · 1-18 Avatars</p>
+                  <p className="text-[10px] font-chakra text-fuchsia-300/80">3-Way RGB Neons · 78 Verified Rims · Plates · 1-18 Avatars</p>
                 </div>
               </div>
               <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 font-bold uppercase">
@@ -4412,13 +4412,13 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
 
             <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-              Unlocks all 318 cosmetics (animated neons, wheel rims, bubble vinyls, 76 plates, tire sidewalls 1-14, shifters, steering wheels &amp; avatars 1-18) and applies all parts to every car.
+              Unlocks all 318 Battle Pass cosmetics (animated neons, wheel rims, bubble vinyls, plates, tire sidewalls, shifters, steering wheels &amp; avatars 1-18) and applies verified crash-free parts to every car.
             </p>
 
             <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
               <div className="flex justify-between text-zinc-400">
-                <span>Special Plates:</span>
-                <span className="text-fuchsia-400 font-bold">76 Plates (Bubble, Gymkhana, Lunar)</span>
+                <span>Account Unlocks:</span>
+                <span className="text-fuchsia-400 font-bold">318 Rewards (Bubble, Gymkhana, Lunar)</span>
               </div>
               <div className="flex justify-between text-zinc-400">
                 <span>Vanity Sets:</span>
@@ -4426,7 +4426,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
               <div className="flex justify-between text-zinc-400">
                 <span>Added To Cars:</span>
-                <span className="text-fuchsia-400 font-bold">15 Neons · 145 Rims · 14 Sidewalls</span>
+                <span className="text-fuchsia-400 font-bold">3-Way RGB Neons · 78 Rims · Donuts Sidewall</span>
               </div>
             </div>
           </div>
@@ -4819,7 +4819,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     </div>
                     <div>
                       <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">EXTREME VANITY &amp; PARTS (318 ITEMS)</h3>
-                      <p className="text-[10px] font-chakra text-fuchsia-300/80">15 Animated Neons · 116 Rims · 76 Plates</p>
+                      <p className="text-[10px] font-chakra text-fuchsia-300/80">3-Way RGB Neons · 78 Verified Rims · 318 Rewards</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 font-bold uppercase">
@@ -4828,7 +4828,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks all 318 Battle Pass &amp; PDV-81 rewards (animated neons, wheel rims, bubble vinyls, tire sidewalls, shifters, plates &amp; avatars 1-18) and applies all parts onto every car.
+                  Unlocks all 318 Battle Pass &amp; PDV-81 rewards (animated neons, wheel rims, bubble vinyls, tire sidewalls, shifters, plates &amp; avatars 1-18) and applies verified crash-free parts onto every car.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
@@ -5375,17 +5375,17 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     </span>
                   </h3>
                   <p className="text-xs font-chakra text-cyan-300/80">
-                    StreetPass (1.25.0.1017 + 1M EP) · Airport + 7 Maps · 53 Estates · 22 Clubs · 15 Animated + RGB Neons · 145 Rims · 76 Plates · 318 Rewards &amp; All Car Parts
+                    StreetPass (1.25.0.1017 + 1M EP) · Airport + 7 Maps · 53 Estates · 22 Clubs · 3-Way RGB Neons · 78 Verified Rims · 318 Rewards &amp; Safe Car Parts
                   </p>
                 </div>
               </div>
               <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold uppercase tracking-wider">
-                ⚡ NRE-Safe v76 Sync
+                ⚡ Clean JSON Overwrite
               </span>
             </div>
 
             <p className="text-xs font-chakra text-zinc-300 leading-relaxed py-2">
-              Injects the absolute complete Elite Pack plus every PDV-81 unlock &amp; StreetPass (1.25.0.1017 + 1M EP): unlocks Airport, 53 houses, 22 clubs, New Year 2027, 90 shop packs, 318 cosmetics, and adds 15 animated neons, 3-way RGB neons, 145 wheel rims, 14 tire sidewalls, 76 plates, shifters, steering wheels, 26 vinyl packs &amp; flames onto EVERY car.
+              Injects the complete Elite Pack, PDV-81 unlocks &amp; StreetPass (1.25.0.1017 + 1M EP) via clean JSON overwrite (no starter blueprint dump): unlocks Airport, 53 houses, 22 clubs, New Year 2027, 90 shop packs, 318 rewards, and attaches 3-way RGB neons, 78 verified crash-free rims, Donuts tire sidewalls, plates, shifters, steering wheels &amp; flames onto EVERY car.
             </p>
 
             <button
@@ -5420,34 +5420,34 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     </div>
                     <div>
                       <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">NEONS, COSMETICS &amp; ALL CAR PARTS</h3>
-                      <p className="text-[10px] font-chakra text-cyan-300/80">15 Animated + RGB Neons · 145 Rims · 14 Sidewalls · All Cars</p>
+                      <p className="text-[10px] font-chakra text-cyan-300/80">3-Way RGB Neons · 78 Verified Rims · Auto-Healed · All Cars</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-bold uppercase">
-                    ALL CARS PARTS
+                    CRASH-FREE PARTS
                   </span>
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Adds every new PDV-81 part onto EACH AND ALL cars in your garage: 15 Animated + 3-Way RGB Neons, 145 Wheel Rims, 14 Tire Sidewalls, 76 Plates, 8 Shifters, 6 Steering Wheels, 26 Vinyl Packs, 16,000+ Liveries, Drift Smoke, Tints &amp; Exhaust Flames.
+                  Adds verified PDV-81 parts onto EACH AND ALL cars cleanly (auto-healing broken c4/c5 wheel &amp; unlock IDs): 3-Way RGB Neons, 78 Verified Wheel Rims, Donuts Sidewalls, 9 Plates, 6 Shifters, 7 Steering Wheels, 8 Vinyl Packs, 16,000+ Liveries, Drift Smoke &amp; Exhaust Flames.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
                   <div className="flex justify-between text-zinc-400">
                     <span>Neons (All Cars):</span>
-                    <span className="text-cyan-400 font-bold">15 Animated + 3-Way RGB</span>
+                    <span className="text-cyan-400 font-bold">3-Way RGB Static + 318 BP Unlocks</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Rims &amp; Sidewalls:</span>
-                    <span className="text-cyan-400 font-bold">145 Rims · 14 Tire Sidewalls</span>
+                    <span className="text-cyan-400 font-bold">78 Verified Rims · Donuts Sidewall</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Plates &amp; Vinyls:</span>
-                    <span className="text-cyan-400 font-bold">76 Plates · 26 Bubble/Champ Packs</span>
+                    <span className="text-cyan-400 font-bold">9 Safe Plates · 8 Vinyl Packs</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Interior &amp; Exhausts:</span>
-                    <span className="text-cyan-400 font-bold">8 Shifters · 6 Wheels · Flames</span>
+                    <span className="text-cyan-400 font-bold">6 Shifters · 7 Wheels · Flames</span>
                   </div>
                 </div>
               </div>
@@ -5481,7 +5481,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     </div>
                     <div>
                       <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">PLATES, RIMS &amp; VANITY (318 ITEMS)</h3>
-                      <p className="text-[10px] font-chakra text-purple-300/80">76 Plates · 18 Avatars · 116 Rims · 15 Animated Neons</p>
+                      <p className="text-[10px] font-chakra text-purple-300/80">318 BP Unlocks · 18 Avatars · 78 Verified Rims · RGB Neons</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-bold uppercase">
@@ -5490,13 +5490,13 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Unlocks all 318 cosmetics &amp; PDV-81 items (76 plates incl. Bubble &amp; Gymkhana Fest, 116 rims, 15 animated neons, 26 vinyls, 18 avatars/frames/banners) and attaches all parts to every car.
+                  Unlocks all 318 PDV-81 &amp; Battle Pass rewards cleanly on the account (animated neons, bubble plates, Gymkhana Fest, 18 avatars/frames/banners) and attaches verified crash-free rims, RGB neons &amp; parts to every car.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
                   <div className="flex justify-between text-zinc-400">
-                    <span>Number Plates:</span>
-                    <span className="text-purple-400 font-bold">76 Rare &amp; Bubble/Gymkhana</span>
+                    <span>Battle Pass Unlocks:</span>
+                    <span className="text-purple-400 font-bold">318 Rare &amp; Bubble/Gymkhana Keys</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Driver Style:</span>
@@ -5504,7 +5504,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Applied To Cars:</span>
-                    <span className="text-purple-400 font-bold">All Rims, Sidewalls, Vinyls &amp; Parts</span>
+                    <span className="text-purple-400 font-bold">78 Safe Rims · RGB Neons · Parts</span>
                   </div>
                 </div>
               </div>
