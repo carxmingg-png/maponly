@@ -1145,9 +1145,31 @@ export function toV76(profile: any): any {
   if (typeof profile.first_entry_date !== "number" || !Number.isInteger(profile.first_entry_date)) {
     profile.first_entry_date = 0;
   }
+  const keepParked = Boolean(profile.__preserve_parked_slots);
+  delete profile.__preserve_parked_slots;
   const ces = profile.car_to_real_estate_slot;
-  if (!ces || (typeof ces === "object" && ("keys" in ces || "values" in ces))) {
-    profile.car_to_real_estate_slot = {};
+  if (!keepParked) {
+    if (!ces || (typeof ces === "object" && ("keys" in ces || "values" in ces))) {
+      profile.car_to_real_estate_slot = {};
+    }
+  } else if (ces && Array.isArray(ces.keys) && Array.isArray(ces.values)) {
+    const owned = new Set(Object.keys(profile.cars?.items || {}));
+    const slotSet = new Set(AUTHENTIC_REAL_ESTATE_SLOTS);
+    const cleanKeys: string[] = [];
+    const cleanValues: string[] = [];
+    const seenCars = new Set<string>();
+    const seenSlots = new Set<string>();
+    for (let i = 0; i < Math.min(ces.keys.length, ces.values.length); i++) {
+      const k = String(ces.keys[i]);
+      const v = String(ces.values[i]);
+      if (owned.has(k) && slotSet.has(v) && !seenCars.has(k) && !seenSlots.has(v)) {
+        seenCars.add(k);
+        seenSlots.add(v);
+        cleanKeys.push(k);
+        cleanValues.push(v);
+      }
+    }
+    profile.car_to_real_estate_slot = cleanKeys.length > 0 ? { keys: cleanKeys, values: cleanValues } : {};
   }
   const cars = profile.cars;
   if (cars && typeof cars === "object") {
@@ -2430,6 +2452,7 @@ export const PDV81_CAR_BODY_PARTS: string[] = Array.from(new Set([
   "exhaust_flame_back_fire_4", "exhaust_flame_back_fire_5", "exhaust_flame_back_fire_6",
   "exhaust_flame_back_fire_7", "exhaust_flame_back_fire_8", "exhaust_flame_back_fire_9",
   "exhaust_flame_back_fire_10",
+  "wheel_rim_1","wheel_rim_5","wheel_rim_7","wheel_rim_14","wheel_rim_23","wheel_rim_24","wheel_rim_27","wheel_rim_33","wheel_rim_37","wheel_rim_38","wheel_rim_39","wheel_rim_41","wheel_rim_44","wheel_rim_45","wheel_rim_48","wheel_rim_50","wheel_rim_52","wheel_rim_57","wheel_rim_62","wheel_rim_63","wheel_rim_66","wheel_rim_69","wheel_rim_70","wheel_rim_73","wheel_rim_78","wheel_rim_368","wheel_rim_370","wheel_rim_383","wheel_rim_389","wheel_rim_390","wheel_rim_391","wheel_rim_393","wheel_rim_394","wheel_rim_412","wheel_rim_416","wheel_rim_417","wheel_rim_419","wheel_rim_422","wheel_rim_425","wheel_rim_429","wheel_rim_435","wheel_rim_436","wheel_rim_437","wheel_rim_440","wheel_rim_441","wheel_rim_445","wheel_rim_452","wheel_rim_455","wheel_rim_459","wheel_rim_461","wheel_rim_463","wheel_rim_464","wheel_rim_469","wheel_rim_700","wheel_rim_704","wheel_rim_706","wheel_rim_707","wheel_rim_1316","wheel_rim_1319","wheel_rim_1321","wheel_rim_1322","wheel_rim_1323","wheel_rim_1331","wheel_rim_1340","wheel_rim_1341","wheel_rim_1342","wheel_rim_1349","wheel_rim_1354","wheel_rim_1357","wheel_rim_1358","wheel_rim_1362","wheel_rim_1363","wheel_rim_1366","wheel_rim_1367","wheel_rim_1370","wheel_rim_1373","wheel_rim_1376","wheel_rim_1473",
   "exhaust_flame_nitro_1", "exhaust_flame_nitro_2", "exhaust_flame_nitro_3",
   "exhaust_flame_nitro_4", "exhaust_flame_nitro_7", "exhaust_flame_nitro_8",
   "shifter_rcorp", "shifter_recarx", "shifter_crescent", "shifter_iready", "shifter_custom", "shifter_schprothracing",
@@ -4070,15 +4093,70 @@ export const STYLING_LICENSE_PLATES = [
 ];
 
 export const STYLING_WHEEL_RIMS = Array.from(new Set([
-  "wheel_rim_1", "wheel_rim_69", "wheel_rim_70", "wheel_rim_73", "wheel_rim_78",
-  "wheel_rim_370", "wheel_rim_389", "wheel_rim_700", "wheel_rim_704",
-  "wheel_rim_1319", "wheel_rim_1321", "wheel_rim_1322", "wheel_rim_1323",
-  "wheel_rim_1331", "wheel_rim_1340", "wheel_rim_1341", "wheel_rim_1342",
-  "wheel_rim_1349", "wheel_rim_1354", "wheel_rim_1357", "wheel_rim_1358",
-  "wheel_rim_1362", "wheel_rim_1363", "wheel_rim_1366", "wheel_rim_1367",
-  "wheel_rim_1370", "wheel_rim_1373", "wheel_rim_1376", "wheel_rim_1473",
+  "wheel_rim_1","wheel_rim_5","wheel_rim_7","wheel_rim_14","wheel_rim_23","wheel_rim_24","wheel_rim_27","wheel_rim_33","wheel_rim_37","wheel_rim_38","wheel_rim_39","wheel_rim_41","wheel_rim_44","wheel_rim_45","wheel_rim_48","wheel_rim_50","wheel_rim_52","wheel_rim_57","wheel_rim_62","wheel_rim_63","wheel_rim_66","wheel_rim_69","wheel_rim_70","wheel_rim_73","wheel_rim_78","wheel_rim_368","wheel_rim_370","wheel_rim_383","wheel_rim_389","wheel_rim_390","wheel_rim_391","wheel_rim_393","wheel_rim_394","wheel_rim_412","wheel_rim_416","wheel_rim_417","wheel_rim_419","wheel_rim_422","wheel_rim_425","wheel_rim_429","wheel_rim_435","wheel_rim_436","wheel_rim_437","wheel_rim_440","wheel_rim_441","wheel_rim_445","wheel_rim_452","wheel_rim_455","wheel_rim_459","wheel_rim_461","wheel_rim_463","wheel_rim_464","wheel_rim_469","wheel_rim_700","wheel_rim_704","wheel_rim_706","wheel_rim_707","wheel_rim_1316","wheel_rim_1319","wheel_rim_1321","wheel_rim_1322","wheel_rim_1323","wheel_rim_1331","wheel_rim_1340","wheel_rim_1341","wheel_rim_1342","wheel_rim_1349","wheel_rim_1354","wheel_rim_1357","wheel_rim_1358","wheel_rim_1362","wheel_rim_1363","wheel_rim_1366","wheel_rim_1367","wheel_rim_1370","wheel_rim_1373","wheel_rim_1376","wheel_rim_1473",
   ...PDV81_EXTRA_CAR_RIMS
 ]));
+
+export const STYLING_TIRE_SIDEWALLS = [
+  { id: "tire_side_wall_faster_5", label: "FASTER #5 (PDV 81)" },
+  { id: "tire_side_wall_1", label: "Sidewall #1" },
+  { id: "tire_side_wall_2", label: "Sidewall #2" },
+  { id: "tire_side_wall_3", label: "Sidewall #3" },
+  { id: "tire_side_wall_4", label: "Sidewall #4" },
+  { id: "tire_side_wall_6", label: "Sidewall #6" },
+  { id: "tire_side_wall_7", label: "Sidewall #7" },
+  { id: "tire_side_wall_8", label: "Sidewall #8" },
+  { id: "tire_side_wall_9", label: "Sidewall #9" },
+  { id: "tire_side_wall_10", label: "Sidewall #10" },
+  { id: "tire_side_wall_11", label: "Sidewall #11" },
+  { id: "tire_side_wall_12", label: "Sidewall #12" },
+  { id: "tire_side_wall_13", label: "Sidewall #13" },
+  { id: "tire_side_wall_14", label: "Sidewall #14" },
+  { id: "tire_side_wall_donuts", label: "Donuts Pro" },
+  { id: "tire_side_wall_empty", label: "Clean / No Lettering" },
+];
+
+export const STYLING_ANIMATED_NEONS = [
+  { id: "neon_front_static", label: "3-Way Static RGB (Custom)" },
+  ...Array.from({ length: 15 }, (_, i) => ({
+    id: `neon_animated_${i + 1}`,
+    label: `Animated Neon #${i + 1} (PDV 81)`
+  }))
+];
+
+export const STYLING_SHIFTERS = [
+  ...Array.from({ length: 8 }, (_, i) => ({
+    id: `shifter_schprothracing_${i + 1}`,
+    label: `Schproth Racing #${i + 1} (PDV 81)`
+  })),
+  { id: "shifter_schprothracing", label: "Schproth Racing Pro" },
+  { id: "shifter_rcorp", label: "R-Corp Billet" },
+  { id: "shifter_recarx", label: "ReCarX Carbon" },
+  { id: "shifter_crescent", label: "Crescent Street" },
+  { id: "shifter_iready", label: "I-Ready Drift" },
+];
+
+export const STYLING_STEERING_WHEELS = [
+  { id: "steering_wheel_crescent_1", label: "Crescent Pro #1 (PDV 81)" },
+  { id: "steering_wheel_mono_1", label: "Mono Racing #1 (PDV 81)" },
+  { id: "steering_wheel_rcorp_1", label: "R-Corp Wheel #1 (PDV 81)" },
+  { id: "steering_wheel_recarx_1", label: "ReCarX Steering #1 (PDV 81)" },
+  { id: "steering_wheel_schprothracing_1", label: "Schproth Racing #1 (PDV 81)" },
+  { id: "steering_wheel_toccata_1", label: "Toccata GT #1 (PDV 81)" },
+  { id: "steering_wheel_crescent", label: "Crescent Base" },
+  { id: "steering_wheel_mono", label: "Mono Base" },
+  { id: "steering_wheel_rcorp", label: "R-Corp Base" },
+  { id: "steering_wheel_recarx", label: "ReCarX Base" },
+  { id: "steering_wheel_schprothracing", label: "Schproth Base" },
+  { id: "steering_wheel_toccata", label: "Toccata Base" },
+];
+
+export const STANCE_PRESETS = [
+  { id: "slammed", name: "📉 Slammed Showcar", frontCamber: -4.5, rearCamber: -4.0, frontDrop: -0.025, rearDrop: -0.025, frontSpacer: 0.04, rearSpacer: 0.04 },
+  { id: "drift_camber", name: "💨 Pro Drift Camber", frontCamber: -7.5, rearCamber: -1.0, frontDrop: -0.016, rearDrop: -0.014, frontSpacer: 0.05, rearSpacer: 0.03 },
+  { id: "track_flush", name: "🏁 Track Flush", frontCamber: -2.8, rearCamber: -1.5, frontDrop: -0.012, rearDrop: -0.012, frontSpacer: 0.03, rearSpacer: 0.03 },
+  { id: "stock_clean", name: "⚖️ Clean Stock Stance", frontCamber: 0, rearCamber: 0, frontDrop: 0, rearDrop: 0, frontSpacer: 0, rearSpacer: 0 },
+];
 
 export const SHOWCAR_VISUAL_THEMES = [
   {
@@ -4215,6 +4293,7 @@ export function modifyCarStylingAndNeon(
   opts: {
     targetCarId?: string;
     neonEnabled?: boolean;
+    animatedNeonId?: string;
     neonMain?: string;
     neonSecondary?: string;
     smokeColor?: string;
@@ -4226,6 +4305,9 @@ export function modifyCarStylingAndNeon(
     bodyMaterial?: number;
     applyRimPaint?: boolean;
     rimId?: string;
+    tireSidewallId?: string;
+    shifterId?: string;
+    steeringWheelId?: string;
     rimColor?: string;
     spokesColor?: string;
     rimMaterial?: number;
@@ -4283,6 +4365,7 @@ export function modifyCarStylingAndNeon(
     car.body_part_set = car.body_part_set || { keys: [] };
     const bpSet = new Set<string>(Array.isArray(car.body_part_set.keys) ? car.body_part_set.keys : []);
     if (opts.rimId) bpSet.add(opts.rimId);
+    if (opts.tireSidewallId) bpSet.add(opts.tireSidewallId);
     if (opts.rotorId) bpSet.add(opts.rotorId);
     car.body_part_set.keys = Array.from(bpSet);
 
@@ -4312,11 +4395,15 @@ export function modifyCarStylingAndNeon(
     if (opts.tailColor) val.rear_light_glass_paint = { color: tailHex, material: 7 };
     if (opts.windowTint) val.glass_paint = { color: glassHex, material: 7 };
 
-    // 3-Way Neons
+    // 3-Way Neons (Static RGB or Selected PDV-81 Animated Neon)
     if (opts.neonEnabled !== false) {
-      val.cells.styling_neon_front = { stack: { id: "neon_front_static", _lv: { value: { paints: { main: { color: neonMainHex }, secondary: { color: neonSecHex } } } } } };
-      val.cells.styling_neon_side = { stack: { id: "neon_side_static", _lv: { value: { paints: { main: { color: neonMainHex }, secondary: { color: neonSecHex } } } } } };
-      val.cells.styling_neon_rear = { stack: { id: "neon_rear_static", _lv: { value: { paints: { main: { color: neonMainHex }, secondary: { color: neonSecHex } } } } } };
+      const animId = opts.animatedNeonId && opts.animatedNeonId !== "neon_front_static" ? opts.animatedNeonId : "";
+      if (animId) bpSet.add(animId);
+      const neonPaints = { main: { color: neonMainHex }, secondary: { color: neonSecHex } };
+      val.cells.styling_neon_front = { stack: { id: animId || "neon_front_static", _lv: { value: { paints: neonPaints } } } };
+      val.cells.styling_neon_side = { stack: { id: animId || "neon_side_static", _lv: { value: { paints: neonPaints } } } };
+      val.cells.styling_neon_rear = { stack: { id: animId || "neon_rear_static", _lv: { value: { paints: neonPaints } } } };
+      car.body_part_set.keys = Array.from(bpSet);
     } else {
       val.cells.styling_neon_front = { stack: { id: "neon_front_empty", _lv: { value: {} } } };
       val.cells.styling_neon_side = { stack: { id: "neon_side_empty", _lv: { value: {} } } };
@@ -4385,6 +4472,20 @@ export function modifyCarStylingAndNeon(
         }
       };
     }
+    if (opts.tireSidewallId) {
+      val.cells.styling_tire_side_wall_front = { stack: { id: opts.tireSidewallId, _lv: { value: {} } } };
+      val.cells.styling_tire_side_wall_rear = { stack: { id: opts.tireSidewallId, _lv: { value: {} } } };
+    }
+    if (opts.shifterId) {
+      bpSet.add(opts.shifterId);
+      car.body_part_set.keys = Array.from(bpSet);
+      val.cells.styling_shifter = { stack: { id: opts.shifterId, _lv: { value: {} } } };
+    }
+    if (opts.steeringWheelId) {
+      bpSet.add(opts.steeringWheelId);
+      car.body_part_set.keys = Array.from(bpSet);
+      val.cells.styling_steering_wheel = { stack: { id: opts.steeringWheelId, _lv: { value: {} } } };
+    }
     if (opts.rotorId) {
       val.cells.styling_brake_rotor = { stack: { id: opts.rotorId, _lv: { value: {} } } };
     }
@@ -4402,6 +4503,317 @@ export function modifyCarStylingAndNeon(
   }
 
   return { profile, styledCount };
+}
+
+// ── Feature #2: Stance & Fitment Lab (Camber, Ride Height Drop & Wheel Spacers) ──
+export function modifyCarStanceAndFitment(
+  profile: any,
+  opts: {
+    targetCarId?: string;
+    preset?: string;
+    frontCamber?: number;
+    rearCamber?: number;
+    frontDrop?: number;
+    rearDrop?: number;
+    frontSpacer?: number;
+    rearSpacer?: number;
+  }
+): { profile: any; updatedCount: number; summary: string } {
+  const carsObj = profile?.cars?.items;
+  if (!carsObj || typeof carsObj !== "object" || Object.keys(carsObj).length === 0) {
+    return { profile, updatedCount: 0, summary: "No cars in garage" };
+  }
+  const presetObj = opts.preset ? STANCE_PRESETS.find(p => p.id === opts.preset) : undefined;
+  const fCam = Number.isFinite(Number(opts.frontCamber)) ? Number(opts.frontCamber) : (presetObj?.frontCamber ?? -4.5);
+  const rCam = Number.isFinite(Number(opts.rearCamber)) ? Number(opts.rearCamber) : (presetObj?.rearCamber ?? -3.5);
+  const fDrop = Number.isFinite(Number(opts.frontDrop)) ? Number(opts.frontDrop) : (presetObj?.frontDrop ?? -0.02);
+  const rDrop = Number.isFinite(Number(opts.rearDrop)) ? Number(opts.rearDrop) : (presetObj?.rearDrop ?? -0.02);
+  const fSp = Number.isFinite(Number(opts.frontSpacer)) ? Number(opts.frontSpacer) : (presetObj?.frontSpacer ?? 0.04);
+  const rSp = Number.isFinite(Number(opts.rearSpacer)) ? Number(opts.rearSpacer) : (presetObj?.rearSpacer ?? 0.04);
+
+  const targetKeys =
+    opts.targetCarId === "__ALL__"
+      ? Object.keys(carsObj)
+      : (opts.targetCarId && opts.targetCarId !== "__CURRENT__" && carsObj[opts.targetCarId]
+          ? [opts.targetCarId]
+          : [String(profile.current_car_id || Object.keys(carsObj)[0])]);
+
+  let updatedCount = 0;
+  for (const cid of targetKeys) {
+    const car = carsObj[cid];
+    if (!car || typeof car !== "object") continue;
+    const cells = getOrHydrateCarTuning(car);
+    const suspKey = findTuningCellKeyByPrefix(cells, "suspension_", "3") || "3";
+    const wheelKey = findTuningCellKeyByPrefix(cells, "default_wheels", "4") || "4";
+
+    if (cells[suspKey]?.stack?._lv?.value?.cells) {
+      const sc = cells[suspKey].stack._lv.value.cells;
+      upsertSubPart(sc, "suspension_arms_front_", "suspension_arms_front_5");
+      upsertSubPart(sc, "suspension_arms_rear_", "suspension_arms_rear_5");
+      upsertSubPart(sc, "suspension_springs_front_", "suspension_springs_front_5");
+      upsertSubPart(sc, "suspension_springs_rear_", "suspension_springs_rear_5");
+      setSubPartTunes(sc, "suspension_arms_front_", {
+        suspension_front_camber: { tune_amount: fCam, left_tune_steps: Math.max(0, Math.round(Math.abs(fCam))) }
+      }, true);
+      setSubPartTunes(sc, "suspension_arms_rear_", {
+        suspension_rear_camber: { tune_amount: rCam, left_tune_steps: Math.max(0, Math.round(Math.abs(rCam))) }
+      }, true);
+      setSubPartTunes(sc, "suspension_springs_front_", {
+        suspension_front_spring_way: { tune_amount: fDrop, left_tune_steps: Math.max(0, Math.round(Math.abs(fDrop) * 100)) }
+      }, true);
+      setSubPartTunes(sc, "suspension_springs_rear_", {
+        suspension_rear_spring_way: { tune_amount: rDrop, left_tune_steps: Math.max(0, Math.round(Math.abs(rDrop) * 100)) }
+      }, true);
+    }
+
+    if (cells[wheelKey]?.stack?._lv?.value?.cells) {
+      const wc = cells[wheelKey].stack._lv.value.cells;
+      upsertSubPart(wc, "wheel_spacers_front_", "wheel_spacers_front_9");
+      upsertSubPart(wc, "wheel_spacers_rear_", "wheel_spacers_rear_9");
+      setSubPartTunes(wc, "wheel_spacers_front_", {
+        wheel_front_base_width_offset: { tune_amount: fSp, right_tune_steps: Math.max(0, Math.round(Math.abs(fSp) * 50)) }
+      }, true);
+      setSubPartTunes(wc, "wheel_spacers_rear_", {
+        wheel_rear_base_width_offset: { tune_amount: rSp, right_tune_steps: Math.max(0, Math.round(Math.abs(rSp) * 50)) }
+      }, true);
+    }
+    updatedCount++;
+  }
+
+  return {
+    profile,
+    updatedCount,
+    summary: `F:${fCam}° R:${rCam}° · Drop:${fDrop}/${rDrop} · Spacers:${fSp}/${rSp}`
+  };
+}
+
+// ── Feature #3: Auto-Park Cars Into All 53 Houses / 159 Garage Slots ──────────
+export function autoParkCarsIntoGarages(profile: any): { profile: any; parkedCount: number; housesUsed: number } {
+  ensureRealEstateSlotsValid(profile, false);
+  const carsObj = profile?.cars?.items || {};
+  const currentId = String(profile.current_car_id || "");
+
+  // Sort cars so active ride & richest tuned/vinyl builds park first across premium houses
+  const carIds = Object.keys(carsObj).sort((a, b) => {
+    if (a === currentId) return -1;
+    if (b === currentId) return 1;
+    const ca = carsObj[a] || {};
+    const cb = carsObj[b] || {};
+    const scoreA = Object.keys(ca.tuning?.cells || {}).length * 10 + Object.keys(ca.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
+    const scoreB = Object.keys(cb.tuning?.cells || {}).length * 10 + Object.keys(cb.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
+    return scoreB - scoreA;
+  });
+
+  // Reset all slot car_ids cleanly before assigning 1:1
+  for (const prop of REAL_ESTATE_PROPERTIES) {
+    profile.real_estates[prop] = profile.real_estates[prop] || { is_bought: true, slots: [] };
+    profile.real_estates[prop].is_bought = true;
+    profile.real_estates[prop].slots = [0, 1, 2].map(i => {
+      const slotKey = `${prop}_slot_${i}`;
+      profile.real_estate_slots[slotKey] = { unlocked: true, car_id: "" };
+      return { unlocked: true, car_id: "", is_empty: true };
+    });
+  }
+
+  const allSlots = getPrioritizedSlots(profile);
+  const maxPark = Math.min(carIds.length, allSlots.length);
+  const c2sKeys: string[] = [];
+  const c2sValues: string[] = [];
+  const usedHouses = new Set<string>();
+
+  for (let i = 0; i < maxPark; i++) {
+    const cid = String(carIds[i]);
+    const slotKey = allSlots[i];
+    const match = slotKey.match(/^(.+)_slot_(\d+)$/);
+    if (!match) continue;
+    const prop = match[1];
+    const slotIdx = parseInt(match[2], 10);
+
+    c2sKeys.push(cid);
+    c2sValues.push(slotKey);
+    usedHouses.add(prop);
+
+    profile.real_estate_slots[slotKey] = { unlocked: true, car_id: cid };
+    if (profile.real_estates[prop]?.slots?.[slotIdx]) {
+      profile.real_estates[prop].slots[slotIdx] = { unlocked: true, car_id: cid, is_empty: false };
+    }
+  }
+
+  profile.car_to_real_estate_slot = c2sKeys.length > 0 ? { keys: c2sKeys, values: c2sValues } : {};
+  profile.__preserve_parked_slots = true;
+  return { profile, parkedCount: c2sKeys.length, housesUsed: usedHouses.size };
+}
+
+// ── Feature #4: Garage Duplicate Cleaner & Single Car Remover ─────────────────
+export function cleanGarageCars(
+  profile: any,
+  opts: { mode: "duplicates" | "single"; targetCarId?: string }
+): { profile: any; removedCount: number; remainingCount: number; removedLabel?: string } {
+  const items = profile?.cars?.items;
+  if (!items || typeof items !== "object") {
+    return { profile, removedCount: 0, remainingCount: 0 };
+  }
+  const totalBefore = Object.keys(items).length;
+  if (totalBefore <= 1) {
+    return { profile, removedCount: 0, remainingCount: totalBefore, removedLabel: "Kept last car in garage" };
+  }
+
+  const removeIds = new Set<string>();
+  let removedLabel = "";
+  const curId = String(profile.current_car_id || "");
+
+  if (opts.mode === "single") {
+    const tid = String(opts.targetCarId || "");
+    if (tid && tid !== "__ALL__" && tid !== "__CURRENT__" && items[tid]) {
+      removedLabel = items[tid].__desc_id || tid;
+      removeIds.add(tid);
+    } else if (curId && items[curId]) {
+      removedLabel = items[curId].__desc_id || curId;
+      removeIds.add(curId);
+    }
+  } else {
+    // Keep highest-scored build per unique __desc_id (preferring active current_car_id)
+    const groups = new Map<string, string[]>();
+    for (const [cid, car] of Object.entries(items) as Array<[string, any]>) {
+      const desc = String(car?.__desc_id || cid);
+      const arr = groups.get(desc) || [];
+      arr.push(cid);
+      groups.set(desc, arr);
+    }
+    for (const [_, cids] of groups) {
+      if (cids.length <= 1) continue;
+      cids.sort((a, b) => {
+        if (a === curId) return -1;
+        if (b === curId) return 1;
+        const ca = items[a] || {};
+        const cb = items[b] || {};
+        const sa = Object.keys(ca.tuning?.cells || {}).length * 10 + Object.keys(ca.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
+        const sb = Object.keys(cb.tuning?.cells || {}).length * 10 + Object.keys(cb.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
+        return sb - sa;
+      });
+      for (let i = 1; i < cids.length; i++) {
+        removeIds.add(cids[i]);
+      }
+    }
+  }
+
+  for (const rid of removeIds) {
+    delete items[rid];
+  }
+
+  // Clean up slot & club references for deleted cars
+  if (profile.real_estate_slots && typeof profile.real_estate_slots === "object") {
+    for (const s of Object.values(profile.real_estate_slots) as any[]) {
+      if (s && s.car_id && removeIds.has(String(s.car_id))) {
+        s.car_id = "";
+      }
+    }
+  }
+  if (profile.real_estates && typeof profile.real_estates === "object") {
+    for (const h of Object.values(profile.real_estates) as any[]) {
+      if (Array.isArray(h?.slots)) {
+        for (const s of h.slots) {
+          if (s && s.car_id && removeIds.has(String(s.car_id))) {
+            s.car_id = "";
+            s.is_empty = true;
+          }
+        }
+      }
+    }
+  }
+  if (profile.car_to_real_estate_slot && Array.isArray(profile.car_to_real_estate_slot.keys)) {
+    const nk: string[] = [];
+    const nv: string[] = [];
+    const ks = profile.car_to_real_estate_slot.keys;
+    const vs = profile.car_to_real_estate_slot.values || [];
+    for (let i = 0; i < ks.length; i++) {
+      if (!removeIds.has(String(ks[i])) && vs[i] !== undefined) {
+        nk.push(String(ks[i]));
+        nv.push(String(vs[i]));
+      }
+    }
+    profile.car_to_real_estate_slot = nk.length > 0 ? { keys: nk, values: nv } : {};
+  }
+
+  const remainingKeys = Object.keys(items);
+  if (remainingKeys.length > 0 && (!profile.current_car_id || !items[String(profile.current_car_id)])) {
+    profile.current_car_id = remainingKeys[0];
+  }
+  syncCarModelsV76(profile);
+  return { profile, removedCount: removeIds.size, remainingCount: remainingKeys.length, removedLabel };
+}
+
+// ── Feature #5: 1-Click Car-to-Car Build & Livery Cloner ─────────────────────
+export function cloneCarBuildAndLivery(
+  profile: any,
+  opts: {
+    sourceType?: "garage" | "extreme";
+    sourceId: string;
+    targetCarId: string;
+    copyLivery?: boolean;
+    copyStyling?: boolean;
+    copyTuning?: boolean;
+  }
+): { profile: any; clonedCount: number; sourceDesc: string } {
+  const carsObj = profile?.cars?.items || {};
+  let donorCar: any = null;
+  if (opts.sourceType === "extreme") {
+    const extItems = EXTREME_PROFILE?.cars?.items || {};
+    donorCar = extItems[opts.sourceId] || Object.values(extItems).find((c: any) => c?.__desc_id === opts.sourceId);
+  } else {
+    donorCar = carsObj[opts.sourceId] || Object.values(carsObj).find((c: any) => c?.__desc_id === opts.sourceId);
+  }
+  if (!donorCar || typeof donorCar !== "object") {
+    return { profile, clonedCount: 0, sourceDesc: opts.sourceId || "unknown" };
+  }
+
+  const targetKeys =
+    opts.targetCarId === "__ALL__"
+      ? Object.keys(carsObj).filter(k => opts.sourceType === "extreme" || k !== opts.sourceId)
+      : (opts.targetCarId && opts.targetCarId !== "__CURRENT__" && carsObj[opts.targetCarId]
+          ? [opts.targetCarId]
+          : [String(profile.current_car_id || Object.keys(carsObj)[0])]);
+
+  let clonedCount = 0;
+  for (const cid of targetKeys) {
+    const targetCar = carsObj[cid];
+    if (!targetCar || typeof targetCar !== "object") continue;
+
+    if (opts.copyLivery !== false && donorCar.vinyls_slots) {
+      targetCar.vinyls_slots = structuredClone(donorCar.vinyls_slots);
+      targetCar.selected_vinyls_slot = donorCar.selected_vinyls_slot || "vinyls_slot_0";
+      if (donorCar.damage_decals) {
+        targetCar.damage_decals = structuredClone(donorCar.damage_decals);
+      }
+    }
+
+    if (opts.copyStyling !== false && donorCar.tuning?.cells) {
+      const donorCells = donorCar.tuning.cells;
+      const d5Key = findTuningCellKeyByPrefix(donorCells, "styling_", "5") || "5";
+      if (donorCells[d5Key]) {
+        targetCar.tuning = targetCar.tuning || { cells: {} };
+        targetCar.tuning.cells = targetCar.tuning.cells || {};
+        targetCar.tuning.cells["5"] = structuredClone(donorCells[d5Key]);
+      }
+    }
+
+    if (opts.copyTuning && donorCar.tuning?.cells) {
+      targetCar.tuning = targetCar.tuning || { cells: {} };
+      targetCar.tuning.cells = targetCar.tuning.cells || {};
+      for (const [ck, cv] of Object.entries(donorCar.tuning.cells)) {
+        if (ck === "5") continue;
+        targetCar.tuning.cells[ck] = structuredClone(cv);
+      }
+      if (donorCar.body_kit && typeof donorCar.body_kit === "object") {
+        targetCar.body_kit = structuredClone(donorCar.body_kit);
+      }
+    }
+
+    applyAllPdv81PartsToCar(targetCar);
+    clonedCount++;
+  }
+
+  return { profile, clonedCount, sourceDesc: String(donorCar.__desc_id || opts.sourceId) };
 }
 
 // ── New Dump-Derived Profile Tools (#9 FastTravel/Ads, #10 Profile Card, #7 Vinyls, #4 VIP Flag) ──
@@ -7956,6 +8368,11 @@ app.get(["/api/cars/tuning-catalog", "/cars/tuning-catalog"], (req, res) => {
     achievements: PROFILE_ACHIEVEMENT_BADGES,
     stylingThemes: SHOWCAR_VISUAL_THEMES,
     wheelRims: STYLING_WHEEL_RIMS,
+    tireSidewalls: STYLING_TIRE_SIDEWALLS,
+    animatedNeons: STYLING_ANIMATED_NEONS,
+    shifters: STYLING_SHIFTERS,
+    steeringWheels: STYLING_STEERING_WHEELS,
+    stancePresets: STANCE_PRESETS,
     backfireFlames: STYLING_BACKFIRE_FLAMES,
     nitroFlames: STYLING_NITRO_FLAMES,
     licensePlates: STYLING_LICENSE_PLATES,
@@ -9590,6 +10007,10 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     inject_syndicate_vault: "unlock_clubs",
     tune_studio: "get_all_cars",
     style_studio: "battlepass",
+    stance_studio: "get_all_cars",
+    auto_park_garages: "unlock_clubs",
+    clean_garage: "get_all_cars",
+    clone_car_build: "get_all_cars",
     reset_fast_travel_ads: "cash_gold",
     customize_profile_card: "battlepass",
     unlock_vinyl_packs_custom: "battlepass",
@@ -9673,6 +10094,10 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     inject_syndicate_vault: 3,
     tune_studio: 2,
     style_studio: 2,
+    stance_studio: 1,
+    auto_park_garages: 1,
+    clean_garage: 1,
+    clone_car_build: 1,
     reset_fast_travel_ads: 1,
     customize_profile_card: 1,
     unlock_vinyl_packs_custom: 2,
@@ -10147,6 +10572,134 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         return res.json({ success: true, message: styleRes.message, stats: styleRes.stats, ...creditResponse(remCredits) });
       }
       return res.status(400).json({ success: false, message: styleRes.message || "Failed to sync car styling." });
+    }
+
+    if (service_type === "stance_studio") {
+      const stanceRes = await CarXClient.runNexusV76Sync(
+        {
+          token,
+          userId,
+          deviceId,
+          uniqueId,
+          email: req.body.email,
+          password: req.body.password,
+          label: `STANCE_STUDIO:${req.body.preset || "CUSTOM"}`
+        },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          const out = modifyCarStanceAndFitment(healed, req.body || {});
+          return {
+            profile: out.profile,
+            message: `📐 Stance & Fitment applied to ${out.updatedCount} car(s) [${out.summary}] via NRE-Safe sync!`
+          };
+        }
+      );
+      if (stanceRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: stanceRes.message, stats: stanceRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: stanceRes.message || "Failed to sync stance." });
+    }
+
+    if (service_type === "auto_park_garages") {
+      const parkRes = await CarXClient.runNexusV76Sync(
+        {
+          token,
+          userId,
+          deviceId,
+          uniqueId,
+          email: req.body.email,
+          password: req.body.password,
+          label: "AUTO_PARK_GARAGES"
+        },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          const out = autoParkCarsIntoGarages(healed);
+          return {
+            profile: out.profile,
+            message: `🅿️ Auto-Parked ${out.parkedCount} top car(s) cleanly across ${out.housesUsed} houses (53 Estates / 159 Slots)!`
+          };
+        }
+      );
+      if (parkRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: parkRes.message, stats: parkRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: parkRes.message || "Failed to auto-park cars." });
+    }
+
+    if (service_type === "clean_garage") {
+      const mode = req.body.cleanMode === "single" ? "single" : "duplicates";
+      const cleanRes = await CarXClient.runNexusV76Sync(
+        {
+          token,
+          userId,
+          deviceId,
+          uniqueId,
+          email: req.body.email,
+          password: req.body.password,
+          label: `CLEAN_GARAGE:${mode.toUpperCase()}`
+        },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          const out = cleanGarageCars(healed, { mode, targetCarId: req.body.targetCarId });
+          if (out.removedCount === 0) {
+            return { profile: out.profile, message: `ℹ️ No ${mode === "duplicates" ? "duplicate cars" : "removable car"} found (${out.remainingCount} total).` };
+          }
+          return {
+            profile: out.profile,
+            message: mode === "single"
+              ? `🗑️ Removed "${out.removedLabel}" from garage! ${out.remainingCount} car(s) left & car_models synced.`
+              : `🧹 Cleaned ${out.removedCount} duplicate car(s)! ${out.remainingCount} unique build(s) remain cleanly synced.`
+          };
+        }
+      );
+      if (cleanRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: cleanRes.message, stats: cleanRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: cleanRes.message || "Failed to clean garage." });
+    }
+
+    if (service_type === "clone_car_build") {
+      const cloneRes = await CarXClient.runNexusV76Sync(
+        {
+          token,
+          userId,
+          deviceId,
+          uniqueId,
+          email: req.body.email,
+          password: req.body.password,
+          label: `CLONE_CAR:${req.body.sourceId || "DONOR"}`
+        },
+        (profile) => {
+          const healed = sanitizeAndHealProfile(profile, userId, req.body.email);
+          const out = cloneCarBuildAndLivery(healed, {
+            sourceType: req.body.sourceType === "extreme" ? "extreme" : "garage",
+            sourceId: String(req.body.sourceId || ""),
+            targetCarId: String(req.body.targetCarId || "__CURRENT__"),
+            copyLivery: req.body.copyLivery !== false,
+            copyStyling: req.body.copyStyling !== false,
+            copyTuning: Boolean(req.body.copyTuning)
+          });
+          if (out.clonedCount === 0) {
+            return { profile: out.profile, message: "⚠️ Donor or target car not found for cloning." };
+          }
+          return {
+            profile: out.profile,
+            message: `🧬 Cloned "${out.sourceDesc}" build/livery onto ${out.clonedCount} target car(s) cleanly!`
+          };
+        }
+      );
+      if (cloneRes.success) {
+        deductCreditOnSuccess();
+        const remCredits = await getRemainingCredits();
+        return res.json({ success: true, message: cloneRes.message, stats: cloneRes.stats, ...creditResponse(remCredits) });
+      }
+      return res.status(400).json({ success: false, message: cloneRes.message || "Failed to clone car build." });
     }
 
     if (service_type === "reset_fast_travel_ads") {

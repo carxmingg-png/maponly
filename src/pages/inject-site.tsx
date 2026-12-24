@@ -1491,6 +1491,10 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [styleBodyMaterial, setStyleBodyMaterial] = useState<number>(6);
   const [styleApplyRimPaint, setStyleApplyRimPaint] = useState<boolean>(true);
   const [styleRimId, setStyleRimId] = useState<string>("");
+  const [styleTireSidewallId, setStyleTireSidewallId] = useState<string>("");
+  const [styleAnimatedNeonId, setStyleAnimatedNeonId] = useState<string>("neon_front_static");
+  const [styleShifterId, setStyleShifterId] = useState<string>("");
+  const [styleSteeringId, setStyleSteeringId] = useState<string>("");
   const [styleRimColor, setStyleRimColor] = useState<string>("#00F0FF");
   const [styleSpokesColor, setStyleSpokesColor] = useState<string>("#111827");
   const [styleRimMaterial, setStyleRimMaterial] = useState<number>(6);
@@ -1500,6 +1504,17 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [styleNitroId, setStyleNitroId] = useState<string>("exhaust_flame_nitro_3");
   const [stylePlateId, setStylePlateId] = useState<string>("number_plate_akuma_black");
   const [styleCloneLivery, setStyleCloneLivery] = useState<boolean>(false);
+
+  // ── Stance, Auto-Park, Duplicate Cleaner & Build Cloner State ─────────────
+  const [stanceFrontCamber, setStanceFrontCamber] = useState<number>(-4.5);
+  const [stanceRearCamber, setStanceRearCamber] = useState<number>(-3.5);
+  const [stanceDrop, setStanceDrop] = useState<number>(-0.02);
+  const [stanceSpacer, setStanceSpacer] = useState<number>(0.04);
+  const [cloneSourceId, setCloneSourceId] = useState<string>("");
+  const [cloneTargetId, setCloneTargetId] = useState<string>("__CURRENT__");
+  const [cloneCopyLivery, setCloneCopyLivery] = useState<boolean>(true);
+  const [cloneCopyStyling, setCloneCopyStyling] = useState<boolean>(true);
+  const [cloneCopyTuning, setCloneCopyTuning] = useState<boolean>(false);
 
   const [fleetModalOpen, setFleetModalOpen] = useState(false);
   const [fleetSearch, setFleetSearch] = useState("");
@@ -1870,7 +1885,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             vip_subscription_active: d.stats.vip_subscription_active !== undefined ? d.stats.vip_subscription_active : p.vip_subscription_active,
           }) : null);
         }
-        if (["fix_maps", "remove_maps", "tune_studio", "style_studio", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
+        if (["fix_maps", "remove_maps", "tune_studio", "style_studio", "stance_studio", "auto_park_garages", "clean_garage", "clone_car_build", "reset_fast_travel_ads", "customize_profile_card", "unlock_vinyl_packs_custom", "inject_vip_subscription"].includes(sType)) {
           toast({ title: "NRE Sync Complete!", description: d.message || "Operation synced cleanly." });
         }
         fetchProfile();
@@ -2578,6 +2593,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   ]) as Array<{ id: string; label: string }>;
   const stylingThemes = (tuningCatalogQuery.data?.stylingThemes || []) as Array<any>;
   const stylingWheelRims = (tuningCatalogQuery.data?.wheelRims || []) as string[];
+  const stylingTireSidewalls = (tuningCatalogQuery.data?.tireSidewalls || []) as Array<{ id: string; label: string }>;
+  const stylingAnimatedNeons = (tuningCatalogQuery.data?.animatedNeons || []) as Array<{ id: string; label: string }>;
+  const stylingShifters = (tuningCatalogQuery.data?.shifters || []) as Array<{ id: string; label: string }>;
+  const stylingSteeringWheels = (tuningCatalogQuery.data?.steeringWheels || []) as Array<{ id: string; label: string }>;
+  const stancePresets = (tuningCatalogQuery.data?.stancePresets || []) as Array<any>;
   const stylingBackfires = (tuningCatalogQuery.data?.backfireFlames || []) as string[];
   const stylingNitros = (tuningCatalogQuery.data?.nitroFlames || []) as string[];
   const stylingPlates = (tuningCatalogQuery.data?.licensePlates || []) as Array<{ id: string; label: string }>;
@@ -2617,6 +2637,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         service_type: "style_studio",
         targetCarId: tuneTargetCarId,
         neonEnabled: styleNeonEnabled,
+        animatedNeonId: styleAnimatedNeonId,
         neonMain: styleNeonMain,
         neonSecondary: styleNeonSecondary,
         smokeColor: styleSmokeColor,
@@ -2628,6 +2649,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         bodyMaterial: styleBodyMaterial,
         applyRimPaint: styleApplyRimPaint,
         rimId: styleRimId || undefined,
+        tireSidewallId: styleTireSidewallId || undefined,
+        shifterId: styleShifterId || undefined,
+        steeringWheelId: styleSteeringId || undefined,
         rimColor: styleRimColor,
         spokesColor: styleSpokesColor,
         rimMaterial: styleRimMaterial,
@@ -7227,17 +7251,29 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
 
               <div>
-                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Wheel Rim Swap ({stylingWheelRims.length})</label>
-                <select
-                  value={styleRimId}
-                  onChange={(e) => setStyleRimId(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
-                >
-                  <option value="">Keep Current Rims</option>
-                  {stylingWheelRims.map(r => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Wheel Rim &amp; Tire Sidewall ({stylingWheelRims.length})</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    value={styleRimId}
+                    onChange={(e) => setStyleRimId(e.target.value)}
+                    className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
+                  >
+                    <option value="">Keep Rims</option>
+                    {stylingWheelRims.map(r => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={styleTireSidewallId}
+                    onChange={(e) => setStyleTireSidewallId(e.target.value)}
+                    className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
+                  >
+                    <option value="">Keep Sidewall</option>
+                    {stylingTireSidewalls.map(t => (
+                      <option key={t.id} value={t.id}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -7291,14 +7327,55 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
 
               <div>
-                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Event License Plate</label>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Animated Neon &amp; License Plate</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    value={styleAnimatedNeonId}
+                    onChange={(e) => setStyleAnimatedNeonId(e.target.value)}
+                    className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
+                  >
+                    {stylingAnimatedNeons.map(n => (
+                      <option key={n.id} value={n.id}>{n.label}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={stylePlateId}
+                    onChange={(e) => setStylePlateId(e.target.value)}
+                    className="px-2 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[10px] font-mono text-white"
+                  >
+                    {stylingPlates.map(p => (
+                      <option key={p.id} value={p.id}>{p.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Interior Shifter & Steering Wheel Selectors */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Interior Pro Shifter ({stylingShifters.length})</label>
                 <select
-                  value={stylePlateId}
-                  onChange={(e) => setStylePlateId(e.target.value)}
+                  value={styleShifterId}
+                  onChange={(e) => setStyleShifterId(e.target.value)}
                   className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
                 >
-                  {stylingPlates.map(p => (
-                    <option key={p.id} value={p.id}>{p.label}</option>
+                  <option value="">Keep Current Shifter</option>
+                  {stylingShifters.map(s => (
+                    <option key={s.id} value={s.id}>{s.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Steering Wheel ({stylingSteeringWheels.length})</label>
+                <select
+                  value={styleSteeringId}
+                  onChange={(e) => setStyleSteeringId(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                >
+                  <option value="">Keep Current Steering Wheel</option>
+                  {stylingSteeringWheels.map(w => (
+                    <option key={w.id} value={w.id}>{w.label}</option>
                   ))}
                 </select>
               </div>
@@ -7342,6 +7419,239 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 <span>{results.style_studio.msg}</span>
               </div>
             )}
+          </div>
+
+          {/* 📐 STANCE & FITMENT LAB + 🅿️ AUTO-PARK + 🧹 CLEANER + 🧬 BUILD CLONER */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* #2 Stance & Fitment Sliders & Presets */}
+            <div className="cyber-card rounded-3xl p-5 space-y-3.5 border border-sky-500/35 bg-gradient-to-b from-sky-950/20 to-zinc-950 flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                  <div>
+                    <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">📐 STANCE &amp; WHEEL FITMENT LAB</h4>
+                    <p className="text-[10px] font-chakra text-sky-300/80">
+                      Camber · Slam Drop · Spacer Flush · Target: {tuneTargetCarId === "__CURRENT__" ? "ACTIVE CAR" : tuneTargetCarId === "__ALL__" ? "ALL CARS" : `CAR #${tuneTargetCarId}`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {stancePresets.map((sp) => (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      disabled={anyPending}
+                      onClick={() => {
+                        setStanceFrontCamber(sp.frontCamber);
+                        setStanceRearCamber(sp.rearCamber);
+                        setStanceDrop(sp.frontDrop);
+                        setStanceSpacer(sp.frontSpacer);
+                        const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+                        injectCustomPerk.mutate({
+                          data: {
+                            token: session.token, userId: session.carxId, email: session.email, password: pw,
+                            deviceId: session.deviceId, uniqueId: session.uniqueId,
+                            service_type: "stance_studio", targetCarId: tuneTargetCarId, preset: sp.id, userToken
+                          }
+                        });
+                      }}
+                      className="p-2 rounded-xl bg-zinc-900 hover:bg-sky-500/20 border border-zinc-700 hover:border-sky-400 text-[10px] font-gaming font-bold text-white transition-all cursor-pointer"
+                    >
+                      {sp.name}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono">
+                  <div className="p-2 rounded-xl bg-black/50 border border-zinc-800">
+                    <div className="text-zinc-400">F Camber: <span className="text-sky-300">{stanceFrontCamber}°</span></div>
+                    <input type="range" min={-12} max={2} step={0.5} value={stanceFrontCamber} onChange={e => setStanceFrontCamber(Number(e.target.value))} className="w-full accent-sky-400 cursor-pointer" />
+                  </div>
+                  <div className="p-2 rounded-xl bg-black/50 border border-zinc-800">
+                    <div className="text-zinc-400">R Camber: <span className="text-sky-300">{stanceRearCamber}°</span></div>
+                    <input type="range" min={-12} max={2} step={0.5} value={stanceRearCamber} onChange={e => setStanceRearCamber(Number(e.target.value))} className="w-full accent-sky-400 cursor-pointer" />
+                  </div>
+                  <div className="p-2 rounded-xl bg-black/50 border border-zinc-800">
+                    <div className="text-zinc-400">Height Drop: <span className="text-sky-300">{stanceDrop}</span></div>
+                    <input type="range" min={-0.035} max={0.015} step={0.002} value={stanceDrop} onChange={e => setStanceDrop(Number(e.target.value))} className="w-full accent-sky-400 cursor-pointer" />
+                  </div>
+                  <div className="p-2 rounded-xl bg-black/50 border border-zinc-800">
+                    <div className="text-zinc-400">Spacer: <span className="text-sky-300">{stanceSpacer}</span></div>
+                    <input type="range" min={-0.01} max={0.07} step={0.005} value={stanceSpacer} onChange={e => setStanceSpacer(Number(e.target.value))} className="w-full accent-sky-400 cursor-pointer" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-zinc-800">
+                <button
+                  type="button"
+                  disabled={anyPending}
+                  onClick={() => {
+                    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+                    injectCustomPerk.mutate({
+                      data: {
+                        token: session.token, userId: session.carxId, email: session.email, password: pw,
+                        deviceId: session.deviceId, uniqueId: session.uniqueId,
+                        service_type: "stance_studio", targetCarId: tuneTargetCarId,
+                        frontCamber: stanceFrontCamber, rearCamber: stanceRearCamber,
+                        frontDrop: stanceDrop, rearDrop: stanceDrop,
+                        frontSpacer: stanceSpacer, rearSpacer: stanceSpacer,
+                        userToken
+                      }
+                    });
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-black font-gaming font-black text-xs uppercase tracking-wider cursor-pointer disabled:opacity-40"
+                >
+                  📐 APPLY CUSTOM STANCE &amp; FITMENT
+                </button>
+                {results.stance_studio && (
+                  <div className={`text-xs font-mono ${results.stance_studio.ok ? "text-emerald-400" : "text-red-400"}`}>{results.stance_studio.msg}</div>
+                )}
+              </div>
+            </div>
+
+            {/* #3 Auto-Park + #4 Garage Cleaner + #5 Build Cloner Stack */}
+            <div className="space-y-4">
+              {/* Auto-Park & Duplicate Cleaner */}
+              <div className="cyber-card rounded-3xl p-5 space-y-3 border border-teal-500/35 bg-gradient-to-b from-teal-950/20 to-zinc-950">
+                <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
+                  <div>
+                    <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">🅿️ GARAGE SLOT PARKER &amp; DUPLICATE CLEANER</h4>
+                    <p className="text-[10px] font-chakra text-teal-300/80">Park cars into 53 Houses (159 Slots) · Remove Duplicates / Delete Selected Car</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled={anyPending}
+                    onClick={() => {
+                      const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+                      injectCustomPerk.mutate({
+                        data: {
+                          token: session.token, userId: session.carxId, email: session.email, password: pw,
+                          deviceId: session.deviceId, uniqueId: session.uniqueId,
+                          service_type: "auto_park_garages", userToken
+                        }
+                      });
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-black font-gaming font-black text-[11px] uppercase cursor-pointer disabled:opacity-40"
+                  >
+                    🅿️ AUTO-PARK 159 SLOTS
+                  </button>
+                  <button
+                    type="button"
+                    disabled={anyPending}
+                    onClick={() => {
+                      const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+                      injectCustomPerk.mutate({
+                        data: {
+                          token: session.token, userId: session.carxId, email: session.email, password: pw,
+                          deviceId: session.deviceId, uniqueId: session.uniqueId,
+                          service_type: "clean_garage", cleanMode: "duplicates", userToken
+                        }
+                      });
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-gaming font-bold text-[11px] uppercase cursor-pointer disabled:opacity-40"
+                  >
+                    🧹 REMOVE DUPLICATES
+                  </button>
+                  <button
+                    type="button"
+                    disabled={anyPending || tuneTargetCarId === "__ALL__"}
+                    onClick={() => {
+                      const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+                      injectCustomPerk.mutate({
+                        data: {
+                          token: session.token, userId: session.carxId, email: session.email, password: pw,
+                          deviceId: session.deviceId, uniqueId: session.uniqueId,
+                          service_type: "clean_garage", cleanMode: "single", targetCarId: tuneTargetCarId, userToken
+                        }
+                      });
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-200 font-gaming font-bold text-[11px] uppercase cursor-pointer disabled:opacity-40"
+                  >
+                    🗑️ DELETE SELECTED CAR
+                  </button>
+                </div>
+                {(results.auto_park_garages || results.clean_garage) && (
+                  <div className="space-y-1 text-xs font-mono">
+                    {results.auto_park_garages && <div className={results.auto_park_garages.ok ? "text-emerald-400" : "text-red-400"}>{results.auto_park_garages.msg}</div>}
+                    {results.clean_garage && <div className={results.clean_garage.ok ? "text-emerald-400" : "text-red-400"}>{results.clean_garage.msg}</div>}
+                  </div>
+                )}
+              </div>
+
+              {/* #5 1-Click Car-to-Car Build & Livery Cloner */}
+              <div className="cyber-card rounded-3xl p-5 space-y-3 border border-purple-500/35 bg-gradient-to-b from-purple-950/20 to-zinc-950">
+                <div className="pb-2 border-b border-zinc-800">
+                  <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">🧬 1-CLICK LIVERY &amp; BUILD CLONER</h4>
+                  <p className="text-[10px] font-chakra text-purple-300/80">Copy Vinyl Livery, Styling or Full Tune from any Garage / Extreme Donor onto target car(s)</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Donor Car (From Garage)</label>
+                    <select
+                      value={cloneSourceId}
+                      onChange={(e) => setCloneSourceId(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                    >
+                      <option value="">Select Donor Car...</option>
+                      {(profile?.cars_list || []).map((c: any) => (
+                        <option key={c.id} value={c.id}>#{c.id} · {resolveCarVisual(c.descId, c).name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Target Car</label>
+                    <select
+                      value={cloneTargetId}
+                      onChange={(e) => setCloneTargetId(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-[11px] font-mono text-white"
+                    >
+                      <option value="__CURRENT__">Active Garage Car</option>
+                      <option value="__ALL__">ALL Cars in Garage</option>
+                      {(profile?.cars_list || []).map((c: any) => (
+                        <option key={c.id} value={c.id}>#{c.id} · {resolveCarVisual(c.descId, c).name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-3 text-[11px] font-chakra text-zinc-300">
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={cloneCopyLivery} onChange={e => setCloneCopyLivery(e.target.checked)} className="accent-purple-400" /> Vinyl Livery
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={cloneCopyStyling} onChange={e => setCloneCopyStyling(e.target.checked)} className="accent-purple-400" /> Neon &amp; Paint Style
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" checked={cloneCopyTuning} onChange={e => setCloneCopyTuning(e.target.checked)} className="accent-purple-400" /> Full Engine/Dyno Tune
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  disabled={anyPending || !cloneSourceId}
+                  onClick={() => {
+                    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+                    injectCustomPerk.mutate({
+                      data: {
+                        token: session.token, userId: session.carxId, email: session.email, password: pw,
+                        deviceId: session.deviceId, uniqueId: session.uniqueId,
+                        service_type: "clone_car_build", sourceType: "garage",
+                        sourceId: cloneSourceId, targetCarId: cloneTargetId,
+                        copyLivery: cloneCopyLivery, copyStyling: cloneCopyStyling, copyTuning: cloneCopyTuning,
+                        userToken
+                      }
+                    });
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white font-gaming font-black text-xs uppercase tracking-wider cursor-pointer disabled:opacity-40"
+                >
+                  🧬 CLONE LIVERY &amp; BUILD NOW
+                </button>
+                {results.clone_car_build && (
+                  <div className={`text-xs font-mono ${results.clone_car_build.ok ? "text-emerald-400" : "text-red-400"}`}>{results.clone_car_build.msg}</div>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Profile Utilities & Dump Features Grid (#9, #10, #7, #4, #1) */}
