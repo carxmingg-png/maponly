@@ -2434,9 +2434,9 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       completed: 0,
       succeeded: 0,
       failed: 0,
-      phase: "Starting sequential car-by-car neon cycle...",
+      phase: "Step 1/3: Building & syncing Master Car #1...",
       currentCarLabel: "",
-      logs: [`🚀 Starting ${mode} one-car-at-a-time sync...`],
+      logs: [`🚀 Starting Master Car #1 -> Copy All -> Fast Restore Sync (${mode})...`],
     });
 
     try {
@@ -2514,7 +2514,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       };
 
       await pollCycle();
-      carCycleTimerRef.current = setInterval(pollCycle, 1200);
+      carCycleTimerRef.current = setInterval(pollCycle, 600);
     } catch (err: any) {
       const msg = err?.message || "Network error starting car cycle";
       setCarCycleJob(prev => prev ? { ...prev, status: "failed", error: msg, logs: [...prev.logs, `❌ ${msg}`] } : null);

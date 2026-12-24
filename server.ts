@@ -2946,8 +2946,8 @@ function getExtremeCarDescMap(): Record<string, any> {
   return extDescMap;
 }
 
-/** Applies verified PDV-81 parts, 3-way static RGB neons, sidewalls, shifters, steering, plates & optional pro livery to ONE car cleanly. */
-export function applyEliteStylingToSingleCar(car: any, idx = 0, extDescMap?: Record<string, any>): any {
+/** Applies verified PDV-81 parts, 3-way static RGB neons, sidewalls, shifters, steering & plates to ONE car cleanly. */
+export function applyEliteStylingToSingleCar(car: any, idx = 0, extDescMap?: Record<string, any>, copyVinyls = true): any {
   if (!car || typeof car !== "object") return car;
   const ALL_EXHAUST_BACKFIRES = [
     "exhaust_flame_back_fire_1", "exhaust_flame_back_fire_2", "exhaust_flame_back_fire_3",
@@ -2971,13 +2971,15 @@ export function applyEliteStylingToSingleCar(car: any, idx = 0, extDescMap?: Rec
   applyAllPdv81PartsToCar(car);
   repairCarStylingAndWheels(car);
 
-  const lMap = extDescMap || getExtremeCarDescMap();
-  const currentVinylCount = Object.keys(car.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
-  if (currentVinylCount === 0 && descId && lMap[descId]?.vinyls_slots) {
-    car.vinyls_slots = structuredClone(lMap[descId].vinyls_slots);
-    car.selected_vinyls_slot = "vinyls_slot_0";
-    if (lMap[descId].damage_decals) {
-      car.damage_decals = structuredClone(lMap[descId].damage_decals);
+  if (copyVinyls) {
+    const lMap = extDescMap || getExtremeCarDescMap();
+    const currentVinylCount = Object.keys(car.vinyls_slots?.items?.vinyls_slot_0?.vinyls?.items || {}).length;
+    if (currentVinylCount === 0 && descId && lMap[descId]?.vinyls_slots) {
+      car.vinyls_slots = structuredClone(lMap[descId].vinyls_slots);
+      car.selected_vinyls_slot = "vinyls_slot_0";
+      if (lMap[descId].damage_decals) {
+        car.damage_decals = structuredClone(lMap[descId].damage_decals);
+      }
     }
   }
 
@@ -12038,35 +12040,41 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
   const job: typeof carSyncJobs[string] = {
     status: "running",
     mode: String(mode),
-    progress: 2,
+    progress: 5,
     total: 0,
     completed: 0,
     succeeded: 0,
     failed: 0,
-    phase: "Scanning garage cars & syncing Car #1...",
+    phase: "Step 1/3: Building & syncing Master Car #1...",
     currentCarLabel: "",
-    logs: [`🚀 [NEON CYCLE] Starting car-by-car sync (${mode})...`],
+    logs: [`🚀 [RESTORE NEON SYNC] Step 1/3: Forging Master Car #1 (${mode})...`],
   };
   carSyncJobs[jobId] = job;
 
   const runCarCycle = async () => {
     let activeToken = CarXClient.cleanToken(token);
+    const activeDevId = email
+      ? CarXClient.deterministicDeviceIds(email.trim()).deviceId
+      : (CarXClient.sessionCache.get(activeToken)?.deviceId || deviceId);
+    const activeUniqId = email
+      ? CarXClient.deterministicDeviceIds(email.trim()).uniqueId
+      : uniqueId;
     const extDescMap = getExtremeCarDescMap();
     let carList: Array<{ carId: string; descId: string }> = [];
 
     try {
-      // Cycle 1: Unlock account rewards + apply & sync ONLY Car #1 immediately
+      // STEP 1: Sync Master Car #1 + account unlocks cleanly via Nexus v76 sync
       const firstRes = await CarXClient.runNexusV76Sync(
         {
           token: activeToken,
           userId,
-          deviceId,
-          uniqueId,
+          deviceId: activeDevId,
+          uniqueId: activeUniqId,
           email,
           password,
           allowFreshInit: true,
           cleanOverwriteNoBlueprint: true,
-          label: `NEON_CAR_1`
+          label: `NEON_MASTER_CAR_1`
         },
         (profile) => {
           unlockAllPdv81AccountRewards(profile);
@@ -12091,31 +12099,34 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
           const firstCar = items[first.carId];
           if (mode === "style_studio") {
             const styled = modifyCarStylingAndNeon(profile, { ...studioOpts, targetCarId: first.carId });
-            return { profile: styled.profile, message: `Synced Car 1/${carList.length}: ${first.descId}` };
+            return { profile: styled.profile, message: `Master Car #1 synced: ${first.descId}` };
           } else {
-            applyEliteStylingToSingleCar(firstCar, 0, extDescMap);
-            return { profile, message: `Synced Car 1/${carList.length}: ${first.descId}` };
+            applyEliteStylingToSingleCar(firstCar, 0, extDescMap, false);
+            return { profile, message: `Master Car #1 synced: ${first.descId}` };
           }
         }
       );
 
-      if (!firstRes.success) {
+      if (!firstRes.success || !firstRes.profile) {
         job.status = "failed";
-        job.error = firstRes.message || "Failed to sync Car #1";
-        job.phase = "Failed on Car #1";
-        job.logs.push(`❌ Sync failed: ${job.error}`);
+        job.error = firstRes.message || "Failed to sync Master Car #1";
+        job.phase = "Failed on Master Car #1";
+        job.logs.push(`❌ Master Car #1 failed: ${job.error}`);
         return;
       }
 
       if (firstRes.token) activeToken = firstRes.token;
       if (firstRes.stats) job.stats = firstRes.stats;
+      const masterProfile = firstRes.profile;
       job.total = carList.length;
 
-      if (carList.length === 0) {
-        job.status = "completed";
+      if (carList.length <= 1) {
+        job.completed = carList.length;
+        job.succeeded = carList.length;
         job.progress = 100;
-        job.phase = "0 cars in garage";
-        job.logs.push("⚠️ No cars found in garage.");
+        job.status = "completed";
+        job.phase = carList.length === 1 ? `Done! Synced ${carList[0].descId} (#${carList[0].carId})` : "0 cars in garage";
+        job.logs.push(carList.length === 1 ? `✅ Synced ${carList[0].descId} cleanly!` : "⚠️ No cars in garage.");
         return;
       }
 
@@ -12123,83 +12134,151 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
       job.completed = 1;
       job.succeeded = 1;
       job.currentCarLabel = firstLabel;
-      job.progress = Math.round((1 / carList.length) * 100);
-      job.phase = `Synced 1/${carList.length}: ${firstLabel}`;
-      job.logs.push(`✅ [1/${carList.length}] ${firstLabel} synced cleanly!`);
+      job.progress = 35;
+      job.phase = `Step 2/3: Master Car #1 (${firstLabel}) ready — copying to remaining ${carList.length - 1} car(s)...`;
+      job.logs.push(`✅ Step 1/3 Master Car #1 synced: ${firstLabel}`);
 
-      // Cycles 2..N: Do ONE car at a time, wait until sync completes, then move to the next car
+      if (job.status === "cancelled") {
+        job.phase = `Stopped cleanly (Master Car #1 saved)`;
+        job.logs.push(`⏹ Stopped after Master Car #1.`);
+        return;
+      }
+
+      // STEP 2: Copy Master Car #1's verified c5 Styling & Parts onto Car #2..N in memory (0 extra HTTP calls!)
+      const masterCar = masterProfile.cars.items[carList[0].carId];
+      const masterCells = getOrHydrateCarTuning(masterCar);
+      const masterS5Key = findTuningCellKeyByPrefix(masterCells, "styling_", "5") || "5";
+      const masterC5 = masterCells[masterS5Key];
+      const masterBpKeys: string[] = Array.isArray(masterCar?.body_part_set?.keys) ? masterCar.body_part_set.keys : PDV81_CAR_BODY_PARTS;
+      const masterVpKeys: string[] = Array.isArray(masterCar?.vinyl_pack_set?.keys) ? masterCar.vinyl_pack_set.keys : PDV81_CAR_VINYL_PACKS;
+      const masterVinylSlots = (mode === "style_studio" && studioOpts?.cloneLiveryFromExtreme && masterCar?.vinyls_slots)
+        ? masterCar.vinyls_slots
+        : null;
+
+      const ALL_EXHAUST_BACKFIRES = [
+        "exhaust_flame_back_fire_1", "exhaust_flame_back_fire_2", "exhaust_flame_back_fire_3",
+        "exhaust_flame_back_fire_4", "exhaust_flame_back_fire_5", "exhaust_flame_back_fire_6",
+        "exhaust_flame_back_fire_7", "exhaust_flame_back_fire_8", "exhaust_flame_back_fire_9",
+        "exhaust_flame_back_fire_10"
+      ];
+      const ALL_EXHAUST_NITROS = [
+        "exhaust_flame_nitro_1", "exhaust_flame_nitro_2", "exhaust_flame_nitro_3",
+        "exhaust_flame_nitro_4", "exhaust_flame_nitro_7", "exhaust_flame_nitro_8"
+      ];
+      const ALL_PLATES = [...VERIFIED_SAFE_PLATES.filter(p => p !== "number_plate_empty")];
+
       for (let i = 1; i < carList.length; i++) {
-        if (job.status === "cancelled") {
-          job.phase = `Stopped cleanly (${job.succeeded}/${carList.length} cars saved)`;
-          job.logs.push(`⏹ Cycle stopped (${job.succeeded} completed cars saved).`);
-          return;
-        }
-
         const { carId, descId } = carList[i];
-        const carLabel = `${descId} (#${carId})`;
-        job.currentCarLabel = carLabel;
-        job.phase = `Syncing Car ${i + 1}/${carList.length}: ${carLabel}`;
-        job.logs.push(`🔄 [${i + 1}/${carList.length}] Adding neons/parts to ${carLabel} & syncing...`);
+        const car = masterProfile.cars.items[carId];
+        if (!car || typeof car !== "object") continue;
 
-        const stepRes = await CarXClient.runNexusV76Sync(
-          {
-            token: activeToken,
-            userId,
-            deviceId,
-            uniqueId,
-            email,
-            password,
-            cleanOverwriteNoBlueprint: true,
-            label: `NEON_CAR_${i + 1}_OF_${carList.length}`
-          },
-          (profile) => {
-            const car = profile.cars?.items?.[carId];
-            if (!car || typeof car !== "object") {
-              return { profile, message: `Car #${carId} missing in snapshot` };
-            }
-            if (mode === "style_studio") {
-              const styled = modifyCarStylingAndNeon(profile, { ...studioOpts, targetCarId: carId });
-              return { profile: styled.profile, message: `Synced ${carLabel}` };
-            } else {
-              applyEliteStylingToSingleCar(car, i, extDescMap);
-              return { profile, message: `Synced ${carLabel}` };
-            }
-          }
-        );
+        car.body_part_set = car.body_part_set || { keys: [] };
+        const bpSet = new Set<string>(Array.isArray(car.body_part_set.keys) ? car.body_part_set.keys : []);
+        for (const k of masterBpKeys) bpSet.add(k);
+        car.body_part_set.keys = Array.from(bpSet);
 
-        if (stepRes.token) activeToken = stepRes.token;
+        car.vinyl_pack_set = car.vinyl_pack_set || { keys: [] };
+        const vpSet = new Set<string>(Array.isArray(car.vinyl_pack_set.keys) ? car.vinyl_pack_set.keys : []);
+        for (const k of masterVpKeys) vpSet.add(k);
+        car.vinyl_pack_set.keys = Array.from(vpSet);
+
+        if (!car.body_kit_set || !Array.isArray(car.body_kit_set.keys) || car.body_kit_set.keys.length === 0) {
+          car.body_kit_set = { keys: ["stock", "street", "drift", "pro_drift", "racing"] };
+        }
+
+        if (masterVinylSlots) {
+          car.vinyls_slots = structuredClone(masterVinylSlots);
+          car.selected_vinyls_slot = "vinyls_slot_0";
+        } else if (mode === "style_studio" && studioOpts?.cloneLiveryFromExtreme && extDescMap[descId]?.vinyls_slots) {
+          car.vinyls_slots = structuredClone(extDescMap[descId].vinyls_slots);
+          car.selected_vinyls_slot = "vinyls_slot_0";
+        }
+
+        const cells = getOrHydrateCarTuning(car);
+        const s5Key = findTuningCellKeyByPrefix(cells, "styling_", "5") || "5";
+        if (masterC5) {
+          cells[s5Key] = structuredClone(masterC5);
+        }
+
+        if (mode !== "style_studio" && cells[s5Key]?.stack?._lv?.value?.cells) {
+          const val = cells[s5Key].stack._lv.value;
+          const pal = ELITE_NEON_PALETTES[i % ELITE_NEON_PALETTES.length];
+          val.smoke_paint = { color: pal.smoke };
+          val.headlight_paint = { color: pal.headlight };
+          val.front_light_glass_paint = { color: pal.headlight, material: 7 };
+          val.fog_light_glass_paint = { color: pal.secondary, material: 7 };
+          const neonPaints = { main: { color: pal.main }, secondary: { color: pal.secondary } };
+          val.cells.styling_neon_front = { stack: { id: "neon_front_static", _lv: { value: { paints: neonPaints } } } };
+          val.cells.styling_neon_side = { stack: { id: "neon_side_static", _lv: { value: { paints: neonPaints } } } };
+          val.cells.styling_neon_rear = { stack: { id: "neon_rear_static", _lv: { value: { paints: neonPaints } } } };
+          val.cells.styling_exhaust_flame_back_fire = { stack: { id: ALL_EXHAUST_BACKFIRES[i % ALL_EXHAUST_BACKFIRES.length], _lv: { value: { paint: { color: pal.main } } } } };
+          val.cells.styling_exhaust_flame_nitro = { stack: { id: ALL_EXHAUST_NITROS[i % ALL_EXHAUST_NITROS.length], _lv: { value: { paint: { color: pal.secondary } } } } };
+          val.cells.styling_number_plate = { stack: { id: ALL_PLATES[i % ALL_PLATES.length], _lv: { value: {} } } };
+        }
+
+        repairCarStylingAndWheels(car);
         job.completed = i + 1;
-        job.progress = Math.min(99, Math.round(((i + 1) / carList.length) * 100));
+        job.succeeded = i + 1;
+        job.currentCarLabel = `${descId} (#${carId})`;
+      }
 
-        if (stepRes.success) {
-          job.succeeded++;
-          if (stepRes.stats) job.stats = stepRes.stats;
-          job.logs.push(`✅ [${i + 1}/${carList.length}] ${carLabel} done -> moving to next car...`);
-        } else {
-          job.failed++;
-          const errMsg = stepRes.message || "Sync failed";
-          job.logs.push(`❌ [${i + 1}/${carList.length}] ${carLabel} failed: ${errMsg}`);
-          if (errMsg.includes("BANNED")) {
-            job.status = "failed";
-            job.error = errMsg;
-            job.phase = "Stopped (Account Banned)";
-            return;
-          }
+      syncCarModelsV76(masterProfile);
+      toV76(masterProfile);
+
+      job.progress = 75;
+      job.phase = `Step 3/3: Copied to ${carList.length} cars — Fast Restore Syncing to CarX...`;
+      job.logs.push(`📋 Step 2/3 Copied Master Car #1 styling cleanly to ${carList.length - 1} remaining cars.`);
+      job.logs.push(`⚡ Step 3/3 Uploading restored backup JSON (${carList.length} cars)...`);
+
+      // STEP 3: Fast Restore Upload Sync (matching Batch Fast Restore pattern, up to 3 attempts + fresh session refresh)
+      const pdvVer = Math.max(PLAYER_DATA_VERSION, Number(masterProfile.data_version || PLAYER_DATA_VERSION) || PLAYER_DATA_VERSION);
+      let restored = false;
+      let lastErr = "Restore sync failed";
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const up = await CarXClient.uploadProfile(
+          activeToken,
+          masterProfile,
+          userId,
+          undefined,
+          true,
+          false,
+          activeDevId,
+          activeUniqId,
+          true,
+          pdvVer
+        );
+        if (up.success) {
+          restored = true;
+          break;
         }
-        if (job.status === "cancelled") {
-          job.phase = `Stopped cleanly (${job.succeeded}/${carList.length} cars saved)`;
-          job.logs.push(`⏹ Cycle stopped (${job.succeeded} completed cars saved).`);
-          return;
+        if (up.isBanned) {
+          lastErr = "ACCOUNT BANNED (HTTP 403 / status 703)";
+          break;
         }
-        if (job.logs.length > 160) {
-          job.logs = [job.logs[0], ...job.logs.slice(-140)];
+        lastErr = up.message || `HTTP ${up.status || "error"}`;
+        if (attempt < 3) {
+          job.logs.push(`🔄 Restore upload attempt ${attempt} retry (${lastErr})...`);
+          await CarXClient.createSession(activeToken, activeDevId).catch(() => null);
+          await new Promise(r => setTimeout(r, 800));
         }
       }
 
+      if (!restored) {
+        job.status = "failed";
+        job.error = lastErr;
+        job.phase = `Restore upload failed: ${lastErr}`;
+        job.logs.push(`❌ Step 3/3 Failed: ${lastErr}`);
+        return;
+      }
+
+      await new Promise(r => setTimeout(r, 1500));
+      job.stats = extractProfileStats(masterProfile, false);
       job.status = "completed";
       job.progress = 100;
-      job.phase = `Done! ${job.succeeded}/${carList.length} cars synced one-by-one`;
-      job.logs.push(`🏁 All done: ${job.succeeded}/${carList.length} cars synced (${job.failed} failed).`);
+      job.completed = carList.length;
+      job.succeeded = carList.length;
+      job.phase = `Done! Master Car #1 -> Copied & Restored all ${carList.length} cars!`;
+      job.logs.push(`🏁 Step 3/3 Restore Sync complete! All ${carList.length} cars updated cleanly.`);
     } catch (e: any) {
       job.status = "failed";
       job.error = e?.message || "Car cycle failed";
