@@ -1,30 +1,30 @@
 import { useState, useRef, useEffect } from "react";
 import {
-  Upload, FileCode, CheckCircle2, AlertCircle, Car, DollarSign, Sparkles,
-  Download, Copy, Save, Search, RefreshCw, Eye, Layers, ShieldCheck, ChevronRight, X, ArrowRight, Database, Clipboard, Info, LogIn, Lock, Mail, Check
+  Upload, FileCode, Car, Sparkles,
+  Download, Copy, Search, RefreshCw, Eye, Layers, X, Database, Clipboard, LogIn, Mail, Check, Key, CheckSquare, Square
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
-const PARTS_METADATA: Record<string, { desc: string; icon: string; path: string }> = {
-  cars: { desc: "All cars in garage", icon: "🚗", path: "cars.items" },
-  resources: { desc: "Silver, gold, XP & Level", icon: "💰", path: "resources" },
-  maps: { desc: "Unlocked world map parts", icon: "🗺️", path: "game_world_parts" },
-  premium: { desc: "Street Pass VIP status", icon: "⭐", path: "has_premium" },
-  tuning: { desc: "Installed & inventory tuning parts", icon: "🛠️", path: "tuning" },
-  styling: { desc: "Visual customization & body kits", icon: "🎨", path: "styling" },
-  real_estates: { desc: "Purchased properties & garages", icon: "🏢", path: "real_estates" },
+const PARTS_METADATA: Record<string, { desc: string; icon: string; path: string; altPaths?: string[] }> = {
+  cars: { desc: "All cars, builds, vinyls & tunes", icon: "🚗", path: "cars.items", altPaths: ["cars"] },
+  resources: { desc: "Silver (soft), Gold (hard), XP & Level", icon: "💰", path: "resources" },
+  maps: { desc: "Unlocked world map regions", icon: "🗺️", path: "game_world_parts" },
+  premium: { desc: "Street Pass VIP status", icon: "⭐", path: "has_premium", altPaths: ["is_pass_owned"] },
+  tuning: { desc: "Armory & tuning inventory", icon: "🛠️", path: "tuning", altPaths: ["player_inventory"] },
+  styling: { desc: "Custom paints & styling presets", icon: "🎨", path: "styling", altPaths: ["styling_custom_paints_presets", "owned_styling_vinyls_categories"] },
+  real_estates: { desc: "Purchased properties & houses", icon: "🏢", path: "real_estates" },
   slots: { desc: "Garage vehicle slots mapping", icon: "📦", path: "real_estate_slots" },
-  clubs: { desc: "Joined & completed clubs", icon: "🎯", path: "clubs" },
-  battle_pass: { desc: "Battle pass rewards & progress", icon: "🎟️", path: "battle_pass_event_rewards" },
+  clubs: { desc: "Joined & completed racing clubs", icon: "🎯", path: "clubs" },
+  battle_pass: { desc: "Battle pass rewards, frames & avatars", icon: "🎟️", path: "battle_pass_event_rewards" },
   stats: { desc: "Player career statistics", icon: "📊", path: "statistics" },
-  quests: { desc: "Main & side quests progress", icon: "📜", path: "quests" },
-  achievements: { desc: "Unlocked achievements", icon: "🏆", path: "achievements" },
+  quests: { desc: "Main & story quests progress", icon: "📜", path: "quests" },
+  achievements: { desc: "Unlocked achievements & leaderboard", icon: "🏆", path: "achievements", altPaths: ["favorite_achievements"] },
   business: { desc: "Business deliveries completed", icon: "💼", path: "business_car_deliveries_completed" },
-  locations: { desc: "Discovered spots & points of interest", icon: "📍", path: "locations" },
-  shop_packs: { desc: "Owned shop packs & bundles", icon: "🛍️", path: "shop_owned_packs" },
-  unlocks: { desc: "Unlocked content flags", icon: "🔓", path: "unlocks" },
+  locations: { desc: "Discovered map pins, shops & gas stations", icon: "📍", path: "locations" },
+  shop_packs: { desc: "Owned shop DLC packs & bundles", icon: "🛍️", path: "shop_owned_packs" },
+  unlocks: { desc: "Unlocked content & customization flags", icon: "🔓", path: "unlocks", altPaths: ["profile_customization_set"] },
   friends: { desc: "Social friends list", icon: "👥", path: "friends" },
-  races: { desc: "Race generators & records", icon: "🏁", path: "race_generators" }
+  races: { desc: "Race generators & event timers", icon: "🏁", path: "race_generators" }
 };
 
 interface ExtractedCar {
@@ -32,13 +32,12 @@ interface ExtractedCar {
   descId: string;
   isTuned: boolean;
   mileage?: number;
-  paintColor?: string;
-  paintType?: string;
-  hasUpgrades?: boolean;
+  tuningCellsCount?: number;
+  partsCount?: number;
   details: any;
 }
 
-interface ExtractedPartInfo {
+export interface ExtractedPartInfo {
   key: string;
   desc: string;
   icon: string;
@@ -47,9 +46,10 @@ interface ExtractedPartInfo {
   data: any;
 }
 
-interface ExtractedAccountData {
+export interface ExtractedAccountData {
   nickname: string;
   carxId: string;
+  dataVersion?: number | string;
   rawCarsCount: number;
   uniqueModelsCount: number;
   carsDict: Record<string, any>;
@@ -62,13 +62,15 @@ interface ExtractedAccountData {
     level?: number;
   };
   hasPremium?: boolean;
-  realEstatesCount?: number;
-  clubsCount?: number;
+  mapsCount: number;
+  mapsList: string[];
+  realEstatesCount: number;
+  clubsCount: number;
   compressedString?: string;
   fullProfile: any;
   parts: Record<string, ExtractedPartInfo>;
   fileName?: string;
-  sourceType: "cloud_login" | "compressed_string" | "file_upload" | "json_paste";
+  sourceType: "cloud_login" | "token_extract" | "compressed_string" | "file_upload" | "json_paste";
 }
 
 function calculateLevelFromExp(exp: number): number {
@@ -92,14 +94,35 @@ function getNestedValue(data: any, path: string): any {
   return val;
 }
 
-function parseCarXProfileToExtractedData(
-  profile: any,
+function unwrapEnvelope(raw: any): any {
+  let current = raw;
+  for (let i = 0; i < 4; i++) {
+    if (!current || typeof current !== "object" || Array.isArray(current)) break;
+    if (current.resources || current.cars || current.game_world_parts || current.real_estates) {
+      return current;
+    }
+    if (current.profile && typeof current.profile === "object" && (current.profile.resources || current.profile.cars)) {
+      current = current.profile;
+    } else if (current.d && typeof current.d === "object") {
+      current = current.d;
+    } else if (current.data && typeof current.data === "object") {
+      current = current.data;
+    } else {
+      break;
+    }
+  }
+  return current;
+}
+
+export function extractAccountJson(
+  profileInput: any,
   compressedString = "",
-  sourceType: "cloud_login" | "compressed_string" | "file_upload" | "json_paste" = "file_upload",
+  sourceType: ExtractedAccountData["sourceType"] = "file_upload",
   fileName = "account.json",
   carxId = ""
 ): ExtractedAccountData {
-  const carsObj = getNestedValue(profile, "cars.items") || profile.cars || profile.custom_cars_json || {};
+  const profile = unwrapEnvelope(profileInput) || {};
+  const carsObj = getNestedValue(profile, "cars.items") || (profile.cars && !profile.cars.items ? profile.cars : null) || profile.custom_cars_json || {};
   const carsDict: Record<string, any> = {};
   const carsList: ExtractedCar[] = [];
   const uniqueModels = new Set<string>();
@@ -109,47 +132,70 @@ function parseCarXProfileToExtractedData(
       if (!val || typeof val !== "object") continue;
       const car = val as any;
       const descId = String(car.__desc_id || car.descId || car.desc_id || car.model_id || id);
-      const hasPaint = !!(car.paint && (car.paint.color || car.paint.type));
-      const hasUpgrades = !!((car.upgrades && Object.keys(car.upgrades).length > 0) || (car.parts && Object.keys(car.parts).length > 0));
-      const isTuned = hasPaint || hasUpgrades || (car.mileage && car.mileage > 0);
+      const tuningCells = car.tuning?.cells && typeof car.tuning.cells === "object" ? Object.keys(car.tuning.cells).length : 0;
+      const bodyParts = Array.isArray(car.body_part_set?.keys) ? car.body_part_set.keys.length : 0;
+      const hasVinyls = Boolean(car.vinyls_slots && Object.keys(car.vinyls_slots).length > 0);
+      const hasLegacyUpgrades = Boolean((car.upgrades && Object.keys(car.upgrades).length > 0) || (car.parts && Object.keys(car.parts).length > 0) || car.paint?.color);
+      const isTuned = Boolean(car.customized || tuningCells > 0 || bodyParts > 0 || hasVinyls || hasLegacyUpgrades || (car.mileage && car.mileage > 0));
 
       carsDict[id] = car;
       carsList.push({
         id,
         descId,
         isTuned,
-        mileage: car.mileage,
-        paintColor: car.paint?.color,
-        paintType: car.paint?.type,
-        hasUpgrades,
+        mileage: typeof car.mileage === "number" ? car.mileage : undefined,
+        tuningCellsCount: tuningCells,
+        partsCount: bodyParts,
         details: car
       });
       uniqueModels.add(descId.toLowerCase());
     }
   }
 
-  // Parse resources
-  let resources: any = undefined;
+  // Real CarX v76 resources + fallback aliases
+  let resources: ExtractedAccountData["resources"] = undefined;
   const resObj = profile.resources || profile.profile?.resources;
   if (resObj && typeof resObj === "object") {
-    const expVal = resObj.exp !== undefined ? Number(resObj.exp) : undefined;
-    const lvlVal = resObj.level !== undefined ? Number(resObj.level) : (expVal !== undefined ? calculateLevelFromExp(expVal) : undefined);
+    const softRaw = resObj.soft?.amount ?? resObj.soft ?? resObj.cash ?? resObj.silver;
+    const hardRaw = resObj.hard?.amount ?? resObj.hard ?? resObj.gold;
+    const expRaw = resObj.experience?.amount ?? resObj.experience ?? resObj.exp;
+    const cashVal = softRaw !== undefined ? Number(softRaw) : undefined;
+    const goldVal = hardRaw !== undefined ? Number(hardRaw) : undefined;
+    const expVal = expRaw !== undefined ? Number(expRaw) : undefined;
+    const lvlVal = resObj.level !== undefined
+      ? Number(resObj.level)
+      : (expVal !== undefined && !Number.isNaN(expVal) ? calculateLevelFromExp(expVal) : undefined);
+
     resources = {
-      cash: resObj.cash !== undefined ? Number(resObj.cash) : undefined,
-      gold: resObj.gold !== undefined ? Number(resObj.gold) : undefined,
-      silver: resObj.silver !== undefined ? Number(resObj.silver) : undefined,
-      exp: expVal,
+      cash: cashVal !== undefined && !Number.isNaN(cashVal) ? cashVal : undefined,
+      silver: cashVal !== undefined && !Number.isNaN(cashVal) ? cashVal : undefined,
+      gold: goldVal !== undefined && !Number.isNaN(goldVal) ? goldVal : undefined,
+      exp: expVal !== undefined && !Number.isNaN(expVal) ? expVal : undefined,
       level: lvlVal
     };
   }
 
-  // Parse 19 parts
+  const gwp = profile.game_world_parts && typeof profile.game_world_parts === "object" ? profile.game_world_parts : {};
+  const mapsList = Object.entries(gwp)
+    .filter(([, v]) => Boolean(v && (typeof v !== "object" || (v as any).unlocked !== false)))
+    .map(([k]) => k);
+
+  // Parse 19 subsystems cleanly with v76 altPath fallbacks
   const parts: Record<string, ExtractedPartInfo> = {};
   for (const [key, meta] of Object.entries(PARTS_METADATA)) {
-    const data = getNestedValue(profile, meta.path);
-    const hasData = data !== null && data !== undefined;
+    let data = getNestedValue(profile, meta.path);
+    if ((data === null || data === undefined) && meta.altPaths) {
+      for (const alt of meta.altPaths) {
+        const cand = getNestedValue(profile, alt);
+        if (cand !== null && cand !== undefined) {
+          data = cand;
+          break;
+        }
+      }
+    }
+    const hasData = data !== null && data !== undefined && (typeof data !== "object" || Object.keys(data).length > 0 || Array.isArray(data) && data.length > 0);
     let count = 0;
-    if (hasData) {
+    if (data !== null && data !== undefined) {
       if (Array.isArray(data)) count = data.length;
       else if (typeof data === "object") count = Object.keys(data).length;
       else count = 1;
@@ -158,21 +204,41 @@ function parseCarXProfileToExtractedData(
       key,
       desc: meta.desc,
       icon: meta.icon,
-      hasData,
+      hasData: Boolean(hasData || (data !== null && data !== undefined && typeof data !== "object")),
       count,
       data
     };
   }
 
+  const hasPremium = Boolean(
+    profile.has_premium ||
+    profile.is_pass_owned ||
+    profile.battlepass ||
+    profile.battle_pass_premium ||
+    (Array.isArray(profile.battle_pass_event_rewards?.keys) && profile.battle_pass_event_rewards.keys.length > 0)
+  );
+
+  const nickname = String(
+    profile.profile?.nickname ||
+    profile.profile?.name ||
+    profile.nickname ||
+    fileName.replace(/\.[^/.]+$/, "") ||
+    "player"
+  );
+  const resolvedId = String(profile.account_id || profile.player_id || profile.carx_id || carxId || "unknown");
+
   return {
-    nickname: profile.nickname || fileName.replace(/\.[^/.]+$/, "") || "player",
-    carxId: carxId || profile.carx_id || "unknown",
+    nickname,
+    carxId: resolvedId,
+    dataVersion: profile.data_version ?? profile.playerDataVersion,
     rawCarsCount: Object.keys(carsDict).length,
     uniqueModelsCount: uniqueModels.size,
     carsDict,
     carsList,
     resources,
-    hasPremium: !!profile.has_premium,
+    hasPremium,
+    mapsCount: mapsList.length,
+    mapsList,
     realEstatesCount: Object.keys(profile.real_estates || {}).length,
     clubsCount: Object.keys(profile.clubs || {}).length,
     compressedString,
@@ -187,28 +253,28 @@ interface AccJsonExtractorProps {
   adminToken: string;
   currentFleet?: Record<string, any>;
   initialFile?: File | null;
+  connectedSession?: { email?: string; token?: string; carxId?: string; deviceId?: string; uniqueId?: string } | null;
   onAppliedSuccessfully?: () => void;
   onClose?: () => void;
 }
 
 export default function AccJsonExtractor({
   adminToken,
-  currentFleet = {},
   initialFile,
-  onAppliedSuccessfully,
+  connectedSession,
   onClose
 }: AccJsonExtractorProps) {
-  const [activeTab, setActiveTab] = useState<"login" | "compressed" | "upload" | "paste">("login");
-  const [loginEmail, setLoginEmail] = useState("");
+  const [activeTab, setActiveTab] = useState<"login" | "token" | "compressed" | "upload" | "paste">("login");
+  const [loginEmail, setLoginEmail] = useState(connectedSession?.email || "");
   const [loginPassword, setLoginPassword] = useState("");
+  const [rawTokenInput, setRawTokenInput] = useState(connectedSession?.token || "");
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStatus, setProcessingStatus] = useState("");
   const [extractedData, setExtractedData] = useState<ExtractedAccountData | null>(null);
-  const [activePartView, setActivePartView] = useState<string>("cars");
+  const [selectedParts, setSelectedParts] = useState<Set<string>>(new Set(["cars", "resources", "maps", "real_estates", "clubs"]));
   const [inspectingPartModal, setInspectingPartModal] = useState<ExtractedPartInfo | null>(null);
   const [inspectingCar, setInspectingCar] = useState<ExtractedCar | null>(null);
   const [carSearch, setCarSearch] = useState("");
-  const [isApplying, setIsApplying] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -216,50 +282,110 @@ export default function AccJsonExtractor({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
+  const authToken = adminToken || localStorage.getItem("carx_token") || "";
+  const buildHeaders = () => ({
+    "Content-Type": "application/json",
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {})
+  });
+
+  const downloadBlob = (content: string, filename: string, mimeType: string) => {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   // Cloud login & extract
   const handleCloudLoginExtract = async () => {
     if (!loginEmail.trim() || !loginPassword.trim()) {
-      toast({ title: "Credentials Required", description: "Please enter your CarX Email and Password.", variant: "destructive" });
+      toast({ title: "Credentials Required", description: "Please enter CarX Email and Password.", variant: "destructive" });
       return;
     }
 
     try {
       setIsProcessing(true);
-      setProcessingStatus(`Connecting to CarX ID servers for ${loginEmail}...`);
+      setProcessingStatus(`Logging into CarX ID & downloading live save for ${loginEmail.trim()}...`);
 
       const res = await fetch("/api/carx/extract-account", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildHeaders(),
         body: JSON.stringify({ email: loginEmail.trim(), password: loginPassword.trim() })
       });
 
       const d = await res.json();
       if (!res.ok || !d.success) {
-        throw new Error(d.message || "Failed to log in to CarX ID server.");
+        throw new Error(d.message || "Failed to extract account from CarX servers.");
       }
 
-      setProcessingStatus("Decompressing & organizing 19 account parts...");
-      await new Promise(r => setTimeout(r, 40));
-
-      const extracted = parseCarXProfileToExtractedData(
+      setProcessingStatus("Organizing full profile & 19 subsystems...");
+      const extracted = extractAccountJson(
         d.profile,
-        d.compressed_string,
+        d.compressed_string || "",
         "cloud_login",
-        `${d.nickname}_cloud.json`,
+        `${d.nickname || "account"}_full.json`,
         d.carx_id
       );
 
       setExtractedData(extracted);
       toast({
-        title: "🎉 Cloud Account Extracted!",
-        description: `Successfully downloaded ${extracted.nickname}'s profile with ${extracted.rawCarsCount} cars and full garage!`
+        title: "Account JSON Extracted!",
+        description: `Loaded ${extracted.nickname} (${extracted.rawCarsCount} cars · ${extracted.mapsCount}/6 maps · ${extracted.realEstatesCount} estates)`
       });
     } catch (err: any) {
       toast({
-        title: "Extraction Error",
+        title: "Extraction Failed",
         description: err.message || "Could not extract account from CarX.",
         variant: "destructive"
       });
+    } finally {
+      setIsProcessing(false);
+      setProcessingStatus("");
+    }
+  };
+
+  // Direct Token Extract
+  const handleTokenExtract = async (overrideToken?: string) => {
+    const tok = (overrideToken || rawTokenInput || "").trim();
+    if (!tok) {
+      toast({ title: "Token Required", description: "Paste an active CarX Bearer/JWT token.", variant: "destructive" });
+      return;
+    }
+    try {
+      setIsProcessing(true);
+      setProcessingStatus("Minting session & downloading profile from active token...");
+      const res = await fetch("/api/carx/extract-account", {
+        method: "POST",
+        headers: buildHeaders(),
+        body: JSON.stringify({
+          token: tok,
+          userId: connectedSession?.carxId,
+          deviceId: connectedSession?.deviceId,
+          uniqueId: connectedSession?.uniqueId,
+        })
+      });
+      const d = await res.json();
+      if (!res.ok || !d.success) {
+        throw new Error(d.message || "Failed to download save for this token.");
+      }
+      const extracted = extractAccountJson(
+        d.profile,
+        d.compressed_string || "",
+        "token_extract",
+        `${d.nickname || "token_account"}_full.json`,
+        d.carx_id
+      );
+      setExtractedData(extracted);
+      toast({
+        title: "Token Save Extracted!",
+        description: `Downloaded ${extracted.nickname} (${extracted.rawCarsCount} cars) — ready to inspect or download.`
+      });
+    } catch (err: any) {
+      toast({ title: "Token Extract Error", description: err.message || "Token expired or invalid.", variant: "destructive" });
     } finally {
       setIsProcessing(false);
       setProcessingStatus("");
@@ -270,17 +396,17 @@ export default function AccJsonExtractor({
   const handleExtractFromCompressedString = async () => {
     const rawStr = compressedTextareaRef.current?.value.trim();
     if (!rawStr) {
-      toast({ title: "Empty Payload", description: "Please paste your base64 compressed string.", variant: "destructive" });
+      toast({ title: "Empty Payload", description: "Paste a base64 compressed string.", variant: "destructive" });
       return;
     }
 
     try {
       setIsProcessing(true);
-      setProcessingStatus("Decompressing base64 payload via server...");
+      setProcessingStatus("Decompressing base64 save payload...");
 
       const res = await fetch("/api/carx/extract-account", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: buildHeaders(),
         body: JSON.stringify({ compressed_string: rawStr })
       });
 
@@ -289,18 +415,18 @@ export default function AccJsonExtractor({
         throw new Error(d.message || "Failed to decompress CarX payload.");
       }
 
-      const extracted = parseCarXProfileToExtractedData(
+      const extracted = extractAccountJson(
         d.profile,
-        rawStr,
+        d.compressed_string || rawStr,
         "compressed_string",
-        `${d.nickname}_compressed.json`,
+        `${d.nickname || "save"}_compressed.json`,
         d.carx_id
       );
 
       setExtractedData(extracted);
       toast({
-        title: "⚡ Decompressed & Extracted!",
-        description: `Extracted ${extracted.rawCarsCount} cars and complete account profile successfully.`
+        title: "Decompressed & Extracted!",
+        description: `Extracted ${extracted.rawCarsCount} cars & full profile JSON.`
       });
     } catch (err: any) {
       toast({
@@ -314,7 +440,7 @@ export default function AccJsonExtractor({
     }
   };
 
-  // File Upload
+  // File Upload (.json / .txt compressed or raw)
   const handleFileUpload = async (file: File) => {
     if (!file) return;
     setIsProcessing(true);
@@ -324,29 +450,41 @@ export default function AccJsonExtractor({
       const text = await file.text();
       const trimmed = text.trim();
 
-      // Check if it's a raw base64 compressed string
-      if (trimmed.startsWith("kFUg") || trimmed.startsWith("eJw") || (!trimmed.startsWith("{") && !trimmed.startsWith("["))) {
+      if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
         setProcessingStatus("Detected compressed string file. Decompressing...");
         const res = await fetch("/api/carx/extract-account", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: buildHeaders(),
           body: JSON.stringify({ compressed_string: trimmed })
         });
         const d = await res.json();
+        if (!res.ok || !d.success) throw new Error(d.message || "Failed to decompress file");
+        const extracted = extractAccountJson(d.profile, d.compressed_string || trimmed, "file_upload", file.name, d.carx_id);
+        setExtractedData(extracted);
+        toast({ title: "Extracted Compressed File", description: `Loaded ${extracted.rawCarsCount} cars from ${file.name}` });
+        return;
+      }
+
+      setProcessingStatus("Parsing JSON payload...");
+      const parsed = JSON.parse(trimmed);
+      if (parsed?.compressed_data || parsed?.d?.compressed_data || parsed?.data?.compressed_data) {
+        const res = await fetch("/api/carx/extract-account", {
+          method: "POST",
+          headers: buildHeaders(),
+          body: JSON.stringify({ profile: parsed })
+        });
+        const d = await res.json();
         if (res.ok && d.success) {
-          const extracted = parseCarXProfileToExtractedData(d.profile, trimmed, "file_upload", file.name, d.carx_id);
+          const extracted = extractAccountJson(d.profile, d.compressed_string || "", "file_upload", file.name, d.carx_id);
           setExtractedData(extracted);
-          toast({ title: "📂 Extracted Compressed Save", description: `Loaded ${extracted.rawCarsCount} cars from ${file.name}` });
+          toast({ title: "Extracted Wrapped File", description: `Decompressed ${extracted.rawCarsCount} cars from ${file.name}` });
           return;
         }
       }
 
-      // JSON parse
-      setProcessingStatus("Parsing JSON data...");
-      const parsed = JSON.parse(text);
-      const extracted = parseCarXProfileToExtractedData(parsed, "", "file_upload", file.name);
+      const extracted = extractAccountJson(parsed, "", "file_upload", file.name);
       setExtractedData(extracted);
-      toast({ title: "📂 File Extracted", description: `Extracted ${extracted.rawCarsCount} cars from ${file.name}` });
+      toast({ title: "JSON Extracted", description: `Loaded ${extracted.rawCarsCount} cars from ${file.name}` });
     } catch (err: any) {
       toast({
         title: "File Parse Error",
@@ -363,100 +501,123 @@ export default function AccJsonExtractor({
     if (initialFile) handleFileUpload(initialFile);
   }, [initialFile]);
 
-  // Apply to live DB
-  const handleApplyToLiveDb = async (mode: "replace" | "merge" = "replace") => {
-    if (!extractedData) return;
-    try {
-      setIsApplying(true);
-      let payloadToSave: Record<string, any> = {};
-
-      if (extractedData.rawCarsCount > 0) {
-        if (mode === "merge") {
-          payloadToSave = { ...currentFleet, ...extractedData.carsDict };
-        } else {
-          payloadToSave = extractedData.carsDict;
-        }
-      } else {
-        payloadToSave = extractedData.fullProfile;
-      }
-
-      const res = await fetch("/api/admin/cars-json", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${adminToken}`
-        },
-        body: JSON.stringify({ cars_items: payloadToSave })
-      });
-
-      const d = await res.json();
-      if (!res.ok || !d.success) throw new Error(d.message || "Failed to update fleet");
-
-      toast({
-        title: mode === "merge" ? "🎉 Fleet Merged & Applied!" : "🎉 Full Fleet Replaced!",
-        description: `Active server database updated with ${d.total_cars || Object.keys(payloadToSave).length} cars.`
-      });
-
-      if (onAppliedSuccessfully) onAppliedSuccessfully();
-    } catch (err: any) {
-      toast({ title: "Apply Error", description: err.message, variant: "destructive" });
-    } finally {
-      setIsApplying(false);
-    }
-  };
+  const safeSlug = (s?: string) => (s || "player").replace(/[^a-zA-Z0-9_-]+/g, "_");
 
   // Download Whole Account JSON
   const handleDownloadFullJson = () => {
     if (!extractedData) return;
-    const jsonStr = JSON.stringify(extractedData.fullProfile, null, 2);
-    const blob = new Blob([jsonStr], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${extractedData.nickname}_full_account_${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast({ title: "📥 Download Complete", description: "Saved full account JSON file." });
+    downloadBlob(
+      JSON.stringify(extractedData.fullProfile, null, 2),
+      `${safeSlug(extractedData.nickname)}_full_account_${Date.now()}.json`,
+      "application/json"
+    );
+    toast({ title: "Downloaded Full JSON", description: "Complete CarX account JSON saved cleanly." });
   };
 
-  // Download Raw Compressed String (.TXT)
-  const handleDownloadCompressedTxt = () => {
-    if (!extractedData?.compressedString) return;
-    const blob = new Blob([extractedData.compressedString], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${extractedData.nickname}_compressed_${Date.now()}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast({ title: "📥 Download Complete", description: "Saved compressed string file (.txt)." });
+  // Download Raw / Repacked Compressed String (.TXT)
+  const handleDownloadCompressedTxt = async () => {
+    if (!extractedData) return;
+    let str = extractedData.compressedString || "";
+    if (!str) {
+      try {
+        const res = await fetch("/api/carx/compress-part", {
+          method: "POST",
+          headers: buildHeaders(),
+          body: JSON.stringify({ data: extractedData.fullProfile })
+        });
+        const d = await res.json();
+        if (res.ok && d.compressed_string) str = d.compressed_string;
+      } catch {}
+    }
+    if (!str) {
+      toast({ title: "Compress Unavailable", description: "Could not compress JSON right now.", variant: "destructive" });
+      return;
+    }
+    downloadBlob(str, `${safeSlug(extractedData.nickname)}_compressed_${Date.now()}.txt`, "text/plain");
+    toast({ title: "Downloaded Compressed (.TXT)", description: "Saved [len+gzip] CarX save string." });
   };
 
   // Download Individual Part JSON
-  const handleDownloadPartJson = (partInfo: ExtractedPartInfo) => {
+  const handleDownloadPartJson = (partInfo: ExtractedPartInfo, rawOnly = false) => {
+    const payload = rawOnly
+      ? partInfo.data
+      : {
+          part_type: partInfo.key,
+          extracted_at: new Date().toISOString(),
+          source_nickname: extractedData?.nickname,
+          source_carx_id: extractedData?.carxId,
+          data: partInfo.data
+        };
+    downloadBlob(
+      JSON.stringify(payload, null, 2),
+      `${partInfo.key}_${safeSlug(extractedData?.nickname)}_${Date.now()}.json`,
+      "application/json"
+    );
+    toast({ title: `Downloaded ${partInfo.key.toUpperCase()} JSON` });
+  };
+
+  // Download Compressed .TXT for an individual part or bundle
+  const handleDownloadPartCompressed = async (name: string, data: any) => {
+    try {
+      const res = await fetch("/api/carx/compress-part", {
+        method: "POST",
+        headers: buildHeaders(),
+        body: JSON.stringify({ data })
+      });
+      const d = await res.json();
+      if (!res.ok || !d.compressed_string) throw new Error(d.message || "Failed to compress part");
+      downloadBlob(d.compressed_string, `${name}_${safeSlug(extractedData?.nickname)}_${Date.now()}.txt`, "text/plain");
+      toast({ title: `Downloaded ${name.toUpperCase()} Compressed (.TXT)` });
+    } catch (err: any) {
+      toast({ title: "Compress Failed", description: err.message || "Unable to compress data", variant: "destructive" });
+    }
+  };
+
+  // Download Multi-Part Bundle JSON
+  const handleDownloadSelectedBundle = () => {
+    if (!extractedData) return;
+    const bundleParts: Record<string, any> = {};
+    let included = 0;
+    for (const key of selectedParts) {
+      const info = extractedData.parts[key];
+      if (info?.hasData) {
+        bundleParts[key] = info.data;
+        included++;
+      }
+    }
+    if (included === 0) {
+      toast({ title: "Nothing Selected", description: "Select at least one populated subsystem to download.", variant: "destructive" });
+      return;
+    }
     const payload = {
-      part_type: partInfo.key,
       extracted_at: new Date().toISOString(),
-      source_nickname: extractedData?.nickname,
-      source_carx_id: extractedData?.carxId,
-      data: partInfo.data
+      source_nickname: extractedData.nickname,
+      source_carx_id: extractedData.carxId,
+      selected_parts: Object.keys(bundleParts),
+      parts: bundleParts
     };
-    const jsonStr = JSON.stringify(payload, null, 2);
-    const blob = new Blob([jsonStr], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${partInfo.key}_${extractedData?.nickname}_${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast({ title: `📥 Downloaded ${partInfo.key.toUpperCase()} JSON` });
+    downloadBlob(
+      JSON.stringify(payload, null, 2),
+      `bundle_${included}parts_${safeSlug(extractedData.nickname)}_${Date.now()}.json`,
+      "application/json"
+    );
+    toast({ title: `Downloaded ${included}-Part JSON Bundle` });
+  };
+
+  const togglePartSelected = (key: string) => {
+    setSelectedParts(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   };
 
   const copyToClipboard = (text: string, keyName: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(keyName);
     setTimeout(() => setCopiedKey(null), 2000);
-    toast({ title: "📋 Copied to Clipboard" });
+    toast({ title: "Copied to Clipboard" });
   };
 
   const filteredCars = (extractedData?.carsList || []).filter(c => {
@@ -466,7 +627,6 @@ export default function AccJsonExtractor({
 
   return (
     <div className="space-y-6">
-      {/* Main Panel Card */}
       <div className="cyber-card rounded-3xl p-6 shadow-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/5 via-black/50 to-black/90">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
           <div className="flex items-center gap-3">
@@ -476,14 +636,14 @@ export default function AccJsonExtractor({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-gaming font-bold text-base text-white uppercase tracking-wider">
-                  CARX STREET ACCOUNT EXTRACTOR
+                  CARX STREET JSON EXTRACTOR PRO
                 </h3>
                 <span className="text-[10px] font-chakra font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                  LIVE CLOUD & 19 PARTS
+                  EXTRACT &amp; DOWNLOAD · 19 SUBSYSTEMS
                 </span>
               </div>
               <p className="text-xs font-chakra text-zinc-400 mt-0.5">
-                Directly extract from live CarX account, compressed string, or save files. Export whole account or 19 individual parts.
+                Extract clean CarX saves via Email/Pass, Active Token, Compressed String, or Upload — inspect and download full JSON, bundles, or compressed strings.
               </p>
             </div>
           </div>
@@ -508,7 +668,7 @@ export default function AccJsonExtractor({
               {processingStatus || "EXTRACTING CARX DATA..."}
             </h4>
             <p className="text-xs font-chakra text-zinc-400">
-              Connecting securely to CarX API endpoints...
+              Authenticating with CarX Street v76 endpoints &amp; unpacking binary save...
             </p>
           </div>
         )}
@@ -518,7 +678,8 @@ export default function AccJsonExtractor({
           <div className="pt-4 space-y-4">
             <div className="flex flex-wrap gap-2 p-1 bg-black/60 border border-zinc-800 rounded-2xl">
               {[
-                { id: "login", label: "🔑 Direct CarX Login", icon: LogIn },
+                { id: "login", label: "🔑 Email + Password", icon: LogIn },
+                { id: "token", label: "🪪 Active Token", icon: Key },
                 { id: "compressed", label: "📦 Compressed String", icon: FileCode },
                 { id: "upload", label: "📁 Upload .JSON / .TXT", icon: Upload },
                 { id: "paste", label: "📋 Paste Raw JSON", icon: Clipboard }
@@ -526,7 +687,7 @@ export default function AccJsonExtractor({
                 <button
                   key={t.id}
                   onClick={() => setActiveTab(t.id as any)}
-                  className={`px-4 py-2 rounded-xl text-xs font-chakra font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-chakra font-bold flex items-center gap-2 transition-all cursor-pointer ${
                     activeTab === t.id ? "bg-amber-500 text-black shadow-md" : "text-zinc-400 hover:text-white"
                   }`}
                 >
@@ -539,11 +700,22 @@ export default function AccJsonExtractor({
             {/* Tab 1: Live Cloud Account Login */}
             {activeTab === "login" && (
               <div className="p-6 rounded-2xl bg-black/40 border border-zinc-800 space-y-4">
-                <div className="flex items-center gap-2 text-xs font-gaming font-bold text-amber-400 uppercase tracking-wider">
-                  <Mail className="w-4 h-4" /> Direct CarX Account Login (1-Click Cloud Extract)
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 text-xs font-gaming font-bold text-amber-400 uppercase tracking-wider">
+                    <Mail className="w-4 h-4" /> Direct CarX Account Extract (Login + Session + Profile)
+                  </div>
+                  {connectedSession?.token && (
+                    <button
+                      type="button"
+                      onClick={() => handleTokenExtract(connectedSession.token)}
+                      className="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-[11px] font-mono font-bold cursor-pointer"
+                    >
+                      ⚡ Extract Current Connected Session ({connectedSession.email || "Active"})
+                    </button>
+                  )}
                 </div>
                 <p className="text-xs font-chakra text-zinc-400">
-                  Enter credentials to log in, download raw compressed profile from CarX servers, and decompress all 19 subsystems automatically.
+                  Uses deterministic device IDs + fresh street-prod session minting to extract any account&apos;s live JSON &amp; compressed backup safely without modifying anything.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -552,7 +724,8 @@ export default function AccJsonExtractor({
                     <input
                       value={loginEmail}
                       onChange={e => setLoginEmail(e.target.value)}
-                      placeholder="e.g. user@gmail.com"
+                      onKeyDown={e => e.key === "Enter" && handleCloudLoginExtract()}
+                      placeholder="e.g. driver@carxming.com"
                       className="w-full px-4 py-2.5 bg-black/80 border border-zinc-800 focus:border-amber-400 rounded-xl text-xs text-white font-mono focus:outline-none"
                     />
                   </div>
@@ -562,6 +735,7 @@ export default function AccJsonExtractor({
                       type="password"
                       value={loginPassword}
                       onChange={e => setLoginPassword(e.target.value)}
+                      onKeyDown={e => e.key === "Enter" && handleCloudLoginExtract()}
                       placeholder="••••••••••••"
                       className="w-full px-4 py-2.5 bg-black/80 border border-zinc-800 focus:border-amber-400 rounded-xl text-xs text-white font-mono focus:outline-none"
                     />
@@ -575,24 +749,49 @@ export default function AccJsonExtractor({
                     className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-gaming font-bold text-xs uppercase tracking-wider cursor-pointer hover:from-amber-400 hover:to-yellow-300 shadow-[0_0_20px_rgba(245,158,11,0.3)] disabled:opacity-50"
                   >
                     <Sparkles className="w-4 h-4" />
-                    LOGIN & EXTRACT FROM CARX CLOUD
+                    EXTRACT JSON FROM CLOUD
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Tab 2: Compressed String */}
+            {/* Tab 2: Active Token Extract */}
+            {activeTab === "token" && (
+              <div className="p-6 rounded-2xl bg-black/40 border border-zinc-800 space-y-4">
+                <div className="flex items-center gap-2 text-xs font-gaming font-bold text-cyan-400 uppercase tracking-wider">
+                  <Key className="w-4 h-4" /> Extract Using Existing JWT / Session Token
+                </div>
+                <textarea
+                  value={rawTokenInput}
+                  onChange={e => setRawTokenInput(e.target.value)}
+                  placeholder="Paste CarX Bearer / JWT token..."
+                  className="w-full h-28 bg-black/80 border border-zinc-800 focus:border-cyan-400 rounded-2xl p-4 text-xs font-mono text-cyan-200 focus:outline-none resize-none"
+                />
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => handleTokenExtract()}
+                    disabled={!rawTokenInput.trim()}
+                    className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black font-gaming font-bold text-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                  >
+                    <Download className="w-4 h-4" />
+                    EXTRACT VIA TOKEN
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Tab 3: Compressed String */}
             {activeTab === "compressed" && (
               <div className="p-6 rounded-2xl bg-black/40 border border-zinc-800 space-y-4">
                 <div className="flex items-center gap-2 text-xs font-gaming font-bold text-purple-400 uppercase tracking-wider">
-                  <FileCode className="w-4 h-4" /> Paste CarX Compressed String (base64)
+                  <FileCode className="w-4 h-4" /> Decompress Base64 Save String
                 </div>
                 <p className="text-xs font-chakra text-zinc-400">
-                  Paste raw `compressed_data` (starts with `kFUg...` or gzip base64) to decompress to full JSON and 19 parts.
+                  Supports raw base64 `compressed_data`, plain `H4sI...` gzip base64, or wrapped JSON `{`{ d: { compressed_data } }`}`.
                 </p>
                 <textarea
                   ref={compressedTextareaRef}
-                  placeholder="Paste base64 compressed data here (e.g. kFUgAB+LCADzA1VqAv...)"
+                  placeholder="Paste base64 compressed data here..."
                   className="w-full h-36 bg-black/80 border border-zinc-800 focus:border-purple-400 rounded-2xl p-4 text-xs font-mono text-purple-200 focus:outline-none resize-none leading-relaxed"
                 />
                 <div className="flex justify-end">
@@ -601,13 +800,13 @@ export default function AccJsonExtractor({
                     className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-black font-gaming font-bold text-xs uppercase tracking-wider cursor-pointer shadow-[0_0_20px_rgba(168,85,247,0.3)]"
                   >
                     <Sparkles className="w-4 h-4" />
-                    DECOMPRESS & EXTRACT ALL
+                    DECOMPRESS &amp; EXTRACT JSON
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Tab 3: Upload File */}
+            {/* Tab 4: Upload File */}
             {activeTab === "upload" && (
               <div className="border-2 border-dashed border-zinc-800 rounded-3xl p-10 text-center flex flex-col items-center justify-center bg-black/40">
                 <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-700 flex items-center justify-center text-3xl mb-3 shadow-inner">
@@ -617,7 +816,7 @@ export default function AccJsonExtractor({
                   Select Save File (.JSON or .TXT)
                 </h4>
                 <p className="text-xs font-chakra text-zinc-400 mt-1 max-w-md">
-                  Supports full CarX account dumps, compressed string files, or vehicle dictionaries up to 50MB.
+                  Supports full CarX account JSON dumps, compressed string `.txt` files, or API response envelopes up to 50MB.
                 </p>
                 <label className="mt-4 px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-gaming font-bold text-xs uppercase tracking-wider cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.3)] transition-all inline-flex items-center gap-2">
                   <Upload className="w-4 h-4" />
@@ -637,27 +836,42 @@ export default function AccJsonExtractor({
               </div>
             )}
 
-            {/* Tab 4: Paste Raw JSON */}
+            {/* Tab 5: Paste Raw JSON */}
             {activeTab === "paste" && (
               <div className="space-y-3">
                 <textarea
                   ref={textareaRef}
-                  placeholder="Paste complete uncompressed CarX profile or vehicle JSON here..."
+                  placeholder="Paste complete CarX profile JSON (or { d: { compressed_data } }) here..."
                   className="w-full h-48 bg-black/90 border border-zinc-800 focus:border-amber-400 rounded-2xl p-4 text-xs font-mono text-zinc-300 focus:outline-none resize-none leading-relaxed"
                 />
                 <div className="flex justify-end">
                   <button
-                    onClick={() => {
-                      const text = textareaRef.current?.value;
-                      if (text) {
-                        try {
-                          const parsed = JSON.parse(text);
-                          const extracted = parseCarXProfileToExtractedData(parsed, "", "json_paste", "pasted_data.json");
-                          setExtractedData(extracted);
-                          toast({ title: "⚡ Parsed JSON", description: `Extracted ${extracted.rawCarsCount} cars` });
-                        } catch (err: any) {
-                          toast({ title: "Invalid JSON", description: err.message, variant: "destructive" });
+                    onClick={async () => {
+                      const text = textareaRef.current?.value?.trim();
+                      if (!text) return;
+                      try {
+                        const parsed = JSON.parse(text);
+                        if (parsed?.compressed_data || parsed?.d?.compressed_data || parsed?.data?.compressed_data) {
+                          setIsProcessing(true);
+                          const res = await fetch("/api/carx/extract-account", {
+                            method: "POST",
+                            headers: buildHeaders(),
+                            body: JSON.stringify({ profile: parsed })
+                          });
+                          const d = await res.json();
+                          if (res.ok && d.success) {
+                            setExtractedData(extractAccountJson(d.profile, d.compressed_string || "", "json_paste", "pasted_data.json", d.carx_id));
+                            toast({ title: "Parsed & Decompressed JSON!" });
+                            return;
+                          }
                         }
+                        const extracted = extractAccountJson(parsed, "", "json_paste", "pasted_data.json");
+                        setExtractedData(extracted);
+                        toast({ title: "Parsed JSON", description: `Extracted ${extracted.rawCarsCount} cars` });
+                      } catch (err: any) {
+                        toast({ title: "Invalid JSON", description: err.message, variant: "destructive" });
+                      } finally {
+                        setIsProcessing(false);
                       }
                     }}
                     className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 text-black font-gaming font-bold text-xs uppercase tracking-wider cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.3)]"
@@ -671,61 +885,66 @@ export default function AccJsonExtractor({
           </div>
         )}
 
-        {/* Extracted Account Results Dashboard */}
+        {/* Extracted Account Results & Download Dashboard */}
         {!isProcessing && extractedData && (
           <div className="pt-4 space-y-6">
-            {/* Account Banner */}
             <div className="p-4 rounded-2xl bg-black/60 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-xl">
                   👤
                 </div>
                 <div>
-                  <div className="text-sm font-gaming font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    {extractedData.nickname} • <span className="text-amber-400 font-mono text-xs">ID: {extractedData.carxId}</span>
+                  <div className="text-sm font-gaming font-bold text-white uppercase tracking-wider flex items-center gap-2 flex-wrap">
+                    <span>{extractedData.nickname}</span>
+                    <span className="text-amber-400 font-mono text-xs">ID: {extractedData.carxId}</span>
+                    {extractedData.dataVersion && (
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                        PDV {extractedData.dataVersion}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[11px] font-chakra text-zinc-400 mt-0.5">
-                    Extracted via {extractedData.sourceType.replace("_", " ").toUpperCase()} • {extractedData.rawCarsCount} Cars in Garage
+                    {extractedData.rawCarsCount} Cars ({extractedData.uniqueModelsCount} Unique) · {extractedData.mapsCount}/6 Maps · {extractedData.realEstatesCount} Properties · {extractedData.clubsCount} Clubs
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  onClick={() => setExtractedData(null)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-chakra font-bold text-xs transition-all cursor-pointer"
-                >
-                  EXTRACT ANOTHER
-                </button>
-              </div>
+              <button
+                onClick={() => setExtractedData(null)}
+                className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-chakra font-bold text-xs transition-all cursor-pointer shrink-0"
+              >
+                EXTRACT ANOTHER
+              </button>
             </div>
 
             {/* Metrics Overview */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-center">
                 <span className="text-2xl">🏎️</span>
-                <div className="text-xl font-mono font-bold text-amber-300 mt-0.5">
-                  {extractedData.rawCarsCount}
-                </div>
-                <div className="text-[10px] font-chakra text-amber-400 uppercase tracking-wider">
-                  Cars ({extractedData.uniqueModelsCount} Models)
-                </div>
+                <div className="text-xl font-mono font-bold text-amber-300 mt-0.5">{extractedData.rawCarsCount}</div>
+                <div className="text-[10px] font-chakra text-amber-400 uppercase tracking-wider">Cars ({extractedData.uniqueModelsCount} Models)</div>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center">
                 <span className="text-2xl">💵</span>
                 <div className="text-base font-mono font-bold text-emerald-300 mt-0.5 truncate">
-                  {extractedData.resources?.cash !== undefined ? `$${extractedData.resources.cash.toLocaleString()}` : "N/A"}
+                  {extractedData.resources?.cash !== undefined ? extractedData.resources.cash.toLocaleString() : "N/A"}
                 </div>
-                <div className="text-[10px] font-chakra text-emerald-400 uppercase tracking-wider">Silver / Cash</div>
+                <div className="text-[10px] font-chakra text-emerald-400 uppercase tracking-wider">Silver Cash</div>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-yellow-500/10 border border-yellow-500/30 text-center">
                 <span className="text-2xl">🪙</span>
                 <div className="text-base font-mono font-bold text-yellow-300 mt-0.5 truncate">
-                  {extractedData.resources?.gold !== undefined ? `${extractedData.resources.gold.toLocaleString()} G` : "N/A"}
+                  {extractedData.resources?.gold !== undefined ? extractedData.resources.gold.toLocaleString() : "N/A"}
                 </div>
                 <div className="text-[10px] font-chakra text-yellow-400 uppercase tracking-wider">Gold Coins</div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-center">
+                <span className="text-2xl">🗺️</span>
+                <div className="text-xl font-mono font-bold text-cyan-300 mt-0.5">{extractedData.mapsCount}/6</div>
+                <div className="text-[10px] font-chakra text-cyan-400 uppercase tracking-wider">{extractedData.realEstatesCount} Properties</div>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-center">
@@ -733,109 +952,156 @@ export default function AccJsonExtractor({
                 <div className="text-xl font-mono font-bold text-purple-300 mt-0.5">
                   {extractedData.hasPremium ? "ACTIVE" : "INACTIVE"}
                 </div>
-                <div className="text-[10px] font-chakra text-purple-400 uppercase tracking-wider">Street Pass VIP</div>
+                <div className="text-[10px] font-chakra text-purple-400 uppercase tracking-wider">
+                  {extractedData.resources?.level ? `Lv.${extractedData.resources.level} · SP` : "Street Pass"}
+                </div>
               </div>
             </div>
 
-            {/* Whole Account Actions */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-zinc-900 to-purple-500/20 border border-amber-500/40 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
+            {/* Download & Export Actions */}
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 via-zinc-900 to-emerald-500/15 border border-amber-500/40 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
               <div>
                 <h4 className="text-sm font-gaming font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                  <Database className="w-4 h-4 text-amber-400" /> FULL ACCOUNT ACTIONS
+                  <Database className="w-4 h-4 text-amber-400" /> DOWNLOAD FULL ACCOUNT SAVE
                 </h4>
                 <p className="text-xs font-chakra text-zinc-400 mt-0.5">
-                  Apply whole garage to server or download full JSON & compressed backups.
+                  Download clean JSON (`{safeSlug(extractedData.nickname)}_full_account.json`) or compressed `.txt` string for backups &amp; restore.
                 </p>
               </div>
 
               <div className="flex items-center gap-2 flex-wrap w-full md:w-auto">
                 <button
-                  onClick={() => handleApplyToLiveDb("replace")}
-                  disabled={isApplying}
-                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-black font-gaming font-bold text-xs uppercase tracking-wider cursor-pointer hover:from-emerald-400 hover:to-teal-300 shadow-[0_0_20px_rgba(16,185,129,0.3)] disabled:opacity-50"
+                  onClick={handleDownloadFullJson}
+                  data-testid="button-download-full-json"
+                  className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-black font-gaming font-bold text-xs uppercase tracking-wider cursor-pointer hover:from-emerald-400 hover:to-teal-300 shadow-[0_0_20px_rgba(16,185,129,0.3)]"
                 >
-                  <Save className="w-4 h-4" />
-                  {isApplying ? "APPLYING..." : "APPLY CARS TO LIVE FLEET"}
+                  <Download className="w-4 h-4" />
+                  DOWNLOAD FULL .JSON
                 </button>
 
                 <button
-                  onClick={handleDownloadFullJson}
-                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white border border-zinc-700 text-xs font-chakra font-bold cursor-pointer"
-                  title="Download full account JSON"
+                  onClick={handleDownloadCompressedTxt}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 text-xs font-chakra font-bold cursor-pointer"
                 >
-                  <Download className="w-4 h-4" />
-                  FULL JSON
+                  <Download className="w-4 h-4 text-purple-300" />
+                  COMPRESSED .TXT
+                </button>
+
+                <button
+                  onClick={() => copyToClipboard(JSON.stringify(extractedData.fullProfile, null, 2), "full_json")}
+                  className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-chakra font-bold cursor-pointer"
+                >
+                  {copiedKey === "full_json" ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                  COPY JSON
                 </button>
 
                 {extractedData.compressedString && (
                   <button
-                    onClick={handleDownloadCompressedTxt}
-                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-purple-300 hover:text-white border border-purple-500/40 text-xs font-chakra font-bold cursor-pointer"
-                    title="Download compressed string .txt"
+                    onClick={() => copyToClipboard(extractedData.compressedString!, "full_comp")}
+                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs font-chakra font-bold cursor-pointer"
                   >
-                    <Download className="w-4 h-4 text-purple-400" />
-                    COMPRESSED (.TXT)
+                    {copiedKey === "full_comp" ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                    COPY STRING
                   </button>
                 )}
               </div>
             </div>
 
-            {/* 19 Parts Extractor Grid */}
+            {/* 19 Individual Subsystems Grid with Multi-Select Bundle Export */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs font-gaming font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                  <Layers className="w-4 h-4" /> 19 INDIVIDUAL ACCOUNT SUBSYSTEMS (PARTS)
+                  <Layers className="w-4 h-4" /> 19 SUBSYSTEMS (SELECT &amp; DOWNLOAD INDIVIDUALLY OR BUNDLED)
                 </h4>
-                <span className="text-[11px] font-chakra text-zinc-400">
-                  Inspect & download any individual part independently
-                </span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedParts(new Set(Object.values(extractedData.parts).filter(p => p.hasData).map(p => p.key)))}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-mono text-zinc-300 cursor-pointer"
+                  >
+                    Select All Populated
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedParts(new Set())}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-[11px] font-mono text-zinc-400 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSelectedBundle}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-[11px] font-gaming font-bold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    DOWNLOAD SELECTED ({selectedParts.size})
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {Object.values(extractedData.parts).map(part => (
-                  <div
-                    key={part.key}
-                    className={`p-3.5 rounded-2xl border transition-all ${
-                      part.hasData ? "bg-black/60 border-zinc-800 hover:border-amber-500/40" : "bg-black/30 border-zinc-900 opacity-60"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">{part.icon}</span>
-                          <h5 className="text-xs font-gaming font-bold text-white uppercase">{part.key}</h5>
-                          {part.hasData ? (
-                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                              {part.count} items
-                            </span>
-                          ) : (
-                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-500">Empty</span>
+                {Object.values(extractedData.parts).map(part => {
+                  const isChecked = selectedParts.has(part.key);
+                  return (
+                    <div
+                      key={part.key}
+                      className={`p-3.5 rounded-2xl border transition-all ${
+                        part.hasData
+                          ? isChecked
+                            ? "bg-amber-500/10 border-amber-500/50"
+                            : "bg-black/60 border-zinc-800 hover:border-amber-500/40"
+                          : "bg-black/30 border-zinc-900 opacity-50"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2 min-w-0">
+                          {part.hasData && (
+                            <button
+                              type="button"
+                              onClick={() => togglePartSelected(part.key)}
+                              className="mt-0.5 text-amber-400 hover:text-amber-300 cursor-pointer shrink-0"
+                            >
+                              {isChecked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4 text-zinc-600" />}
+                            </button>
                           )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-base">{part.icon}</span>
+                              <h5 className="text-xs font-gaming font-bold text-white uppercase">{part.key}</h5>
+                              {part.hasData ? (
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                  {part.count}
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-500">Empty</span>
+                              )}
+                            </div>
+                            <p className="text-[11px] font-chakra text-zinc-400 mt-1 truncate">{part.desc}</p>
+                          </div>
                         </div>
-                        <p className="text-[11px] font-chakra text-zinc-400 mt-1">{part.desc}</p>
-                      </div>
 
-                      {part.hasData && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            onClick={() => setInspectingPartModal(part)}
-                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-all cursor-pointer"
-                            title={`Inspect ${part.key} JSON`}
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDownloadPartJson(part)}
-                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-all cursor-pointer"
-                            title={`Download ${part.key}.json`}
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
+                        {part.hasData && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              onClick={() => setInspectingPartModal(part)}
+                              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white transition-all cursor-pointer"
+                              title={`Inspect ${part.key} JSON`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDownloadPartJson(part)}
+                              className="p-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 transition-all cursor-pointer"
+                              title={`Download ${part.key}.json`}
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -846,14 +1112,30 @@ export default function AccJsonExtractor({
                   <h4 className="text-xs font-gaming font-bold text-purple-400 uppercase tracking-wider flex items-center gap-2">
                     <Car className="w-4 h-4" /> EXTRACTED GARAGE VEHICLES ({extractedData.rawCarsCount})
                   </h4>
-                  <div className="relative w-full sm:w-64">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-                    <input
-                      value={carSearch}
-                      onChange={e => setCarSearch(e.target.value)}
-                      placeholder="Search model or ID..."
-                      className="w-full pl-8 pr-3 py-1.5 bg-black/60 border border-zinc-800 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-purple-400"
-                    />
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:w-64">
+                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
+                      <input
+                        value={carSearch}
+                        onChange={e => setCarSearch(e.target.value)}
+                        placeholder="Search model or ID..."
+                        className="w-full pl-8 pr-3 py-1.5 bg-black/60 border border-zinc-800 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-purple-400"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        downloadBlob(
+                          JSON.stringify(extractedData.carsDict, null, 2),
+                          `cars_dict_${safeSlug(extractedData.nickname)}_${Date.now()}.json`,
+                          "application/json"
+                        );
+                        toast({ title: "Downloaded Garage Cars JSON" });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 text-xs font-chakra font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" /> CARS .JSON
+                    </button>
                   </div>
                 </div>
 
@@ -871,25 +1153,44 @@ export default function AccJsonExtractor({
                             <span className="text-base">🏎️</span>
                             <h5 className="text-xs font-mono font-bold text-white truncate">{car.descId}</h5>
                           </div>
-                          <div className="flex items-center gap-2 mt-1">
+                          <div className="flex items-center gap-2 mt-1 flex-wrap">
                             <span className="text-[10px] font-mono text-zinc-500">#{car.id}</span>
                             <span
                               className={`text-[9px] font-chakra font-bold px-1.5 py-0.2 rounded border ${
                                 car.isTuned ? "bg-purple-500/20 text-purple-300 border-purple-500/40" : "bg-zinc-800 text-zinc-500 border-zinc-700"
                               }`}
                             >
-                              {car.isTuned ? "TUNED / UPGRADED" : "STOCK"}
+                              {car.isTuned ? "TUNED / BUILT" : "STOCK"}
                             </span>
+                            {car.partsCount ? (
+                              <span className="text-[9px] font-mono text-zinc-400">{car.partsCount}p</span>
+                            ) : null}
                           </div>
                         </div>
 
-                        <button
-                          onClick={() => setInspectingCar(car)}
-                          className="p-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-all cursor-pointer shrink-0"
-                          title="View Individual JSON"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={() => setInspectingCar(car)}
+                            className="p-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white transition-all cursor-pointer"
+                            title="Inspect Car JSON"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => {
+                              downloadBlob(
+                                JSON.stringify({ [car.id]: car.details }, null, 2),
+                                `car_${safeSlug(car.descId)}_${car.id}.json`,
+                                "application/json"
+                              );
+                              toast({ title: `Downloaded ${car.descId}` });
+                            }}
+                            className="p-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-purple-300 hover:text-white transition-all cursor-pointer"
+                            title="Download Car JSON"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -904,7 +1205,7 @@ export default function AccJsonExtractor({
       {inspectingPartModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
           <div className="cyber-card rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-amber-500/40 overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-900/90">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-800 bg-zinc-900/90 flex-wrap gap-2">
               <div className="flex items-center gap-3">
                 <span className="text-2xl">{inspectingPartModal.icon}</span>
                 <div>
@@ -914,12 +1215,25 @@ export default function AccJsonExtractor({
                   <p className="text-[11px] font-chakra text-zinc-400">{inspectingPartModal.desc}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
-                  onClick={() => handleDownloadPartJson(inspectingPartModal)}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-chakra font-bold cursor-pointer"
+                  onClick={() => handleDownloadPartJson(inspectingPartModal, false)}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-chakra font-bold cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5" /> DOWNLOAD
+                  <Download className="w-3.5 h-3.5" /> .JSON
+                </button>
+                <button
+                  onClick={() => handleDownloadPartJson(inspectingPartModal, true)}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-chakra font-bold cursor-pointer"
+                  title="Download raw data without wrapper metadata"
+                >
+                  <Download className="w-3.5 h-3.5" /> RAW .JSON
+                </button>
+                <button
+                  onClick={() => handleDownloadPartCompressed(inspectingPartModal.key, inspectingPartModal.data)}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 text-xs font-chakra font-bold cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> .TXT
                 </button>
                 <button
                   onClick={() => copyToClipboard(JSON.stringify(inspectingPartModal.data, null, 2), inspectingPartModal.key)}
@@ -929,7 +1243,7 @@ export default function AccJsonExtractor({
                 </button>
                 <button
                   onClick={() => setInspectingPartModal(null)}
-                  className="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer text-sm ml-2"
+                  className="w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer text-sm ml-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -957,6 +1271,19 @@ export default function AccJsonExtractor({
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    downloadBlob(
+                      JSON.stringify({ [inspectingCar.id]: inspectingCar.details }, null, 2),
+                      `car_${safeSlug(inspectingCar.descId)}_${inspectingCar.id}.json`,
+                      "application/json"
+                    );
+                    toast({ title: `Downloaded ${inspectingCar.descId}` });
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-chakra font-bold text-xs cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" /> .JSON
+                </button>
                 <button
                   onClick={() => copyToClipboard(JSON.stringify(inspectingCar.details, null, 2), inspectingCar.id)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-500/40 font-chakra font-bold text-xs cursor-pointer"

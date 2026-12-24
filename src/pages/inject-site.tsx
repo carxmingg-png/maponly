@@ -31,6 +31,7 @@ import {
 import { CurrencyInputPreset, CarsInjectInputMode } from "@/lib/api-client";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import AccJsonExtractor from "@/components/AccJsonExtractor";
 import {
   LogOut, DollarSign, Map, Car, Star, Zap, Trophy,
   User, UserPlus, Eye, EyeOff, RefreshCw, CheckCircle2, AlertCircle, Users,
@@ -1449,6 +1450,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     timestamp?: string;
   } | null>(null);
   const [banModalOpen, setBanModalOpen] = useState(false);
+  const [extractorModalOpen, setExtractorModalOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [copiedBanEmail, setCopiedBanEmail] = useState(false);
   const [copiedBanToken, setCopiedBanToken] = useState(false);
@@ -3188,6 +3190,15 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingProfile ? "animate-spin" : ""}`} />
               {loadingProfile ? "Syncing..." : "Sync Stats"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setExtractorModalOpen(true)}
+              data-testid="button-open-json-extractor"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 font-mono text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+              Extract JSON
             </button>
             <button
               onClick={handleDeleteCurrentAccount}
@@ -7799,6 +7810,25 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             >
               CLOSE DIAGNOSTIC
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Account JSON Extractor Modal */}
+      {extractorModalOpen && (
+        <div className="fixed inset-0 z-[125] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+          <div className="max-w-4xl w-full my-auto">
+            <AccJsonExtractor
+              adminToken={userToken}
+              connectedSession={{
+                email: session.email,
+                token: session.token,
+                carxId: session.carxId,
+                deviceId: session.deviceId,
+                uniqueId: session.uniqueId
+              }}
+              onClose={() => setExtractorModalOpen(false)}
+            />
           </div>
         </div>
       )}

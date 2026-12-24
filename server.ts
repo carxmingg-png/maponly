@@ -753,16 +753,17 @@ export function unwrapProfilePayload(profile: any): any {
   return current;
 }
 
-export function findCompressed(obj: any, depth = 0): { decompressed: Buffer; header: Buffer | null } | null {
+export function findCompressed(obj: any, depth = 0): { decompressed: Buffer; header: Buffer | null; rawString?: string } | null {
   if (depth > 8 || obj === null || obj === undefined) return null;
   if (typeof obj === "string" && obj.length > 50) {
     try {
-      const raw = Buffer.from(obj, "base64");
+      const cleaned = obj.trim();
+      const raw = Buffer.from(cleaned, "base64");
       if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
-        return { decompressed: zlib.gunzipSync(raw), header: null };
+        return { decompressed: zlib.gunzipSync(raw), header: null, rawString: cleaned };
       }
       if (raw.length > 4) {
-        return { decompressed: zlib.gunzipSync(raw.subarray(4)), header: raw.subarray(0, 4) };
+        return { decompressed: zlib.gunzipSync(raw.subarray(4)), header: raw.subarray(0, 4), rawString: cleaned };
       }
     } catch {}
     return null;
@@ -5317,6 +5318,7 @@ class CarXClient {
           success: true,
           profile,
           header: found.header,
+          rawCompressed: found.rawString,
           envelopeVer,
           response: res,
           isWrappedInD: Boolean(jsonData?.d !== undefined),
@@ -8200,6 +8202,149 @@ app.post(["/api/carx/profile", "/carx/profile"], authMiddleware, async (req, res
   } catch (e: any) {
     console.error("[PROFILE ERROR]", e.message || e);
     return res.json({ success: false, message: e.message || "Error fetching profile." });
+  }
+});
+
+// Account JSON Extractor (Supports Email/Password cloud login, Token, Compressed String, or Raw JSON)
+app.post(["/api/carx/extract-account", "/carx/extract-account"], authMiddleware, async (req, res) => {
+  try {
+    const {
+      email,
+      password,
+      token: bodyToken,
+      userId: bodyUserId,
+      deviceId: bodyDeviceId,
+      uniqueId: bodyUniqueId,
+      compressed_string,
+      profile: rawProfileInput,
+    } = req.body || {};
+
+    let profile: any = null;
+    let compressedString = "";
+    let resolvedCarxId = bodyUserId ? String(bodyUserId) : "";
+    let resolvedNickname = "";
+    let envelopeVer: number | undefined;
+
+    if (typeof compressed_string === "string" && compressed_string.trim().length > 0) {
+      const trimmed = compressed_string.trim();
+      let candidate: any = trimmed;
+      if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+        try {
+          candidate = JSON.parse(trimmed);
+        } catch {}
+      }
+      const found = findCompressed(candidate);
+      if (found) {
+        profile = JSON.parse(found.decompressed.toString("utf-8"));
+        compressedString = found.rawString || trimmed;
+      } else if (candidate && typeof candidate === "object") {
+        profile = unwrapProfilePayload(candidate);
+        compressedString = compressProfileToBinaryBase64(profile);
+      } else {
+        return res.status(400).json({ success: false, message: "Invalid or corrupted CarX compressed string." });
+      }
+    } else if (rawProfileInput && typeof rawProfileInput === "object") {
+      profile = decompressProfileIfCompressed(rawProfileInput);
+      profile = unwrapProfilePayload(profile);
+      compressedString = compressProfileToBinaryBase64(profile);
+    } else {
+      let activeToken = bodyToken ? String(bodyToken).trim() : "";
+      let activeUserId = bodyUserId ? String(bodyUserId) : "";
+      let activeDevId = bodyDeviceId ? String(bodyDeviceId) : undefined;
+      let activeUniqId = bodyUniqueId ? String(bodyUniqueId) : undefined;
+
+      if (!activeToken) {
+        const cleanEmail = String(email || "").trim();
+        const cleanPass = String(password || "").trim();
+        if (!cleanEmail || !cleanPass) {
+          return res.status(400).json({
+            success: false,
+            message: "Provide CarX email + password, an active token, or a compressed string."
+          });
+        }
+        const loginRes = await CarXClient.authenticate("login", cleanEmail, cleanPass, activeDevId, activeUniqId);
+        if (!loginRes.success || !loginRes.token) {
+          return res.status(400).json({
+            success: false,
+            message: loginRes.message || "Failed to authenticate with CarX ID servers."
+          });
+        }
+        activeToken = loginRes.token;
+        activeUserId = loginRes.userId ? String(loginRes.userId) : activeUserId;
+        activeDevId = loginRes.deviceId || activeDevId;
+        activeUniqId = loginRes.uniqueId || activeUniqId;
+      }
+
+      const sess = await CarXClient.createSession(activeToken, activeDevId);
+      if (sess.banned) {
+        return res.status(403).json({ success: false, message: "ACCOUNT BANNED (HTTP 403 / status 703)" });
+      }
+      if (!sess.sid) {
+        return res.status(400).json({
+          success: false,
+          message: sess.lastError || "Failed to mint CarX session for profile download."
+        });
+      }
+
+      const dl = await CarXClient.getProfile(activeToken, activeUserId, activeDevId, activeUniqId);
+      if (!dl.success || !dl.profile) {
+        return res.status(400).json({
+          success: false,
+          message: dl.message || "Failed to download profile from CarX server."
+        });
+      }
+      profile = dl.profile;
+      compressedString = dl.rawCompressed || compressProfileToBinaryBase64(profile);
+      envelopeVer = dl.envelopeVer;
+      if (activeUserId) resolvedCarxId = activeUserId;
+    }
+
+    if (!profile || typeof profile !== "object") {
+      return res.status(400).json({ success: false, message: "Could not extract a valid CarX profile object." });
+    }
+
+    const stats = extractProfileStats(profile, false);
+    resolvedNickname = String(
+      profile.profile?.nickname ||
+      profile.profile?.name ||
+      profile.nickname ||
+      stats.name ||
+      (email ? String(email).split("@")[0] : "") ||
+      "player"
+    );
+    resolvedCarxId = String(
+      profile.account_id ||
+      profile.player_id ||
+      profile.carx_id ||
+      resolvedCarxId ||
+      "unknown"
+    );
+
+    return res.json({
+      success: true,
+      nickname: resolvedNickname,
+      carx_id: resolvedCarxId,
+      envelopeVer: envelopeVer ?? (Number(profile.data_version ?? PLAYER_DATA_VERSION) || PLAYER_DATA_VERSION),
+      compressed_string: compressedString || compressProfileToBinaryBase64(profile),
+      profile,
+      stats
+    });
+  } catch (err: any) {
+    console.error("[EXTRACT ACCOUNT ERROR]", err?.message || err);
+    return res.status(500).json({ success: false, message: err?.message || "Account JSON extraction failed." });
+  }
+});
+
+app.post(["/api/carx/compress-part", "/carx/compress-part"], authMiddleware, (req, res) => {
+  try {
+    const { data } = req.body || {};
+    if (data === undefined || data === null) {
+      return res.status(400).json({ success: false, message: "No data provided to compress." });
+    }
+    const compressed_string = compressProfileToBinaryBase64(data);
+    return res.json({ success: true, compressed_string });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err?.message || "Compression failed." });
   }
 });
 
