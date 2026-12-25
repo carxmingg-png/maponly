@@ -414,7 +414,7 @@ function BatchForm({ userToken }: { userToken: string }) {
         <Toggle label="🎭 22 Avatars, Frames, Banners & 318 Rewards" checked={includeProfileStyle} onChange={setIncludeProfileStyle} accent="bg-pink-500/10 border-pink-500 text-pink-300" />
         <Toggle label="🔧 99x Tire Sets & Tuning Armory" checked={includeArmory} onChange={setIncludeArmory} accent="bg-rose-500/10 border-rose-500 text-rose-300" />
         <Toggle label="🌈 RGB + Animated Neons & All Car Parts" checked={includeNeons} onChange={setIncludeNeons} accent="bg-indigo-500/10 border-indigo-500 text-indigo-300" />
-        <Toggle label="🎟️ StreetPass 1.25 + 1,000,000 EP" checked={includeStreetPass} onChange={setIncludeStreetPass} accent="bg-yellow-500/10 border-yellow-500 text-yellow-300" />
+        <Toggle label="🎟️ StreetPass 1.25 (Pass Only · No EP)" checked={includeStreetPass} onChange={setIncludeStreetPass} accent="bg-yellow-500/10 border-yellow-500 text-yellow-300" />
       </div>
 
       <button
@@ -1102,7 +1102,7 @@ function LoginForm({ userToken, onSuccess }: { userToken: string; onSuccess: (s:
               <Toggle label="🎭 22 Avatars, Banners & 318 Cosmetics" checked={rsAvatars} onChange={setRsAvatars} accent="bg-pink-500/15 border-pink-500 text-pink-300" />
               <Toggle label="🔧 99x Tire Armory & Parts" checked={rsArmory} onChange={setRsArmory} accent="bg-amber-500/15 border-amber-500 text-amber-300" />
               <Toggle label="🌈 RGB + Animated Neons & All Car Parts" checked={rsNeons} onChange={setRsNeons} accent="bg-purple-500/15 border-purple-500 text-purple-300" />
-              <Toggle label="🎟️ StreetPass 1.25 + 1,000,000 EP" checked={rsStreetPass} onChange={setRsStreetPass} accent="bg-yellow-500/15 border-yellow-500 text-yellow-300" />
+              <Toggle label="🎟️ StreetPass 1.25 (Pass Only · No EP)" checked={rsStreetPass} onChange={setRsStreetPass} accent="bg-yellow-500/15 border-yellow-500 text-yellow-300" />
             </div>
             <div className="pt-1">
               <div className="text-[10px] font-mono uppercase text-zinc-400 font-bold mb-1">💰 Currency Preset:</div>
@@ -5655,7 +5655,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     </span>
                   </h3>
                   <p className="text-xs font-chakra text-cyan-300/80">
-                    StreetPass (1.25.0.1017 + 1M EP) · Airport + 7 Maps · 53 Estates · 22 Clubs · 3-Way RGB Neons · 78 Verified Rims · 318 Rewards &amp; Safe Car Parts
+                    StreetPass (1.25.0.1017 Only) · Airport + 7 Maps · 53 Estates · 22 Clubs · 3-Way RGB Neons · 78 Verified Rims · 318 Rewards &amp; Safe Car Parts
                   </p>
                 </div>
               </div>
@@ -5665,7 +5665,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             </div>
 
             <p className="text-xs font-chakra text-zinc-300 leading-relaxed py-2">
-              Injects the complete Elite Pack, PDV-81 unlocks &amp; StreetPass (1.25.0.1017 + 1M EP) via clean JSON overwrite (no starter blueprint dump): unlocks Airport, 53 houses, 22 clubs, New Year 2027, 90 shop packs, 318 rewards, and attaches 3-way RGB neons, 78 verified crash-free rims, Donuts tire sidewalls, plates, shifters, steering wheels &amp; flames onto EVERY car.
+              Injects the complete Elite Pack, PDV-81 unlocks &amp; StreetPass (1.25.0.1017 ownership only, EP untouched) via clean JSON overwrite (no starter blueprint dump): unlocks Airport, 53 houses, 22 clubs, New Year 2027, 90 shop packs, 318 rewards, and attaches 3-way RGB neons, 78 verified crash-free rims, Donuts tire sidewalls, plates, shifters, steering wheels &amp; flames onto EVERY car.
             </p>
 
             <button
@@ -6307,22 +6307,22 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     </div>
                     <div>
                       <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">STREET PASS UNLOCKER</h3>
-                      <p className="text-[10px] font-chakra text-yellow-300/80">v1.25.0.1017 Receipt · 1,000,000 EP · NRE Sync</p>
+                      <p className="text-[10px] font-chakra text-yellow-300/80">v1.25.0.1017 Pass Only · No EP · NRE Sync</p>
                     </div>
                   </div>
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 font-bold uppercase">
-                    NRE SYNC
+                    PASS ONLY
                   </span>
                 </div>
 
                 <p className="text-xs font-chakra text-zinc-400 leading-relaxed">
-                  Verifies Battle Pass (1.25.0.1017) + 3x Event Points (`ep_big`) on CarX servers, then runs the paced NRE-Safe v76 profile sync with full crash-guard repair and 1,000,000 EP.
+                  Verifies Street Pass ownership (`com.carxtech.sr.bank.event.bp`, v1.25.0.1017) on CarX servers and runs NRE-Safe v76 profile sync cleanly — unlocks Street Pass only without adding EP points.
                 </p>
 
                 <div className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-1.5 font-mono text-[11px]">
                   <div className="flex justify-between text-zinc-400">
                     <span>Receipt Version:</span>
-                    <span className="text-yellow-400 font-bold">1.25.0.1017 (BP + 3x EP)</span>
+                    <span className="text-yellow-400 font-bold">1.25.0.1017 (BP Pass Only · 0 EP)</span>
                   </div>
                   <div className="flex justify-between text-zinc-400">
                     <span>Sync Engine:</span>

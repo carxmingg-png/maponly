@@ -5259,7 +5259,20 @@ export function injectCurrencyFromBot(profile: any, silver = 50000000, gold = 99
   return profile;
 }
 
-// ── Bot.py Max StreetPass Points Function ───────────────────────────────────
+/** Unlocks ONLY Street Pass / Battle Pass ownership flags without adding any EP points. */
+export function unlockStreetPassOnly(profile: any): any {
+  profile.is_pass_owned = true;
+  profile.has_premium = true;
+  profile.is_premium_active = true;
+  profile.is_premium_max_player = true;
+  profile.premium_timer = 99999999;
+  profile.premium_length = 99999999;
+  if (!profile.postprogression_counter) profile.postprogression_counter = {};
+  if (!profile.battle_pass_event_rewards) profile.battle_pass_event_rewards = { keys: [] };
+  return profile;
+}
+
+// ── Bot.py Max StreetPass Points Function (kept for backwards-compatible callers) ───
 export function maxStreetPassPointsFromBot(profile: any, points = 1000000): any {
   if (!profile.resources) {
     profile.resources = {};
@@ -6891,23 +6904,13 @@ class CarXClient {
 
   static async unlockStreetPassAuto(token: string, deviceId?: string, uniqueId?: string): Promise<boolean> {
     const bpObj = JSON.parse(STREETPASS_BODY);
-    const epObj = JSON.parse(STREETPASS_BODY.replace(/com\.carxtech\.sr\.bank\.event\.bp/g, "com.carxtech.sr.bank.event.ep_big"));
-    
     let bpOk = false;
     for (let attempt = 0; attempt < 3; attempt++) {
       bpOk = await CarXClient.verifyStreetPass(token, bpObj, deviceId, uniqueId);
       if (bpOk) break;
       await new Promise(r => setTimeout(r, 500));
     }
-    
-    if (bpOk) {
-      // Loop EP 3 times exactly like bot.py
-      for (let i = 0; i < 3; i++) {
-        await CarXClient.verifyStreetPass(token, epObj, deviceId, uniqueId).catch(() => false);
-      }
-      return true;
-    }
-    return false;
+    return bpOk;
   }
 
   static async verifyStreetPass(token: string, bodyObj: any, deviceId?: string, uniqueId?: string) {
@@ -9362,7 +9365,7 @@ app.post(["/api/carx/restore-studio", "/carx/restore-studio"], authMiddleware, a
           target = injectEliteNeonsAndStyling(target);
         }
         if (include_streetpass) {
-          target = maxStreetPassPointsFromBot(target, 1000000);
+          target = unlockStreetPassOnly(target);
         }
 
         if (currency_mode && currency_mode !== "none") {
@@ -9407,7 +9410,7 @@ app.post(["/api/carx/restore-studio", "/carx/restore-studio"], authMiddleware, a
     if (include_avatars) appliedTags.push("22 Avatar Sets & 318 Cosmetics");
     if (include_armory) appliedTags.push("99x Armory");
     if (include_neons) appliedTags.push("RGB + Animated Neons & All Car Parts");
-    if (include_streetpass) appliedTags.push("StreetPass + 1M EP");
+    if (include_streetpass) appliedTags.push("StreetPass 1.25 (Only)");
     stepsCompleted.push(`Synced all selected modules via NRE-Safe v76 (${appliedTags.join(", ") || "Base Restore"})`);
 
     return res.json({
@@ -9872,7 +9875,7 @@ export async function executeStreetPassNreSync(
       if (opts.elitePack) {
         modified = injectCompleteElitePack(modified);
       }
-      modified = maxStreetPassPointsFromBot(modified, opts.points ?? 1000000);
+      modified = unlockStreetPassOnly(modified);
       return { profile: modified };
     }
   );
@@ -10625,16 +10628,16 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     ].includes(service_type) && !unlock_houses && !unlock_clubs && !get_all_cars && !inject_ep;
 
     if (isStreetPassService) {
-      console.log(`[STREETPASS NRE SYNC] Running StreetPass 1.25.0.1017 + Nexus v76 NRE Sync for ${service_type}...`);
-      const spRes = await executeStreetPassNreSync(token, { points: 1000000 }, userId, deviceId, uniqueId, req.body.email, req.body.password);
+      console.log(`[STREETPASS NRE SYNC] Running StreetPass 1.25.0.1017 (No EP) + Nexus v76 NRE Sync for ${service_type}...`);
+      const spRes = await executeStreetPassNreSync(token, {}, userId, deviceId, uniqueId, req.body.email, req.body.password);
       if (spRes.success) {
         deductCreditOnSuccess();
         const remCredits = await getRemainingCredits();
         return res.json({
           success: true,
           message: spRes.spVerified
-            ? "✅ StreetPass (1.25.0.1017) verified & 1,000,000 EP synced via NRE-Safe v76 pipeline!"
-            : "✅ StreetPass profile flags & 1,000,000 EP synced via NRE-Safe v76 pipeline!",
+            ? "✅ StreetPass (1.25.0.1017) verified & unlocked via NRE-Safe v76 pipeline (EP untouched)!"
+            : "✅ StreetPass profile flags synced via NRE-Safe v76 pipeline (EP untouched)!",
           stats: spRes.stats,
           ...creditResponse(remCredits)
         });
@@ -10649,7 +10652,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       console.log(`[ELITE PACK + STREETPASS] Running Complete Elite Pack + StreetPass 1.25.0.1017 + NRE Sync...`);
       const eliteRes = await executeStreetPassNreSync(
         token,
-        { elitePack: true, points: 1000000 },
+        { elitePack: true },
         userId,
         deviceId,
         uniqueId,
@@ -10662,8 +10665,8 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         return res.json({
           success: true,
           message: eliteRes.spVerified
-            ? "✅ Complete Elite Pack + StreetPass (1.25.0.1017) & 1,000,000 EP synced via NRE-Safe v76 pipeline!"
-            : "✅ Complete Elite Pack + StreetPass flags & 1,000,000 EP synced via NRE-Safe v76 pipeline!",
+            ? "✅ Complete Elite Pack + StreetPass (1.25.0.1017) synced via NRE-Safe v76 pipeline (EP untouched)!"
+            : "✅ Complete Elite Pack + StreetPass flags synced via NRE-Safe v76 pipeline (EP untouched)!",
           stats: eliteRes.stats,
           ...creditResponse(remCredits)
         });
@@ -11097,8 +11100,8 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         successMsg = `✅ Successfully injected ${addedCount} random cars raw! Total cars in account: ${finalCount}.`;
       } else if (service_type === "menu_sp") {
         await CarXClient.unlockStreetPassAuto(token, deviceId, uniqueId);
-        modified = maxStreetPassPointsFromBot(profile, 1000000);
-        successMsg = "✅ StreetPass verified and 1,000,000 Event Points activated!";
+        modified = unlockStreetPassOnly(profile);
+        successMsg = "✅ StreetPass verified & unlocked cleanly (EP untouched)!";
       } else if (service_type === "restore" || service_type === "menu_restore") {
         const restoreData = getRestoreProfile();
         if (!restoreData) {
@@ -11332,8 +11335,8 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         successMsg = `✅ Injected ${addedCount} random cars raw! Total cars in account: ${finalCount}.`;
       } else if (service_type === "battlepass" || service_type === "custom_ep" || service_type === "streetpass_ep") {
         await CarXClient.unlockStreetPassAuto(token, deviceId, uniqueId);
-        modified = maxStreetPassPointsFromBot(profile, 1000000);
-        successMsg = "✅ Premium StreetPass successfully verified & 1,000,000 Event Points activated! Unlocked all avatars, frames, banners, and quick chats.";
+        modified = unlockStreetPassOnly(profile);
+        successMsg = "✅ Premium StreetPass successfully verified & unlocked (EP untouched)!";
       }
 
       const upload = await CarXClient.uploadProfile(token, modified, userId, response, isWrappedInD, isWrappedInData, deviceId, uniqueId);
@@ -11384,7 +11387,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
       let modified: any;
       if (isEverything) {
         modified = injectCurrencyFromBot(profile, 50000000, 9999, 999999);
-        modified = maxStreetPassPointsFromBot(modified, 1000000);
+        modified = unlockStreetPassOnly(modified);
         modified = modifyProfile(modified, {
           cash: 50000000,
           gold: 9999,
@@ -11956,7 +11959,7 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
         const uniqueId = regRes.uniqueId;
 
         if (inject_bp) {
-          job.logs.push(`  └─ 🎟 Activating StreetPass 1.25 + 1M EP for ${email}...`);
+          job.logs.push(`  └─ 🎟 Activating StreetPass 1.25 (Only) for ${email}...`);
           await CarXClient.unlockStreetPassAuto(token, deviceId, uniqueId).catch(() => false);
         }
         updateProgress(i, 0.55);
@@ -11973,7 +11976,7 @@ app.post(["/api/carx/bulk-generate", "/carx/bulk-generate"], authMiddleware, asy
             if (unlock_clubs !== false) modified = injectExtremeClubs(modified);
             if (unlock_armory) modified = injectExtremeArmory(modified);
             if (unlock_neons) modified = injectEliteNeonsAndStyling(modified);
-            if (inject_bp) modified = maxStreetPassPointsFromBot(modified, 1000000);
+            if (inject_bp) modified = unlockStreetPassOnly(modified);
 
             return { profile: modified };
           }
