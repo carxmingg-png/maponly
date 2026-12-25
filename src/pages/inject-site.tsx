@@ -2242,16 +2242,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   };
 
   const handleInjectCustomVanity = () => {
-    injectCustomPerk.mutate({
-      data: {
-        token: session.token,
-        userId: session.carxId,
-        deviceId: session.deviceId,
-        uniqueId: session.uniqueId,
-        service_type: "inject_custom_vanity",
-        userToken
-      }
-    });
+    startCarCycleSync("custom_vanity", "inject_custom_vanity");
   };
 
   const handleInjectCustomArmory = () => {
@@ -2357,16 +2348,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   };
 
   const handleInjectExtremeVanity = () => {
-    injectCustomPerk.mutate({
-      data: {
-        token: session.token,
-        userId: session.carxId,
-        deviceId: session.deviceId,
-        uniqueId: session.uniqueId,
-        service_type: "inject_extreme_vanity",
-        userToken
-      }
-    });
+    startCarCycleSync("extreme_vanity", "inject_extreme_vanity");
   };
 
   const handleInjectExtremeArmory = () => {
@@ -2409,7 +2391,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   };
 
   const startCarCycleSync = async (
-    mode: "elite_neon" | "style_studio" | "ep_rounds",
+    mode: "elite_neon" | "style_studio" | "extreme_vanity" | "custom_vanity" | "stance_studio" | "ep_rounds",
     resultKey: string,
     studioOpts?: Record<string, any>
   ) => {
@@ -2807,6 +2789,38 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     setStyleNitroId(theme.nitroId);
     setStyleRotorId(theme.rotorId);
     setStylePlateId(theme.plateId);
+  };
+
+  const handleApplyStance = (presetId?: string) => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
+    const stancePayload = presetId
+      ? { targetCarId: tuneTargetCarId, preset: presetId }
+      : {
+          targetCarId: tuneTargetCarId,
+          frontCamber: stanceFrontCamber,
+          rearCamber: stanceRearCamber,
+          frontDrop: stanceDrop,
+          rearDrop: stanceDrop,
+          frontSpacer: stanceSpacer,
+          rearSpacer: stanceSpacer,
+        };
+    if (tuneTargetCarId === "__ALL__") {
+      startCarCycleSync("stance_studio", "stance_studio", stancePayload);
+      return;
+    }
+    injectCustomPerk.mutate({
+      data: {
+        token: session.token,
+        userId: session.carxId,
+        email: session.email,
+        password: pw,
+        deviceId: session.deviceId,
+        uniqueId: session.uniqueId,
+        service_type: "stance_studio",
+        ...stancePayload,
+        userToken
+      }
+    });
   };
 
   const handleApplyStyleStudio = () => {
@@ -7839,14 +7853,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                         setStanceRearCamber(sp.rearCamber);
                         setStanceDrop(sp.frontDrop);
                         setStanceSpacer(sp.frontSpacer);
-                        const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
-                        injectCustomPerk.mutate({
-                          data: {
-                            token: session.token, userId: session.carxId, email: session.email, password: pw,
-                            deviceId: session.deviceId, uniqueId: session.uniqueId,
-                            service_type: "stance_studio", targetCarId: tuneTargetCarId, preset: sp.id, userToken
-                          }
-                        });
+                        const pw = session.password; void pw;
+                        handleApplyStance(sp.id);
                       }}
                       className="p-2 rounded-xl bg-zinc-900 hover:bg-sky-500/20 border border-zinc-700 hover:border-sky-400 text-[10px] font-gaming font-bold text-white transition-all cursor-pointer"
                     >
@@ -7879,23 +7887,10 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 <button
                   type="button"
                   disabled={anyPending}
-                  onClick={() => {
-                    const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
-                    injectCustomPerk.mutate({
-                      data: {
-                        token: session.token, userId: session.carxId, email: session.email, password: pw,
-                        deviceId: session.deviceId, uniqueId: session.uniqueId,
-                        service_type: "stance_studio", targetCarId: tuneTargetCarId,
-                        frontCamber: stanceFrontCamber, rearCamber: stanceRearCamber,
-                        frontDrop: stanceDrop, rearDrop: stanceDrop,
-                        frontSpacer: stanceSpacer, rearSpacer: stanceSpacer,
-                        userToken
-                      }
-                    });
-                  }}
+                  onClick={() => handleApplyStance()}
                   className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-black font-gaming font-black text-xs uppercase tracking-wider cursor-pointer disabled:opacity-40"
                 >
-                  📐 APPLY CUSTOM STANCE &amp; FITMENT
+                  {tuneTargetCarId === "__ALL__" ? "📐 APPLY STANCE TO ALL CARS (RESTORE COPY SYNC)" : "📐 APPLY CUSTOM STANCE & FITMENT"}
                 </button>
                 {results.stance_studio && (
                   <div className={`text-xs font-mono ${results.stance_studio.ok ? "text-emerald-400" : "text-red-400"}`}>{results.stance_studio.msg}</div>

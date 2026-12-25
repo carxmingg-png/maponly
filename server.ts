@@ -12309,6 +12309,18 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
             for (const k of EXTREME_PROFILE.shop_owned_packs.keys) spSet.add(k);
             profile.shop_owned_packs.keys = Array.from(spSet);
           }
+          if (mode === "extreme_vanity" || mode === "custom_vanity") {
+            const src = mode === "custom_vanity" ? CUSTOM_CARS_FLEET : EXTREME_PROFILE;
+            if (src?.battle_pass_event_rewards?.keys) {
+              const exSet = new Set(profile.battle_pass_event_rewards?.keys || []);
+              for (const k of src.battle_pass_event_rewards.keys) exSet.add(k);
+              profile.battle_pass_event_rewards = { keys: Array.from(exSet) };
+            }
+            profile.profile = profile.profile || {};
+            profile.profile.avatar = src?.profile?.avatar || profile.profile.avatar || "avatar_18";
+            profile.profile.banner = src?.profile?.banner || profile.profile.banner || "banner_18";
+            profile.profile.frame = src?.profile?.frame || profile.profile.frame || "frame_18";
+          }
 
           const items = profile.cars?.items || {};
           carList = Object.entries(items).map(([carId, c]: [string, any]) => ({
@@ -12325,6 +12337,13 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
           if (mode === "style_studio") {
             const styled = modifyCarStylingAndNeon(profile, { ...studioOpts, targetCarId: first.carId });
             return { profile: styled.profile, message: `Master Car #1 synced: ${first.descId}` };
+          } else if (mode === "stance_studio") {
+            const stanced = modifyCarStanceAndFitment(profile, { ...studioOpts, targetCarId: first.carId });
+            return { profile: stanced.profile, message: `Master Car #1 stanced: ${first.descId}` };
+          } else if (mode === "extreme_vanity" || mode === "custom_vanity") {
+            applyAllPdv81PartsToCar(firstCar);
+            repairCarStylingAndWheels(firstCar);
+            return { profile, message: `Master Car #1 parts unlocked: ${first.descId}` };
           } else {
             applyEliteStylingToSingleCar(firstCar, 0, extDescMap, false);
             return { profile, message: `Master Car #1 synced: ${first.descId}` };
@@ -12369,9 +12388,9 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
         return;
       }
 
-      // STEP 2: Copy Master Car #1's verified c5 Styling & Parts onto Car #2..N in memory (0 extra HTTP calls!)
+      // STEP 2: Copy Master Car #1's verified parts/styling/stance onto Car #2..N in memory (0 extra HTTP calls!)
       const masterCar = masterProfile.cars.items[carList[0].carId];
-      const masterCells = getOrHydrateCarTuning(masterCar);
+      const masterCells = (mode === "extreme_vanity" || mode === "custom_vanity") ? {} : getOrHydrateCarTuning(masterCar);
       const masterS5Key = findTuningCellKeyByPrefix(masterCells, "styling_", "5") || "5";
       const masterC5 = masterCells[masterS5Key];
       const masterBpKeys: string[] = Array.isArray(masterCar?.body_part_set?.keys) ? masterCar.body_part_set.keys : PDV81_CAR_BODY_PARTS;
@@ -12397,6 +12416,15 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
         const car = masterProfile.cars.items[carId];
         if (!car || typeof car !== "object") continue;
 
+        if (mode === "stance_studio") {
+          modifyCarStanceAndFitment(masterProfile, { ...studioOpts, targetCarId: carId });
+          repairCarStylingAndWheels(car);
+          job.completed = i + 1;
+          job.succeeded = i + 1;
+          job.currentCarLabel = `${descId} (#${carId})`;
+          continue;
+        }
+
         car.body_part_set = car.body_part_set || { keys: [] };
         const bpSet = new Set<string>(Array.isArray(car.body_part_set.keys) ? car.body_part_set.keys : []);
         for (const k of masterBpKeys) bpSet.add(k);
@@ -12411,34 +12439,36 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
           car.body_kit_set = { keys: ["stock", "street", "drift", "pro_drift", "racing"] };
         }
 
-        if (masterVinylSlots) {
-          car.vinyls_slots = structuredClone(masterVinylSlots);
-          car.selected_vinyls_slot = "vinyls_slot_0";
-        } else if (mode === "style_studio" && studioOpts?.cloneLiveryFromExtreme && extDescMap[descId]?.vinyls_slots) {
-          car.vinyls_slots = structuredClone(extDescMap[descId].vinyls_slots);
-          car.selected_vinyls_slot = "vinyls_slot_0";
-        }
+        if (mode !== "extreme_vanity" && mode !== "custom_vanity") {
+          if (masterVinylSlots) {
+            car.vinyls_slots = structuredClone(masterVinylSlots);
+            car.selected_vinyls_slot = "vinyls_slot_0";
+          } else if (mode === "style_studio" && studioOpts?.cloneLiveryFromExtreme && extDescMap[descId]?.vinyls_slots) {
+            car.vinyls_slots = structuredClone(extDescMap[descId].vinyls_slots);
+            car.selected_vinyls_slot = "vinyls_slot_0";
+          }
 
-        const cells = getOrHydrateCarTuning(car);
-        const s5Key = findTuningCellKeyByPrefix(cells, "styling_", "5") || "5";
-        if (masterC5) {
-          cells[s5Key] = structuredClone(masterC5);
-        }
+          const cells = getOrHydrateCarTuning(car);
+          const s5Key = findTuningCellKeyByPrefix(cells, "styling_", "5") || "5";
+          if (masterC5) {
+            cells[s5Key] = structuredClone(masterC5);
+          }
 
-        if (mode !== "style_studio" && cells[s5Key]?.stack?._lv?.value?.cells) {
-          const val = cells[s5Key].stack._lv.value;
-          const pal = ELITE_NEON_PALETTES[i % ELITE_NEON_PALETTES.length];
-          val.smoke_paint = { color: pal.smoke };
-          val.headlight_paint = { color: pal.headlight };
-          val.front_light_glass_paint = { color: pal.headlight, material: 7 };
-          val.fog_light_glass_paint = { color: pal.secondary, material: 7 };
-          const neonPaints = { main: { color: pal.main }, secondary: { color: pal.secondary } };
-          val.cells.styling_neon_front = { stack: { id: "neon_front_static", _lv: { value: { paints: neonPaints } } } };
-          val.cells.styling_neon_side = { stack: { id: "neon_side_static", _lv: { value: { paints: neonPaints } } } };
-          val.cells.styling_neon_rear = { stack: { id: "neon_rear_static", _lv: { value: { paints: neonPaints } } } };
-          val.cells.styling_exhaust_flame_back_fire = { stack: { id: ALL_EXHAUST_BACKFIRES[i % ALL_EXHAUST_BACKFIRES.length], _lv: { value: { paint: { color: pal.main } } } } };
-          val.cells.styling_exhaust_flame_nitro = { stack: { id: ALL_EXHAUST_NITROS[i % ALL_EXHAUST_NITROS.length], _lv: { value: { paint: { color: pal.secondary } } } } };
-          val.cells.styling_number_plate = { stack: { id: ALL_PLATES[i % ALL_PLATES.length], _lv: { value: {} } } };
+          if (mode !== "style_studio" && cells[s5Key]?.stack?._lv?.value?.cells) {
+            const val = cells[s5Key].stack._lv.value;
+            const pal = ELITE_NEON_PALETTES[i % ELITE_NEON_PALETTES.length];
+            val.smoke_paint = { color: pal.smoke };
+            val.headlight_paint = { color: pal.headlight };
+            val.front_light_glass_paint = { color: pal.headlight, material: 7 };
+            val.fog_light_glass_paint = { color: pal.secondary, material: 7 };
+            const neonPaints = { main: { color: pal.main }, secondary: { color: pal.secondary } };
+            val.cells.styling_neon_front = { stack: { id: "neon_front_static", _lv: { value: { paints: neonPaints } } } };
+            val.cells.styling_neon_side = { stack: { id: "neon_side_static", _lv: { value: { paints: neonPaints } } } };
+            val.cells.styling_neon_rear = { stack: { id: "neon_rear_static", _lv: { value: { paints: neonPaints } } } };
+            val.cells.styling_exhaust_flame_back_fire = { stack: { id: ALL_EXHAUST_BACKFIRES[i % ALL_EXHAUST_BACKFIRES.length], _lv: { value: { paint: { color: pal.main } } } } };
+            val.cells.styling_exhaust_flame_nitro = { stack: { id: ALL_EXHAUST_NITROS[i % ALL_EXHAUST_NITROS.length], _lv: { value: { paint: { color: pal.secondary } } } } };
+            val.cells.styling_number_plate = { stack: { id: ALL_PLATES[i % ALL_PLATES.length], _lv: { value: {} } } };
+          }
         }
 
         repairCarStylingAndWheels(car);
