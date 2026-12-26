@@ -9943,7 +9943,7 @@ export async function executeBotCurrencySync(
 // ── Street Pass + NRE-Safe v76 Sync Pipeline (>= 5s paced sync) ────────────
 export async function executeStreetPassNreSync(
   rawToken: string,
-  opts: { elitePack?: boolean; points?: number } = {},
+  opts: { elitePack?: boolean; includeRewards?: boolean; points?: number } = {},
   userId?: string,
   deviceId?: string,
   uniqueId?: string,
@@ -9960,7 +9960,7 @@ export async function executeStreetPassNreSync(
       email,
       password,
       allowFreshInit: true,
-      label: opts.elitePack ? "ELITE_PACK_STREETPASS" : "STREETPASS_NRE"
+      label: opts.elitePack ? "ELITE_PACK_STREETPASS" : opts.includeRewards ? "STREETPASS_REWARDS_NRE" : "STREETPASS_NRE"
     },
     (profile) => {
       let modified = sanitizeAndHealProfile(profile, userId, email);
@@ -9968,6 +9968,9 @@ export async function executeStreetPassNreSync(
         modified = injectCompleteElitePack(modified);
       }
       modified = unlockStreetPassOnly(modified);
+      if (opts.includeRewards) {
+        modified = unlockAllPdv81AccountRewards(modified);
+      }
       return { profile: modified };
     }
   );
@@ -10705,16 +10708,18 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     ].includes(service_type) && !unlock_houses && !unlock_clubs && !get_all_cars && !inject_ep;
 
     if (isStreetPassService) {
-      console.log(`[STREETPASS NRE SYNC] Running StreetPass 1.25.0.1017 (No EP) + Nexus v76 NRE Sync for ${service_type}...`);
-      const spRes = await executeStreetPassNreSync(token, {}, userId, deviceId, uniqueId, req.body.email, req.body.password);
+      const includeRewards = Boolean(req.body.includeRewards || req.body.include_rewards);
+      console.log(`[STREETPASS NRE SYNC] Running StreetPass 1.25.0.1017${includeRewards ? " + Tier Rewards" : " (No EP)"} + Nexus v76 NRE Sync for ${service_type}...`);
+      const spRes = await executeStreetPassNreSync(token, { includeRewards }, userId, deviceId, uniqueId, req.body.email, req.body.password);
       if (spRes.success) {
         deductCreditOnSuccess();
         const remCredits = await getRemainingCredits();
+        const rewardTag = includeRewards ? ` + ${VALID_COSMETIC_KEYS.length} Tier Rewards` : "";
         return res.json({
           success: true,
           message: spRes.spVerified
-            ? "✅ StreetPass (1.25.0.1017) verified & unlocked via NRE-Safe v76 pipeline (EP untouched)!"
-            : "✅ StreetPass profile flags synced via NRE-Safe v76 pipeline (EP untouched)!",
+            ? `✅ StreetPass (1.25.0.1017)${rewardTag} verified & unlocked via NRE-Safe v76 pipeline (EP untouched)!`
+            : `✅ StreetPass flags${rewardTag} synced via NRE-Safe v76 pipeline (EP untouched)!`,
           stats: spRes.stats,
           ...creditResponse(remCredits)
         });
