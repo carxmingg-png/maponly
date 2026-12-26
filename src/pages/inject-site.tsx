@@ -1521,7 +1521,6 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const [selectedEpTarget, setSelectedEpTarget] = useState<number>(500);
   const [epResetCooldowns, setEpResetCooldowns] = useState<boolean>(true);
-  const [streetPassIncludeRewards, setStreetPassIncludeRewards] = useState<boolean>(true);
 
   // ── Sequential One-Car-at-a-Time Neon/Styling Cycle State ─────────────────
   const [carCycleJob, setCarCycleJob] = useState<{
@@ -2638,7 +2637,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     });
   };
 
-  const handleUnlockStreetPass = () => {
+  const handleUnlockStreetPass = (includeRewards = false) => {
     const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
     unlockStreetPass.mutate({
       data: {
@@ -2649,7 +2648,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
         service_type: "battlepass",
-        includeRewards: streetPassIncludeRewards,
+        includeRewards,
         userToken
       }
     });
@@ -6420,7 +6419,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
             </div>
 
-            {/* Unified Card 13+14: Street Pass & Safe EP Solutions (2 Options in One Section) */}
+            {/* Unified Card 13+14: Street Pass & Safe EP Solutions (3 Direct Options in One Section) */}
             <div className="md:col-span-2 cyber-card cyber-card-glow-amber rounded-3xl p-5 space-y-4 border border-yellow-500/40 bg-gradient-to-br from-yellow-950/15 via-zinc-950/90 to-pink-950/15">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-zinc-800/80">
                 <div className="flex items-center gap-2.5">
@@ -6432,85 +6431,103 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       STREET PASS &amp; EP SAFE SOLUTIONS
                     </h3>
                     <p className="text-[10px] font-chakra text-zinc-400">
-                      Battle Pass EP (`BattlePassManager`) is server-side — pick Option 1 to unlock Pass &amp; Tier Rewards directly, or Option 2 to farm 8×500 EP rounds cooldown-free.
+                      Choose Street Pass Only, Street Pass + All Tier Rewards, or Zero-Cooldown 500 EP Farm — all 3 run anti-ban clean via NRE-Safe v76 Sync.
                     </p>
                   </div>
                 </div>
                 <span className="self-start sm:self-center text-[9px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold uppercase shrink-0">
-                  2 SAFE OPTIONS · ANTI-BAN CLEAN
+                  3 SAFE OPTIONS · ANTI-BAN CLEAN
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {/* OPTION 1: Street Pass + Tier Rewards */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {/* OPTION 1: Street Pass Only */}
                 <div className="p-4 rounded-2xl bg-zinc-950/75 border border-yellow-500/35 flex flex-col justify-between space-y-3">
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 font-bold uppercase">
-                        OPTION 1 · PASS &amp; REWARDS
+                        OPTION 1 · PASS ONLY
                       </span>
-                      <span className="text-[10px] font-mono text-yellow-400 font-bold">v1.25.0.1017 + NRE Sync</span>
+                      <span className="text-[10px] font-mono text-yellow-400 font-bold">v1.25.0.1017</span>
                     </div>
                     <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">
-                      🎟️ STREET PASS UNLOCKER &amp; TIER REWARDS
+                      🎟️ ONLY STREET PASS (0 EP)
                     </h4>
                     <p className="text-[11px] font-chakra text-zinc-400 leading-relaxed">
-                      Verifies Street Pass ownership (`com.carxtech.sr.bank.event.bp`) cleanly on CarX servers and optionally unlocks all Battle Pass tier cosmetics (`battle_pass_event_rewards`: avatars, frames, banners, plates, rims, neons &amp; vinyls) without touching fake EP keys.
+                      Verifies `com.carxtech.sr.bank.event.bp` on CarX servers and sets Street Pass ownership (`is_pass_owned`, `has_premium`) without adding EP keys or touching cosmetics.
                     </p>
-                    <label className="flex items-center gap-2 text-[11px] font-chakra text-yellow-200/90 cursor-pointer pt-1">
-                      <input
-                        type="checkbox"
-                        checked={streetPassIncludeRewards}
-                        onChange={(e) => setStreetPassIncludeRewards(e.target.checked)}
-                        className="accent-yellow-400 w-3.5 h-3.5 cursor-pointer"
-                      />
-                      <span>Include all Street Pass / Battle Pass tier rewards (`battle_pass_event_rewards`)</span>
-                    </label>
+                  </div>
+
+                  <div className="space-y-2 pt-2 border-t border-zinc-800/70">
+                    <button
+                      data-testid="button-unlock-streetpass-only"
+                      type="button"
+                      onClick={() => handleUnlockStreetPass(false)}
+                      disabled={anyPending}
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-yellow-500 via-amber-500 to-yellow-400 hover:from-yellow-400 hover:to-amber-400 text-black font-gaming font-bold text-[11px] uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(234,179,8,0.22)]"
+                    >
+                      {unlockStreetPass.isPending ? (
+                        <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> SYNCING PASS...</span>
+                      ) : "🎟️ UNLOCK STREET PASS ONLY"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* OPTION 2: Street Pass + All Tier Rewards */}
+                <div className="p-4 rounded-2xl bg-zinc-950/75 border border-amber-500/35 flex flex-col justify-between space-y-3">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold uppercase">
+                        OPTION 2 · PASS + REWARDS
+                      </span>
+                      <span className="text-[10px] font-mono text-amber-400 font-bold">All Cosmetics</span>
+                    </div>
+                    <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">
+                      🎁 STREET PASS + ALL TIER REWARDS
+                    </h4>
+                    <p className="text-[11px] font-chakra text-zinc-400 leading-relaxed">
+                      Activates Street Pass and unlocks all Battle Pass rewards (`battle_pass_event_rewards`: avatars, frames, banners, plates, rims, neons &amp; vinyls) with 0 risky EP keys.
+                    </p>
                   </div>
 
                   <div className="space-y-2 pt-2 border-t border-zinc-800/70">
                     <button
                       data-testid="button-unlock-streetpass"
-                      onClick={handleUnlockStreetPass}
+                      type="button"
+                      onClick={() => handleUnlockStreetPass(true)}
                       disabled={anyPending}
-                      className="w-full py-3 rounded-xl bg-gradient-to-r from-yellow-500 via-amber-500 to-yellow-400 hover:from-yellow-400 hover:to-amber-400 text-black font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(234,179,8,0.22)]"
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-yellow-500 hover:from-amber-400 hover:to-orange-400 text-black font-gaming font-bold text-[11px] uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.22)]"
                     >
                       {unlockStreetPass.isPending ? (
-                        <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> SYNCING STREET PASS...</span>
-                      ) : streetPassIncludeRewards ? "🎟️ OPTION 1: UNLOCK STREET PASS + ALL REWARDS" : "🎟️ OPTION 1: UNLOCK STREET PASS ONLY (0 EP)"}
+                        <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> SYNCING REWARDS...</span>
+                      ) : "🎁 UNLOCK PASS + ALL REWARDS"}
                     </button>
-                    {results.streetPass && (
-                      <div className={`flex items-center gap-1.5 text-xs font-mono ${results.streetPass.ok ? "text-emerald-400" : "text-red-400"}`}>
-                        {results.streetPass.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                        <span>{results.streetPass.msg}</span>
-                      </div>
-                    )}
                   </div>
                 </div>
 
-                {/* OPTION 2: Zero-Cooldown 500 EP Farm + Anti-Ban Cleaner */}
+                {/* OPTION 3: Zero-Cooldown 500 EP Farm + Anti-Ban Cleaner */}
                 <div className="p-4 rounded-2xl bg-zinc-950/75 border border-pink-500/35 flex flex-col justify-between space-y-3">
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-pink-500/20 text-pink-300 border border-pink-500/30 font-bold uppercase">
-                        OPTION 2 · 8×500 EP FARM
+                        OPTION 3 · 8×500 EP FARM
                       </span>
-                      <span className="text-[10px] font-mono text-emerald-400 font-bold">Cooldown Reset · 0 Ban Risk</span>
+                      <span className="text-[10px] font-mono text-emerald-400 font-bold">0 Ban Risk</span>
                     </div>
                     <h4 className="text-xs font-gaming font-bold text-white uppercase tracking-wider">
-                      🏁 ZERO-COOLDOWN RACE RESET &amp; EP REPAIR
+                      🏁 ZERO-COOLDOWN RACE RESET
                     </h4>
                     <p className="text-[11px] font-chakra text-zinc-400 leading-relaxed">
-                      Strips any banned client-JSON `ep`/`bp` keys and resets `races_ts`, `event_ts`, and `race_generators` timers to `0` so you can run 8 quick 500 EP rounds back-to-back in-game (= 4,000 server-verified EP).
+                      Strips banned client-JSON `ep`/`bp` keys and resets `races_ts`, `event_ts`, and `race_generators` timers to `0` so 8 quick 500 EP rounds run back-to-back in-game.
                     </p>
-                    <label className="flex items-center gap-2 text-[11px] font-chakra text-pink-200/90 cursor-pointer pt-1">
+                    <label className="flex items-center gap-2 text-[11px] font-chakra text-pink-200/90 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={epResetCooldowns}
                         onChange={(e) => setEpResetCooldowns(e.target.checked)}
                         className="accent-pink-500 w-3.5 h-3.5 cursor-pointer"
                       />
-                      <span>Reset all race &amp; event cooldown timers (`races_ts` / `event_ts`)</span>
+                      <span>Reset `races_ts` &amp; `event_ts` timers</span>
                     </label>
                   </div>
 
@@ -6519,21 +6536,32 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       type="button"
                       onClick={() => handleStepEpSingle("set_step", 0)}
                       disabled={anyPending}
-                      className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-600 via-fuchsia-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(236,72,153,0.22)]"
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-600 via-fuchsia-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white font-gaming font-bold text-[11px] uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(236,72,153,0.22)]"
                     >
                       {injectCustomPerk.isPending ? (
-                        <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> CLEANING &amp; RESETTING TIMERS...</span>
-                      ) : "🏁 OPTION 2: CLEAN EP KEYS & RESET RACE TIMERS"}
+                        <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> RESETTING TIMERS...</span>
+                      ) : "🏁 CLEAN EP KEYS & RESET TIMERS"}
                     </button>
-                    {results.step_ep && (
-                      <div className={`flex items-center gap-1.5 text-xs font-mono ${results.step_ep.ok ? "text-emerald-400" : "text-red-400"}`}>
-                        {results.step_ep.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                        <span>{results.step_ep.msg}</span>
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
+
+              {(results.streetPass || results.step_ep) && (
+                <div className="space-y-1.5 pt-2 border-t border-zinc-800/70">
+                  {results.streetPass && (
+                    <div className={`flex items-center gap-1.5 text-xs font-mono ${results.streetPass.ok ? "text-emerald-400" : "text-red-400"}`}>
+                      {results.streetPass.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                      <span>{results.streetPass.msg}</span>
+                    </div>
+                  )}
+                  {results.step_ep && (
+                    <div className={`flex items-center gap-1.5 text-xs font-mono ${results.step_ep.ok ? "text-emerald-400" : "text-red-400"}`}>
+                      {results.step_ep.ok ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                      <span>{results.step_ep.msg}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
