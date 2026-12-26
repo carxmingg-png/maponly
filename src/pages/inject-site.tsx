@@ -1441,6 +1441,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
   const [selectedCosmeticSet, setSelectedCosmeticSet] = useState<number>(1);
 
   const [tokenToProbe, setTokenToProbe] = useState(session.token || "");
+  const [refreshingAcc, setRefreshingAcc] = useState(false);
   const [banCheckResult, setBanCheckResult] = useState<{
     checked: boolean;
     isBanned: boolean;
@@ -1448,6 +1449,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     statusText?: string;
     checkedToken?: string;
     timestamp?: string;
+    steps?: Array<{ step: string; ok: boolean; detail: string }>;
   } | null>(null);
   const [banModalOpen, setBanModalOpen] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -1789,26 +1791,50 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     mutation: {
       onSuccess: (d: any) => {
         const isBanned = Boolean(d.isBanned || d.banned);
-        const reason = d.banReason || d.message || (isBanned ? "Account flagged as banned/restricted" : "Active & in good standing");
+        const reason = d.banReason || d.message || (isBanned ? "Account flagged as banned/restricted" : "Passed 4/4 Game-Open checks cleanly");
+        if (d.token && d.token !== session.token && onUpdateSession) {
+          onUpdateSession({
+            ...session,
+            token: d.token,
+            carxId: d.userId || session.carxId,
+            deviceId: d.deviceId || session.deviceId,
+            uniqueId: d.uniqueId || session.uniqueId,
+          });
+          setTokenToProbe(d.token);
+        }
+        if (d.stats) {
+          setProfile(p => p ? ({
+            ...p,
+            silver: d.stats.cash !== undefined ? d.stats.cash : p.silver,
+            gold: d.stats.gold !== undefined ? d.stats.gold : p.gold,
+            level: d.stats.level !== undefined ? d.stats.level : p.level,
+            xp: d.stats.exp !== undefined ? d.stats.exp : p.xp,
+            ep: d.stats.ep !== undefined ? d.stats.ep : p.ep,
+            cars: d.stats.cars || d.stats.cars_count || p.cars,
+            isBanned,
+            banReason: isBanned ? reason : undefined,
+          }) : null);
+        }
         setBanCheckResult({
           checked: true,
           isBanned,
           banReason: reason,
           statusText: d.statusText || (isBanned ? "BANNED" : "CLEAN / ACTIVE"),
-          checkedToken: tokenToProbe,
+          checkedToken: d.token || tokenToProbe,
           timestamp: new Date().toLocaleTimeString(),
+          steps: Array.isArray(d.steps) ? d.steps : undefined,
         });
         setBanModalOpen(true);
         if (isBanned) {
           toast({
-            title: "🚨 BAN DETECTED!",
+            title: "🚨 BAN DETECTED (GAME-OPEN TEST)!",
             description: reason,
             variant: "destructive",
           });
         } else {
           toast({
-            title: "🛡️ ACCOUNT IS CLEAN!",
-            description: "No anti-cheat bans or restrictions detected on this active token.",
+            title: "🛡️ ACCOUNT CLEAN (4/4 GAME-OPEN)!",
+            description: d.refreshed ? "Fresh re-login + session + profile + remote rewards passed cleanly." : reason,
           });
         }
       },
@@ -1821,20 +1847,87 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const handleRunBanCheck = (targetToken?: string) => {
     const t = (targetToken || tokenToProbe || session.token || "").trim();
-    if (!t) {
-      toast({ title: "Token Required", description: "Please enter an active token to test.", variant: "destructive" });
+    const pw = session.password || localStorage.getItem("carx_default_password") || "";
+    if (!t && !(session.email && pw)) {
+      toast({ title: "Token or Login Required", description: "Please log in or provide an active token to test.", variant: "destructive" });
       return;
     }
     checkBan.mutate({
       data: {
         token: t,
         email: session.email,
+        password: pw || undefined,
         userId: session.carxId,
         deviceId: session.deviceId,
         uniqueId: session.uniqueId,
+        forceRelogin: Boolean(session.email && pw),
         userToken
       }
     });
+  };
+
+  const handleRefreshAccount = async () => {
+    const pw = session.password || localStorage.getItem("carx_default_password") || "";
+    const devTok = (() => { try { return localStorage.getItem("carx_device_token") || ""; } catch { return ""; } })();
+    setRefreshingAcc(true);
+    try {
+      const res = await fetch("/api/carx/refresh-account", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${userToken}`,
+          ...(devTok ? { "x-device-token": devTok } : {}),
+        },
+        body: JSON.stringify({
+          token: session.token,
+          email: session.email,
+          password: pw || undefined,
+          userId: session.carxId,
+          deviceId: session.deviceId,
+          uniqueId: session.uniqueId,
+          forceRelogin: true,
+          userToken,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok && !d.isBanned) {
+        toast({ title: "Refresh Failed", description: d.message || "Could not refresh account session.", variant: "destructive" });
+        return;
+      }
+      if (d.token && onUpdateSession) {
+        onUpdateSession({
+          ...session,
+          token: d.token,
+          carxId: d.userId || session.carxId,
+          deviceId: d.deviceId || session.deviceId,
+          uniqueId: d.uniqueId || session.uniqueId,
+        });
+        setTokenToProbe(d.token);
+      }
+      if (d.isBanned) {
+        setBanCheckResult({
+          checked: true,
+          isBanned: true,
+          banReason: d.banReason || "Banned during Game-Open Refresh",
+          statusText: d.statusText || "BANNED",
+          checkedToken: d.token || session.token,
+          timestamp: new Date().toLocaleTimeString(),
+          steps: Array.isArray(d.steps) ? d.steps : undefined,
+        });
+        setBanModalOpen(true);
+        toast({ title: "🚨 Account Banned on Re-Login!", description: d.banReason || "Banned", variant: "destructive" });
+        return;
+      }
+      fetchProfile();
+      toast({
+        title: d.refreshed ? "🔄 Account Re-Logged In Clean!" : "🔄 Session Refreshed Clean!",
+        description: d.refreshed ? "Fresh CarX login + game session + remote rewards verified." : "Session & stats refreshed cleanly (re-login requires saved password).",
+      });
+    } catch (err: any) {
+      toast({ title: "Refresh Failed", description: err?.message || "Network error", variant: "destructive" });
+    } finally {
+      setRefreshingAcc(false);
+    }
   };
 
   const injectCars = useInjectCars({
@@ -2137,7 +2230,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
 
   const anyPending =
     injectCurrency.isPending || unlockMaps.isPending || unlockClubs.isPending || unlockMapsHouses.isPending ||
-    injectCars.isPending || injectCustomCars.isPending || injectCustomPerk.isPending || unlockStreetPass.isPending || unlockProfileStyle.isPending || injectAll.isPending || safeRepair.isPending || checkBan.isPending || carCycleJob?.status === "running";
+    injectCars.isPending || injectCustomCars.isPending || injectCustomPerk.isPending || unlockStreetPass.isPending || unlockProfileStyle.isPending || injectAll.isPending || safeRepair.isPending || checkBan.isPending || refreshingAcc || carCycleJob?.status === "running";
 
   const customCarsQuery = useGetCustomCars({ query: { queryKey: getGetCustomCarsQueryKey(), enabled: true } });
   const totalCustomCars = customCarsQuery.data?.total || 117;
@@ -2823,10 +2916,11 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
     });
   };
 
-  const handleApplyStyleStudio = () => {
+  const handleApplyStyleStudio = (forceMasterAll = false) => {
     const pw = session.password || localStorage.getItem("carx_default_password") || "CARXMING";
     const studioPayload = {
-      targetCarId: tuneTargetCarId,
+      targetCarId: forceMasterAll ? "__ALL__" : tuneTargetCarId,
+      masterCarId: tuneTargetCarId,
       neonEnabled: styleNeonEnabled,
       animatedNeonId: styleAnimatedNeonId,
       neonMain: styleNeonMain,
@@ -2854,7 +2948,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
       cloneLiveryFromExtreme: styleCloneLivery,
     };
 
-    if (tuneTargetCarId === "__ALL__") {
+    if (forceMasterAll || tuneTargetCarId === "__ALL__") {
       startCarCycleSync("style_studio", "style_studio", studioPayload);
       return;
     }
@@ -3408,12 +3502,22 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               {restoreDashboardAcc.isPending ? "Restoring..." : "Restore Pack"}
             </button>
             <button
+              onClick={handleRefreshAccount}
+              disabled={refreshingAcc || checkBan.isPending}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-indigo-500/20 to-purple-500/20 hover:from-indigo-500/30 hover:to-purple-500/30 border border-indigo-500/40 text-indigo-300 font-mono text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-sm disabled:opacity-40"
+              title="Re-login to CarX ID, mint fresh game session & check profile cleanly"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 text-indigo-400 ${refreshingAcc ? "animate-spin" : ""}`} />
+              {refreshingAcc ? "Re-Logging In..." : "Refresh Account"}
+            </button>
+            <button
               onClick={() => handleRunBanCheck()}
-              disabled={checkBan.isPending}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-red-500/20 to-rose-500/20 hover:from-red-500/30 hover:to-rose-500/30 border border-red-500/40 text-red-300 font-mono text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-sm"
+              disabled={checkBan.isPending || refreshingAcc}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-red-500/20 to-rose-500/20 hover:from-red-500/30 hover:to-rose-500/30 border border-red-500/40 text-red-300 font-mono text-[10px] uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-sm disabled:opacity-40"
+              title="Simulates full Game Launch: Auth Re-Login -> Session Mint -> Profile Load -> Remote Rewards Check"
             >
               <ShieldAlert className="h-3.5 w-3.5 text-red-400" />
-              {checkBan.isPending ? "Testing Ban..." : "Test Ban Status"}
+              {checkBan.isPending ? "Game-Open Check..." : "Test Game-Open Ban"}
             </button>
             <button
               onClick={fetchProfile}
@@ -3506,8 +3610,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
             accent="border-blue-500/40 bg-blue-950/20"
           />
           <StatBadge
-            label="Event Points (EP)"
-            value={profile ? `${(profile.ep ?? 0).toLocaleString()} / 4,000 EP` : "Loading..."}
+            label="Battle Pass EP"
+            value={profile ? "Server-Side · Timer Reset" : "Loading..."}
             icon="🎫"
             accent="border-pink-500/40 bg-pink-950/20"
           />
@@ -6365,7 +6469,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               </div>
             </div>
 
-            {/* Card 14: Step EP & Race Round Sync (500 - 4,000 Max EP) */}
+            {/* Card 14: Safe Race Timer Reset & Anti-Ban EP Repair */}
             <div className="cyber-card cyber-card-glow-pink rounded-3xl p-5 space-y-4 flex flex-col justify-between border border-pink-500/40">
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
@@ -6374,59 +6478,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                       🏁
                     </div>
                     <div>
-                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">STEP EP &amp; RACE ROUND SYNC</h3>
-                      <p className="text-[10px] font-chakra text-pink-300/80">500 EP / Round · Max 4,000 EP (8 Rounds)</p>
+                      <h3 className="text-xs font-gaming font-bold text-white tracking-wider uppercase">RACE TIMER RESET &amp; EP REPAIR</h3>
+                      <p className="text-[10px] font-chakra text-pink-300/80">Anti-Ban Safe · Clears `races_ts` Cooldowns · 8×500 EP Ready</p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={fetchProfile}
-                    disabled={loadingProfile}
-                    className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 border border-pink-500/40 font-bold uppercase cursor-pointer"
-                  >
-                    {loadingProfile ? "SYNCING..." : "🔄 REFRESH EP"}
-                  </button>
+                  <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold uppercase">
+                    ANTI-BAN SAFE
+                  </span>
                 </div>
 
-                {/* Live Current EP Meter */}
-                <div className="p-3 rounded-xl bg-zinc-900/80 border border-pink-500/30 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-zinc-400">CURRENT EP:</span>
-                    <span className="text-pink-300 font-black">
-                      {(profile?.ep ?? 0).toLocaleString()} / 4,000 EP{" "}
-                      <span className="text-zinc-500">(Round {Math.min(8, Math.floor((profile?.ep ?? 0) / 500))}/8)</span>
-                    </span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-black border border-zinc-800 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-cyan-400 transition-all duration-300"
-                      style={{ width: `${Math.min(100, Math.round(((profile?.ep ?? 0) / 4000) * 100))}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* 500 - 4000 Step Selector */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 uppercase">
-                    <span>Select Target EP (500–4,000 Max)</span>
-                    <span className="text-pink-300 font-bold">{selectedEpTarget.toLocaleString()} EP ({Math.round(selectedEpTarget / 500)} Rounds)</span>
-                  </div>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {[500, 1000, 1500, 2000, 2500, 3000, 3500, 4000].map((epStep) => (
-                      <button
-                        key={epStep}
-                        type="button"
-                        onClick={() => setSelectedEpTarget(epStep)}
-                        className={`py-1.5 rounded-xl font-mono text-[11px] font-bold transition-all border cursor-pointer ${
-                          selectedEpTarget === epStep
-                            ? "bg-pink-600 border-pink-400 text-white shadow-[0_0_12px_rgba(236,72,153,0.4)]"
-                            : "bg-zinc-900/70 border-zinc-800 text-zinc-400 hover:text-white hover:border-pink-500/40"
-                        }`}
-                      >
-                        {epStep}
-                      </button>
-                    ))}
-                  </div>
+                <div className="p-3 rounded-xl bg-zinc-900/80 border border-amber-500/30 space-y-1.5 text-[11px] font-chakra text-zinc-300 leading-relaxed">
+                  <div className="text-amber-300 font-bold">⚠️ Why fake EP keys got removed:</div>
+                  <p>
+                    CarX 1.25 stores Battle Pass EP on its live `BattlePassManager` server (not in `/profiles` JSON). Writing fake `ep`/`bp` keys into your save triggered bans on game launch. Use this safe cleaner to strip any unsafe EP keys and reset race cooldown timers (`races_ts` / `event_ts`) so you can run your 8×500 EP rounds cooldown-free in-game.
+                  </p>
                 </div>
 
                 <label className="flex items-center gap-2 text-[11px] font-chakra text-zinc-300 cursor-pointer">
@@ -6436,38 +6501,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                     onChange={(e) => setEpResetCooldowns(e.target.checked)}
                     className="accent-pink-500 w-3.5 h-3.5 cursor-pointer"
                   />
-                  <span>Also reset race cooldown timers (`races_ts` / `event_ts`) on sync</span>
+                  <span>Reset all race &amp; event cooldown timers (`races_ts` / `event_ts`)</span>
                 </label>
               </div>
 
               <div className="space-y-2 pt-2 border-t border-zinc-800/80">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleStepEpSingle("add_round")}
-                    disabled={anyPending || (profile?.ep ?? 0) >= 4000}
-                    className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white font-gaming font-bold text-[11px] uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
-                  >
-                    {(profile?.ep ?? 0) >= 4000 ? "✅ MAX 4,000 EP REACHED" : "+500 EP (1 ROUND & SYNC)"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleStepEpSingle("set_step", selectedEpTarget)}
-                    disabled={anyPending}
-                    className="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-pink-500/50 text-pink-300 font-gaming font-bold text-[11px] uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer"
-                  >
-                    SET {selectedEpTarget.toLocaleString()} EP &amp; SYNC
-                  </button>
-                </div>
                 <button
                   type="button"
-                  onClick={handleStartEpRoundCycle}
-                  disabled={anyPending || (profile?.ep ?? 0) >= selectedEpTarget}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-rose-500 hover:from-fuchsia-500 hover:to-rose-400 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(236,72,153,0.25)]"
+                  onClick={() => handleStepEpSingle("set_step", 0)}
+                  disabled={anyPending}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-pink-600 via-fuchsia-600 to-rose-500 hover:from-pink-500 hover:to-rose-400 text-white font-gaming font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(236,72,153,0.25)]"
                 >
-                  {carCycleJob?.status === "running" && carCycleJob.mode === "ep_rounds" ? (
-                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> CYCLING ROUND {carCycleJob.completed}/{carCycleJob.total || "?"}...</span>
-                  ) : `🏁 CYCLE 500 -> ${selectedEpTarget.toLocaleString()} EP (COMPLETE EACH ROUND & SYNC)`}
+                  {injectCustomPerk.isPending ? (
+                    <span className="flex items-center justify-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> CLEANING &amp; RESETTING TIMERS...</span>
+                  ) : "🏁 CLEAN UNSAFE EP KEYS & RESET RACE TIMERS"}
                 </button>
                 {results.step_ep && (
                   <div className={`flex items-center gap-1.5 text-xs font-mono ${results.step_ep.ok ? "text-emerald-400" : "text-red-400"}`}>
@@ -7558,7 +7605,7 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <h3 className="text-sm sm:text-base font-gaming font-black text-white tracking-wider uppercase flex flex-wrap items-center gap-2">
                     <span>🌈 NEON, PAINT &amp; SHOWCAR STYLING LAB</span>
                     <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-400/40 font-bold uppercase">
-                      TARGET: {tuneTargetCarId === "__CURRENT__" ? "ACTIVE CAR" : tuneTargetCarId === "__ALL__" ? "ALL CARS" : `CAR #${tuneTargetCarId}`}
+                      {tuneTargetCarId === "__CURRENT__" ? "MASTER: ACTIVE CAR" : tuneTargetCarId === "__ALL__" ? "ALL CARS (MASTER #1 -> COPY)" : `MASTER: CAR #${tuneTargetCarId}`}
                     </span>
                   </h3>
                   <p className="text-xs font-chakra text-fuchsia-200/75">
@@ -7631,8 +7678,8 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
               ))}
             </div>
 
-            {/* Materials, Tints, Wheel Rims, Flames & License Plates */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            {/* Materials, Tints, Wheel Rims, Flames & License Plates (spacious 3-col layout so labels never truncate) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
                 <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Body Paint Finish</label>
                 <div className="flex items-center gap-1.5">
@@ -7809,16 +7856,29 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                   <span>Also Clone Pro Vinyl Livery (if available)</span>
                 </label>
               </div>
-              <button
-                type="button"
-                disabled={anyPending}
-                onClick={handleApplyStyleStudio}
-                className="px-6 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-cyan-500 hover:from-fuchsia-500 hover:to-cyan-400 text-white font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_24px_rgba(217,70,239,0.45)] shrink-0"
-              >
-                {injectCustomPerk.isPending || (carCycleJob?.status === "running" && carCycleJob.mode === "style_studio") ? (
-                  <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> {carCycleJob?.status === "running" ? `CYCLING CAR ${carCycleJob.completed}/${carCycleJob.total || "?"}...` : "SYNCING SHOWCAR STYLE..."}</span>
-                ) : tuneTargetCarId === "__ALL__" ? "✨ APPLY TO ALL CARS (1-BY-1 CYCLE)" : "✨ APPLY NEONS, PAINT & VISUAL STYLING"}
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={anyPending}
+                  onClick={() => handleApplyStyleStudio(false)}
+                  className="px-5 py-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-pink-500 to-cyan-500 hover:from-fuchsia-500 hover:to-cyan-400 text-white font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_24px_rgba(217,70,239,0.45)] shrink-0"
+                >
+                  {injectCustomPerk.isPending || (carCycleJob?.status === "running" && carCycleJob.mode === "style_studio") ? (
+                    <span className="flex items-center justify-center gap-2"><RefreshCw className="w-4 h-4 animate-spin" /> {carCycleJob?.status === "running" ? `FORGING ${carCycleJob.completed}/${carCycleJob.total || "?"}...` : "SYNCING SHOWCAR STYLE..."}</span>
+                  ) : tuneTargetCarId === "__ALL__" ? "✨ MASTER FORGE ALL CARS" : "✨ APPLY NEONS, PAINT & VISUAL STYLING"}
+                </button>
+                {tuneTargetCarId !== "__ALL__" && (
+                  <button
+                    type="button"
+                    disabled={anyPending}
+                    onClick={() => handleApplyStyleStudio(true)}
+                    className="px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-pink-500 hover:from-amber-400 hover:to-pink-400 text-black font-gaming font-black text-xs uppercase tracking-wider transition-all disabled:opacity-40 cursor-pointer shadow-[0_0_20px_rgba(245,158,11,0.35)] shrink-0"
+                    title="Forge this car as Master #1 via v76 sync, then copy its exact styling & parts to every other car and Fast Restore sync"
+                  >
+                    👑 MASTER FORGE -&gt; COPY TO ALL CARS
+                  </button>
+                )}
+              </div>
             </div>
             {results.style_studio && (
               <div className={`flex items-center gap-2 text-xs font-mono p-3 rounded-2xl border ${results.style_studio.ok ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300" : "bg-red-500/10 border-red-500/40 text-red-400"}`}>
@@ -8428,6 +8488,20 @@ function InjectionPanel({ session, userToken, onDisconnect, onUpdateSession }: {
                 {banCheckResult.statusText || (banCheckResult.isBanned ? "BANNED" : "CLEAN")}
               </span>
             </div>
+
+            {banCheckResult.steps && banCheckResult.steps.length > 0 && (
+              <div className="p-3 rounded-2xl bg-black/75 border border-zinc-800 space-y-1.5">
+                <div className="text-[10px] font-mono uppercase text-zinc-400 font-bold">Game-Open Probe Sequence (4 Steps):</div>
+                {banCheckResult.steps.map((st, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                    <span className={st.ok ? "text-emerald-400" : "text-red-400"}>
+                      {st.ok ? "✅" : "🚨"} {st.step}
+                    </span>
+                    <span className="text-zinc-400 truncate max-w-[230px]" title={st.detail}>{st.detail}</span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Copyable Gmail / Email Box */}
             <div className="bg-black/90 border border-zinc-800 rounded-2xl p-4 space-y-2">

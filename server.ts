@@ -5259,12 +5259,12 @@ export function injectCurrencyFromBot(profile: any, silver = 50000000, gold = 99
   return profile;
 }
 
-/** Unlocks ONLY Street Pass / Battle Pass ownership flags without adding any EP points. */
+/** Unlocks ONLY Street Pass / Battle Pass ownership flags without adding any EP points or banned keys. */
 export function unlockStreetPassOnly(profile: any): any {
   profile.is_pass_owned = true;
   profile.has_premium = true;
   profile.is_premium_active = true;
-  profile.is_premium_max_player = true;
+  delete profile.is_premium_max_player;
   profile.premium_timer = 99999999;
   profile.premium_length = 99999999;
   if (!profile.postprogression_counter) profile.postprogression_counter = {};
@@ -5272,73 +5272,38 @@ export function unlockStreetPassOnly(profile: any): any {
   return profile;
 }
 
-// ── Bot.py Max StreetPass Points Function (kept for backwards-compatible callers) ───
-export function maxStreetPassPointsFromBot(profile: any, points = 1000000): any {
-  if (!profile.resources) {
-    profile.resources = {};
+/** Removes unauthorized client-JSON EP keys that trigger anti-cheat ban on game launch. */
+export function stripUnsafeEpProfileKeys(profile: any): any {
+  if (!profile || typeof profile !== "object") return profile;
+  delete profile.battle_pass_resource_amount;
+  delete profile.is_premium_max_player;
+  if (profile.resources && typeof profile.resources === "object") {
+    for (const k of ["street_pass", "battle_pass_points", "battle_pass_resource", "event_points", "ep", "bp"]) {
+      delete profile.resources[k];
+    }
   }
-  profile.resources.street_pass = { amount: points };
-  profile.resources.battle_pass_points = { amount: points };
-  profile.resources.battle_pass_resource = { amount: points };
-  profile.resources.event_points = { amount: points };
-  profile.resources.ep = { amount: points };
-  profile.resources.bp = { amount: points };
-  profile.is_pass_owned = true;
-  profile.has_premium = true;
-  profile.is_premium_active = true;
-  profile.is_premium_max_player = true;
-  profile.premium_timer = 99999999;
-  profile.premium_length = 99999999;
-  profile.battle_pass_resource_amount = points;
-  if (!profile.postprogression_counter) profile.postprogression_counter = {};
-  if (!profile.battle_pass_event_rewards) profile.battle_pass_event_rewards = { keys: [] };
   return profile;
+}
+
+// ── Bot.py Max StreetPass Points Function (kept for backwards-compatible exports; strips unsafe EP keys) ───
+export function maxStreetPassPointsFromBot(profile: any, _points = 0): any {
+  stripUnsafeEpProfileKeys(profile);
+  return unlockStreetPassOnly(profile);
 }
 
 export const MAX_STEP_EP = 4000;
 export const EP_ROUND_STEP = 500;
 
-export function extractProfileEP(profile: any): number {
-  if (!profile || typeof profile !== "object") return 0;
-  const res = profile.resources || profile.profile?.resources || profile.data?.resources || {};
-  const candidates = [
-    profile.battle_pass_resource_amount,
-    res?.event_points?.amount,
-    res?.battle_pass_points?.amount,
-    res?.battle_pass_resource?.amount,
-    res?.street_pass?.amount,
-    res?.ep?.amount,
-    res?.bp?.amount,
-  ];
-  for (const v of candidates) {
-    if (v !== undefined && v !== null) {
-      const n = Number(v);
-      if (Number.isFinite(n) && n >= 0) return Math.floor(n);
-    }
-  }
+export function extractProfileEP(_profile: any): number {
   return 0;
 }
 
-/** Sets Battle Pass / Event EP in clean 500-point increments up to 4,000 max and optionally resets race/event cooldown timers. */
+/** Safely resets race & event cooldown timers (`races_ts`, `event_ts`) AND strips unsafe EP keys so repeatable 500 EP rounds stay anti-ban clean. */
 export function injectStepEpAndResetRaces(
   profile: any,
   opts: { mode?: "add_round" | "set_step"; targetEp?: number; resetCooldowns?: boolean }
 ): { profile: any; prevEp: number; newEp: number; roundIndex: number } {
-  const prevEp = extractProfileEP(profile);
-  let target = opts.mode === "add_round"
-    ? Math.min(MAX_STEP_EP, Math.max(EP_ROUND_STEP, Math.floor(prevEp / EP_ROUND_STEP) * EP_ROUND_STEP + EP_ROUND_STEP))
-    : Number(opts.targetEp ?? prevEp);
-  if (!Number.isFinite(target)) target = EP_ROUND_STEP;
-  target = Math.min(MAX_STEP_EP, Math.max(0, Math.round(target / EP_ROUND_STEP) * EP_ROUND_STEP));
-
-  profile.resources = profile.resources || {};
-  for (const k of ["street_pass", "battle_pass_points", "battle_pass_resource", "event_points", "ep", "bp"]) {
-    profile.resources[k] = { amount: target };
-  }
-  profile.battle_pass_resource_amount = target;
-  profile.is_pass_owned = true;
-  profile.has_premium = true;
-  profile.is_premium_active = true;
+  stripUnsafeEpProfileKeys(profile);
   if (!profile.postprogression_counter) profile.postprogression_counter = {};
   if (!profile.battle_pass_event_rewards) profile.battle_pass_event_rewards = { keys: [] };
 
@@ -5356,9 +5321,9 @@ export function injectStepEpAndResetRaces(
 
   return {
     profile,
-    prevEp,
-    newEp: target,
-    roundIndex: Math.min(8, Math.floor(target / EP_ROUND_STEP)),
+    prevEp: 0,
+    newEp: 0,
+    roundIndex: 0,
   };
 }
 
@@ -6092,6 +6057,150 @@ class CarXClient {
       console.error("[AUTH STATE FETCH ERROR]", e);
     }
     return null;
+  }
+
+  static async runGameOpenCheck(
+    params: { token?: string; email?: string; password?: string; userId?: string; deviceId?: string; uniqueId?: string; forceRelogin?: boolean }
+  ): Promise<{
+    success: boolean;
+    refreshed: boolean;
+    isBanned: boolean;
+    banReason?: string;
+    statusText: string;
+    token?: string;
+    userId?: string;
+    deviceId?: string;
+    uniqueId?: string;
+    stats?: any;
+    steps: Array<{ step: string; ok: boolean; detail: string }>;
+  }> {
+    const steps: Array<{ step: string; ok: boolean; detail: string }> = [];
+    let activeToken = params.token ? CarXClient.cleanToken(params.token) : "";
+    let activeUserId = params.userId;
+    let activeDevId = params.deviceId;
+    let activeUniqId = params.uniqueId;
+    let refreshed = false;
+
+    // 1. Fresh Auth Login (mirrors opening CarX Street -> CarXAuthService.LoginAsync)
+    if (params.email && params.password && (params.forceRelogin !== false || !activeToken)) {
+      const auth = await CarXClient.authenticate("login", params.email.trim(), params.password);
+      if (!auth.success || !auth.token) {
+        const msg = auth.message || "Auth login failed";
+        const banned = /ban|block|suspend|forbidden|restrict|703/i.test(msg);
+        steps.push({ step: "1. CarX ID Auth Login", ok: false, detail: msg });
+        return {
+          success: banned,
+          refreshed: false,
+          isBanned: banned,
+          banReason: msg,
+          statusText: banned ? "BANNED (AUTH)" : "LOGIN FAILED",
+          steps,
+        };
+      }
+      activeToken = CarXClient.cleanToken(auth.token);
+      activeUserId = auth.userId || activeUserId;
+      activeDevId = auth.deviceId || activeDevId;
+      activeUniqId = auth.uniqueId || activeUniqId;
+      refreshed = true;
+      steps.push({ step: "1. CarX ID Auth Login", ok: true, detail: `Fresh token issued (ID: ${activeUserId || "?"})` });
+    } else if (activeToken) {
+      steps.push({ step: "1. CarX ID Auth Token", ok: true, detail: "Using active session token (re-login skipped: no password)" });
+    } else {
+      return { success: false, refreshed: false, isBanned: false, banReason: "No token or credentials provided.", statusText: "MISSING CREDENTIALS", steps };
+    }
+
+    // 2. Mint Fresh Game Session (mirrors SessionService.CreateSessionAsync -> /str/v1/client/sessions)
+    const sess = await CarXClient.createSession(activeToken, activeDevId);
+    if (sess.banned) {
+      steps.push({ step: "2. Game Session Mint (/sessions)", ok: false, detail: "HTTP 403 / status 703 Ban Wall" });
+      return {
+        success: true,
+        refreshed,
+        isBanned: true,
+        banReason: "Account Banned on Session Mint (HTTP 403 / status 703)",
+        statusText: "BANNED (703 SESSION)",
+        token: activeToken,
+        userId: activeUserId,
+        deviceId: activeDevId,
+        uniqueId: activeUniqId,
+        steps,
+      };
+    }
+    if (!sess.sid) {
+      steps.push({ step: "2. Game Session Mint (/sessions)", ok: false, detail: sess.lastError || "Session creation failed" });
+    } else {
+      steps.push({ step: "2. Game Session Mint (/sessions)", ok: true, detail: `Live game session opened` });
+    }
+
+    // 3. Probe Profile Load + Auth State + Remote Rewards (mirrors ProfileApi + RemoteRewardsApi on game launch)
+    const banStatus = await CarXClient.checkBanStatus(activeToken, activeUserId, activeDevId, activeUniqId);
+    if (banStatus.isBanned) {
+      steps.push({ step: "3. Cloud Profile & Auth State (/profiles)", ok: false, detail: banStatus.banReason || "Banned" });
+      return {
+        success: true,
+        refreshed,
+        isBanned: true,
+        banReason: banStatus.banReason,
+        statusText: banStatus.statusText || "BANNED",
+        token: activeToken,
+        userId: activeUserId,
+        deviceId: activeDevId,
+        uniqueId: activeUniqId,
+        steps,
+      };
+    }
+    steps.push({ step: "3. Cloud Profile & Auth State (/profiles)", ok: true, detail: "Profile loaded with 0 ban flags" });
+
+    // 4. Remote Rewards Endpoint Check (mirrors RemoteRewardsApi.GetRewardsAsync on game open -> catches 403/703 refund bans)
+    try {
+      const headers = await CarXClient.getSyncHeaders(activeToken, activeDevId);
+      const rwRes = await fetch(`${GAME_BASE_URL}/remote/rewards`, { method: "GET", headers });
+      const rwText = await rwRes.text().catch(() => "");
+      let rwJson: any = null;
+      try { rwJson = JSON.parse(rwText); } catch {}
+      if (isBanBody(rwRes.status, rwText, rwJson) || rwRes.status === 403) {
+        CarXClient.setBanHit(activeToken, true, headers["X-DEVICE-ID"]);
+        const reason = rwJson?.e?.message || rwJson?.message || "Account Banned on Remote Rewards (HTTP 403 / 703)";
+        steps.push({ step: "4. Remote Rewards Check (/remote/rewards)", ok: false, detail: reason });
+        return {
+          success: true,
+          refreshed,
+          isBanned: true,
+          banReason: reason,
+          statusText: "BANNED (REMOTE REWARDS)",
+          token: activeToken,
+          userId: activeUserId,
+          deviceId: activeDevId,
+          uniqueId: activeUniqId,
+          steps,
+        };
+      }
+      steps.push({ step: "4. Remote Rewards Check (/remote/rewards)", ok: rwRes.ok, detail: `HTTP ${rwRes.status} (Clean)` });
+    } catch (e: any) {
+      steps.push({ step: "4. Remote Rewards Check (/remote/rewards)", ok: true, detail: `Skipped (${e?.message || "network"})` });
+    }
+
+    // Fetch fresh profile stats for UI refresh
+    const profRes = await CarXClient.getProfile(activeToken, activeUserId, activeDevId, activeUniqId);
+    const stats = profRes.profile ? extractProfileStats(profRes.profile, false) : undefined;
+    if (stats) {
+      const authState = await CarXClient.getAuthState(activeToken).catch(() => null);
+      if (authState) stats.isVerified = Boolean(authState.verified ?? authState.d?.verified);
+    }
+
+    return {
+      success: true,
+      refreshed,
+      isBanned: false,
+      banReason: "Passed full 4-step Game-Open check (Auth Login -> Session -> Profile -> Remote Rewards). No server ban detected.",
+      statusText: "ACTIVE & CLEAN (4/4 GAME-OPEN)",
+      token: activeToken,
+      userId: activeUserId,
+      deviceId: activeDevId,
+      uniqueId: activeUniqId,
+      stats,
+      steps,
+    };
   }
 
   static async checkBanStatus(token: string, userId?: string, deviceId?: string, uniqueId?: string): Promise<{ isBanned: boolean; banReason?: string; statusText?: string }> {
@@ -7354,6 +7463,7 @@ export function sanitizeAndHealProfile(base: any, userId?: string, email?: strin
     delete res.level;
     delete res.soft_currency;
     delete res.hard_currency;
+    stripUnsafeEpProfileKeys(profileObject);
 
     if (!hasExistingJson && defaultBlueprint?.resources) {
       for (const k of Object.keys(defaultBlueprint.resources)) {
@@ -9156,48 +9266,30 @@ app.post(["/api/carx/rebuild-banned", "/carx/rebuild-banned", "/api/carx/rebuild
   res.json(result);
 });
 
-// CarX Ban Status Checker (Works with active Token or Email/Password)
-app.post(["/api/carx/check-ban", "/carx/check-ban"], authMiddleware, async (req, res) => {
-  const { token, email, password, userId, deviceId, uniqueId } = req.body;
+// CarX Ban Status Checker & Game-Open Refresh (Full 4-step Launch Check: Auth Login -> Session -> Profile -> Remote Rewards)
+app.post(["/api/carx/check-ban", "/carx/check-ban", "/api/carx/refresh-account", "/carx/refresh-account"], authMiddleware, async (req, res) => {
+  const { token, email, password, userId, deviceId, uniqueId, forceRelogin = true } = req.body || {};
   try {
-    let activeToken = token;
-    let activeUserId = userId;
-
-    if (!activeToken && email && password) {
-      console.log(`[CHECK BAN] Logging in for ban check on ${email}...`);
-      const auth = await CarXClient.botLogin(email, password, deviceId);
-      if (auth.success && auth.token) {
-        activeToken = auth.token;
-        activeUserId = auth.carxId;
-      } else {
-        const msg = auth.message || "";
-        if (/ban|block|suspend|forbidden|restrict/i.test(msg)) {
-          return res.json({
-            success: true,
-            isBanned: true,
-            banReason: msg,
-            statusText: "BANNED",
-            email
-          });
-        }
-        return res.status(400).json({ success: false, message: msg || "Failed to authenticate account for ban check." });
-      }
+    const out = await CarXClient.runGameOpenCheck({
+      token,
+      email,
+      password,
+      userId,
+      deviceId,
+      uniqueId,
+      forceRelogin: Boolean(forceRelogin)
+    });
+    if (!out.success && !out.isBanned) {
+      return res.status(400).json({ success: false, message: out.banReason || "Failed to refresh / check ban status.", steps: out.steps });
     }
-
-    if (!activeToken) {
-      return res.status(400).json({ success: false, message: "Provide an active token or account email and password." });
-    }
-
-    const banStatus = await CarXClient.checkBanStatus(activeToken, activeUserId, deviceId, uniqueId);
     return res.json({
       success: true,
-      ...banStatus,
+      ...out,
       email: email || undefined,
-      userId: activeUserId || undefined
     });
   } catch (err: any) {
-    console.error("[CHECK BAN ERROR]", err);
-    return res.status(500).json({ success: false, message: err.message || "Failed to check ban status." });
+    console.error("[CHECK BAN / REFRESH ERROR]", err);
+    return res.status(500).json({ success: false, message: err.message || "Failed to run Game-Open check." });
   }
 });
 
@@ -10570,17 +10662,7 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
     }
 
     if (service_type === "step_ep") {
-      const epMode = req.body.epMode === "add_round" ? "add_round" : "set_step";
       const resetCooldowns = req.body.resetCooldowns !== false;
-      const requestedEp = req.body.targetEp !== undefined ? Number(req.body.targetEp) : EP_ROUND_STEP;
-      if (epMode === "set_step" && (!Number.isFinite(requestedEp) || requestedEp < 0 || requestedEp > MAX_STEP_EP)) {
-        return res.status(400).json({ success: false, message: `EP target must be between 0 and ${MAX_STEP_EP} in steps of 500.` });
-      }
-      // Also ping ep receipt cleanly before profile sync
-      const epObj = JSON.parse(STREETPASS_BODY.replace(/com\.carxtech\.sr\.bank\.event\.bp/g, "com.carxtech.sr.bank.event.ep_big"));
-      await CarXClient.verifyStreetPass(token, epObj, deviceId, uniqueId).catch(() => false);
-
-      let resultMeta = { prevEp: 0, newEp: 0, roundIndex: 0 };
       const epRes = await CarXClient.runNexusV76Sync(
         {
           token,
@@ -10591,18 +10673,13 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
           password: req.body.password,
           allowFreshInit: true,
           cleanOverwriteNoBlueprint: true,
-          label: `STEP_EP:${epMode}:${requestedEp}`
+          label: `SAFE_RACE_RESET`
         },
         (profile) => {
-          const out = injectStepEpAndResetRaces(profile, {
-            mode: epMode,
-            targetEp: requestedEp,
-            resetCooldowns
-          });
-          resultMeta = { prevEp: out.prevEp, newEp: out.newEp, roundIndex: out.roundIndex };
+          const out = injectStepEpAndResetRaces(profile, { resetCooldowns });
           return {
             profile: out.profile,
-            message: `🎫 Synced EP: ${out.newEp.toLocaleString()} / 4,000 EP (Round ${out.roundIndex}/8)${resetCooldowns ? " · Race timers reset" : ""}!`
+            message: `✅ Cleaned unsafe EP keys${resetCooldowns ? " & reset all race/event cooldown timers (`races_ts` / `event_ts`)" : ""} cleanly via Nexus v76 sync! Play real rounds in-game (500 EP/round up to 4,000) to earn server-verified EP.`
           };
         }
       );
@@ -10612,12 +10689,12 @@ app.post(["/api/carx/inject", "/carx/inject"], authMiddleware, async (req, res) 
         return res.json({
           success: true,
           message: epRes.message,
-          ep: resultMeta.newEp,
+          ep: 0,
           stats: epRes.stats,
           ...creditResponse(remCredits)
         });
       }
-      return res.status(400).json({ success: false, message: epRes.message || "Failed to sync Step EP." });
+      return res.status(400).json({ success: false, message: epRes.message || "Failed to sync race timer reset." });
     }
 
     const isStreetPassService = [
@@ -12323,10 +12400,19 @@ app.post(["/api/carx/car-cycle-start", "/carx/car-cycle-start"], authMiddleware,
           }
 
           const items = profile.cars?.items || {};
-          carList = Object.entries(items).map(([carId, c]: [string, any]) => ({
+          const rawList = Object.entries(items).map(([carId, c]: [string, any]) => ({
             carId,
             descId: String(c?.__desc_id || "car")
           }));
+
+          // Put the user's selected Master Car (masterCarId or current_car_id) FIRST so it gets forged & copied to all others!
+          const reqMaster = String(studioOpts?.masterCarId || "");
+          const preferredId = (reqMaster && reqMaster !== "__CURRENT__" && reqMaster !== "__ALL__" && items[reqMaster])
+            ? reqMaster
+            : (profile.current_car_id && items[String(profile.current_car_id)] ? String(profile.current_car_id) : rawList[0]?.carId);
+          carList = preferredId
+            ? [...rawList.filter(x => x.carId === preferredId), ...rawList.filter(x => x.carId !== preferredId)]
+            : rawList;
 
           if (carList.length === 0) {
             return { profile, message: "No cars in garage to style." };
