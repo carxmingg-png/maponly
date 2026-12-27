@@ -111,6 +111,8 @@ function KeysTab({ adminToken }: { adminToken: string }) {
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "active" | "claimed" | "expired" | "lifetime">("all");
   const [editingKey, setEditingKey] = useState<{ key: string; data: any } | null>(null);
+  const [importingDb, setImportingDb] = useState(false);
+  const keysDbInputRef = useRef<HTMLInputElement | null>(null);
 
   // Key Prefix selection
   const [selectedPrefix, setSelectedPrefix] = useState("CARXMING");
@@ -209,6 +211,55 @@ function KeysTab({ adminToken }: { adminToken: string }) {
     if (filterMode === "lifetime") return isLifetime;
     return true;
   });
+
+  const persistence = (keysQuery.data as any)?.persistence;
+
+  const handleExportKeysDb = async () => {
+    try {
+      const res = await fetch(`/api/admin/keys-db/export?adminToken=${encodeURIComponent(adminToken)}`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      const blob = new Blob([JSON.stringify(json, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "keys_db.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast({ title: "✅ Exported keys_db.json", description: "Place in repo root before git push or keep as backup." });
+    } catch (e: any) {
+      toast({ title: "Export Failed", description: e?.message || "Failed to download keys_db.json", variant: "destructive" });
+    }
+  };
+
+  const handleImportKeysDbFile = async (file: File) => {
+    setImportingDb(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await fetch("/api/admin/keys-db/import", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ data: parsed, adminToken }),
+      });
+      const out = await res.json();
+      if (!res.ok || !out.success) throw new Error(out.message || "Import failed");
+      toast({ title: "✅ Keys Merged from keys_db.json", description: out.message });
+      keysQuery.refetch();
+      qc.invalidateQueries({ queryKey: getListKeysQueryKey() });
+    } catch (e: any) {
+      toast({ title: "Import Failed", description: e?.message || "Invalid keys_db.json file", variant: "destructive" });
+    } finally {
+      setImportingDb(false);
+    }
+  };
 
   // Calculate live preview expiry date
   const calculatePreviewExpiry = (): string => {
@@ -676,6 +727,62 @@ function KeysTab({ adminToken }: { adminToken: string }) {
         >
           {generateKey.isPending ? "GENERATING LICENSE KEY..." : "⚡ CREATE LICENSE KEY"}
         </button>
+      </div>
+
+      {/* keys_db.json Persistence & Backup Strip */}
+      <div className="cyber-card rounded-2xl p-4 border border-cyan-500/30 bg-cyan-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Database className="w-4 h-4 text-cyan-400" />
+            <span className="text-xs font-gaming font-bold text-white uppercase tracking-wider">
+              KEYS &amp; PASSWORD PERSISTENCE (`keys_db.json`)
+            </span>
+            <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold ${
+              persistence?.persistentAcrossDeploys
+                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                : "bg-amber-500/20 text-amber-300 border-amber-500/40"
+            }`}>
+              {persistence?.backend === "mongodb" || persistence?.backend === "mongodb_configured"
+                ? "🟢 MONGODB + keys_db.json SEED"
+                : persistence?.backend === "vercel_kv"
+                ? "🟢 VERCEL KV + keys_db.json SEED"
+                : persistence?.backend === "persistent_disk"
+                ? "🟢 PERSISTENT /data/keys_db.json"
+                : "🟡 GIT-SEEDED keys_db.json (Set MONGO_URI for live runtime sync)"}
+            </span>
+          </div>
+          <p className="text-[11px] font-chakra text-zinc-400">
+            Keys &amp; default password load automatically from <code className="text-cyan-300">keys_db.json</code> on every deploy (and sync live to MongoDB via <code className="text-cyan-300">MONGO_URI</code> / <code className="text-cyan-300">MONGODB_URI</code>).
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={handleExportKeysDb}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-chakra font-bold transition-all cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> Download keys_db.json
+          </button>
+          <input
+            ref={keysDbInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleImportKeysDbFile(f);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            disabled={importingDb}
+            onClick={() => keysDbInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-800/80 hover:bg-amber-500/20 border border-zinc-700 hover:border-amber-500/40 text-zinc-200 hover:text-amber-300 text-xs font-chakra font-bold transition-all cursor-pointer disabled:opacity-40"
+          >
+            <Upload className="w-3.5 h-3.5" /> {importingDb ? "Importing..." : "Merge keys_db.json"}
+          </button>
+        </div>
       </div>
 
       {/* Keys List Vault */}

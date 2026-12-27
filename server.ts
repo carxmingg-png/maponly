@@ -16,9 +16,10 @@ const PORT = Number(process.env.PORT) || 3000;
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
-// Resolve paths
+// Resolve paths (canonical persistent seed file: keys_db.json)
+const KEYS_DB_FILE = path.join(process.cwd(), "keys_db.json");
 const KEYS_FILE = path.join(process.cwd(), "keys.json");
-const TMP_KEYS_FILE = path.join("/tmp", "keys.json");
+const TMP_KEYS_FILE = path.join("/tmp", "keys_db.json");
 const TMP_SAVED_CREDENTIALS_FILE = path.join("/tmp", "saved_credentials.json");
 const VERIFIED_DEVICES_FILE = path.join(process.cwd(), "verified_devices.json");
 const SAVED_CREDENTIALS_FILE = path.join(process.cwd(), "saved_credentials.json");
@@ -81,7 +82,7 @@ async function getSavedCredentials() {
     }
   }
 
-  // 3. Persistent disk /data or local untracked saved_credentials.json
+  // 3. Persistent disk /data, saved_credentials.json, or seeded keys_db.json
   for (const p of [getSavedCredentialsFilePath(), SAVED_CREDENTIALS_FILE, TMP_SAVED_CREDENTIALS_FILE]) {
     try {
       if (fs.existsSync(p)) {
@@ -93,6 +94,13 @@ async function getSavedCredentials() {
       console.error("[CREDENTIALS] Failed to read saved credentials file:", p, e);
     }
   }
+  try {
+    const seeded = readSeededKeysDbSync();
+    if (seeded.saved_credentials && typeof seeded.saved_credentials === "object") {
+      _savedCredsCache = { ...fallback, ...seeded.saved_credentials };
+      return _savedCredsCache;
+    }
+  } catch {}
   return fallback;
 }
 
@@ -138,13 +146,21 @@ async function saveSavedCredentials(data: any) {
       } catch {}
     }
 
-    // 3. Mirror to persistent file path (/data or untracked local saved_credentials.json)
+    // 3. Mirror to persistent file path (/data or untracked local saved_credentials.json) + keys_db.json
     const targetPath = getSavedCredentialsFilePath();
     try {
       fs.writeFileSync(targetPath, JSON.stringify(updated, null, 2), "utf-8");
     } catch {
       fs.writeFileSync(TMP_SAVED_CREDENTIALS_FILE, JSON.stringify(updated, null, 2), "utf-8");
     }
+    try {
+      const db = await loadKeysDb(true);
+      db.saved_credentials = {
+        default_password: updated.default_password,
+        default_email_domain: updated.default_email_domain,
+      };
+      await saveKeysDb(db);
+    } catch {}
     return { success: true, credentials: updated };
   } catch (e: any) {
     console.error("[CREDENTIALS] Failed to write saved credentials file:", e);
@@ -158,12 +174,12 @@ function getKeysFilePath() {
   }
   // Automatic detection of Render/Docker persistent disks mounted at /data
   if (fs.existsSync("/data") && !process.env.VERCEL) {
-    return "/data/keys.json";
+    return "/data/keys_db.json";
   }
   if (process.env.VERCEL && fs.existsSync(TMP_KEYS_FILE)) {
     return TMP_KEYS_FILE;
   }
-  return KEYS_FILE;
+  return KEYS_DB_FILE;
 }
 
 const MAX_CASH = Number.MAX_SAFE_INTEGER;
@@ -231,7 +247,7 @@ function parseResourceValue(
 function saveKeysToCsv(cleanDb: any) {
   try {
     const jsonPath = getKeysFilePath();
-    const csvPath = jsonPath.replace(/\.json$/, ".csv");
+    const csvPath = path.join(path.dirname(jsonPath), "keys_db.csv");
     
     const headers = ["License Key", "Role", "Credits", "Created At", "Max Claims", "Enabled Features", "Status"];
     const rows = [headers.join(",")];
@@ -381,12 +397,29 @@ const ALL_CAR_MODELS = [
   "acuratsx","acuransx","acurardx"
 ];
 
+function getMongoUri(): string | undefined {
+  return process.env.MONGODB_URI || process.env.MONGO_URI || process.env.MONGO_URL || process.env.DATABASE_URL;
+}
+
+function getDbPersistenceInfo() {
+  const hasMongo = Boolean(getMongoUri());
+  const hasKv = Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
+  const hasPersistentDisk = Boolean(fs.existsSync("/data") && !process.env.VERCEL);
+  return {
+    backend: hasMongo ? (mongoClient ? "mongodb" : "mongodb_configured") : hasKv ? "vercel_kv" : hasPersistentDisk ? "persistent_disk" : "keys_db_json",
+    persistentAcrossDeploys: hasMongo || hasKv || hasPersistentDisk,
+    filePath: getKeysFilePath(),
+    seededFileExists: fs.existsSync(KEYS_DB_FILE),
+  };
+}
+
 let mongoClient: any = null;
 async function getMongoClient() {
-  if (process.env.MONGODB_URI) {
+  const mongoUri = getMongoUri();
+  if (mongoUri) {
     if (!mongoClient) {
       try {
-        mongoClient = new MongoClient(process.env.MONGODB_URI);
+        mongoClient = new MongoClient(mongoUri);
         await mongoClient.connect();
         console.log("[DB] Connected to MongoDB successfully.");
       } catch (err) {
@@ -397,6 +430,74 @@ async function getMongoClient() {
     return mongoClient;
   }
   return null;
+}
+
+function readSeededKeysDbSync(): any {
+  const base: any = {
+    keys: {},
+    authorized_users: {},
+    admins: [],
+    owners: [],
+    revoked_keys: [],
+    total_credits_used: 0,
+    total_accounts_generated: 0,
+  };
+  for (const candidate of [KEYS_DB_FILE, KEYS_FILE]) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const parsed = JSON.parse(fs.readFileSync(candidate, "utf-8"));
+        if (parsed && typeof parsed === "object") {
+          base.keys = { ...(parsed.keys || {}), ...base.keys };
+          base.authorized_users = { ...(parsed.authorized_users || {}), ...base.authorized_users };
+          base.admins = Array.from(new Set([...(base.admins || []), ...(parsed.admins || [])]));
+          base.owners = Array.from(new Set([...(base.owners || []), ...(parsed.owners || [])]));
+          base.revoked_keys = Array.from(new Set([...(base.revoked_keys || []), ...(parsed.revoked_keys || [])]));
+          base.total_credits_used = Math.max(base.total_credits_used, Number(parsed.total_credits_used || 0));
+          base.total_accounts_generated = Math.max(base.total_accounts_generated, Number(parsed.total_accounts_generated || 0));
+          if (parsed.custom_cars_string && !base.custom_cars_string) base.custom_cars_string = parsed.custom_cars_string;
+          if (parsed.custom_blueprint_string && !base.custom_blueprint_string) base.custom_blueprint_string = parsed.custom_blueprint_string;
+          if (parsed.saved_credentials && !base.saved_credentials) base.saved_credentials = parsed.saved_credentials;
+        }
+      }
+    } catch (e) {
+      console.error("[KEYS SEED ERROR] Failed to read seed file:", candidate, e);
+    }
+  }
+  return base;
+}
+
+function mergeRemoteWithSeed(remote: any, seed: any): { merged: any; changed: boolean } {
+  const revoked = new Set<string>(Array.isArray(remote?.revoked_keys) ? remote.revoked_keys : []);
+  const mergedKeys: Record<string, any> = { ...(remote?.keys || {}) };
+  const mergedAuth: Record<string, any> = { ...(remote?.authorized_users || {}) };
+  let changed = false;
+
+  for (const [k, v] of Object.entries(seed?.keys || {})) {
+    if (!mergedKeys[k] && !revoked.has(k)) {
+      mergedKeys[k] = v;
+      changed = true;
+    }
+  }
+  for (const [tok, info] of Object.entries(seed?.authorized_users || {})) {
+    const keyName = (info as any)?.key;
+    if (!mergedAuth[tok] && keyName && mergedKeys[keyName] && !revoked.has(keyName)) {
+      mergedAuth[tok] = info;
+      changed = true;
+    }
+  }
+  const merged: any = {
+    keys: mergedKeys,
+    authorized_users: mergedAuth,
+    admins: remote?.admins || seed?.admins || [],
+    owners: remote?.owners || seed?.owners || [],
+    revoked_keys: Array.from(revoked),
+    total_credits_used: Math.max(Number(remote?.total_credits_used || 0), Number(seed?.total_credits_used || 0)),
+    total_accounts_generated: Math.max(Number(remote?.total_accounts_generated || 0), Number(seed?.total_accounts_generated || 0)),
+    ...(remote?.custom_cars_string || seed?.custom_cars_string ? { custom_cars_string: remote?.custom_cars_string || seed?.custom_cars_string } : {}),
+    ...(remote?.custom_blueprint_string || seed?.custom_blueprint_string ? { custom_blueprint_string: remote?.custom_blueprint_string || seed?.custom_blueprint_string } : {}),
+    ...(remote?.saved_credentials || seed?.saved_credentials ? { saved_credentials: remote?.saved_credentials || seed?.saved_credentials } : {}),
+  };
+  return { merged, changed };
 }
 
 // ─── In-memory DB read cache (1-second TTL) ───────────────────────────────────
@@ -410,12 +511,14 @@ function invalidateDbCache() {
   _dbCacheAt = 0;
 }
 
-// Helper to load keys database
+// Helper to load keys database (backed by MongoDB / Vercel KV + keys_db.json seed)
 async function loadKeysDb(forceRefresh = false) {
   const now = Date.now();
   if (!forceRefresh && _dbCache && (now - _dbCacheAt) < DB_CACHE_TTL_MS) {
     return _dbCache;
   }
+
+  const seed = readSeededKeysDbSync();
 
   // 1. Try MongoDB
   try {
@@ -425,23 +528,18 @@ async function loadKeysDb(forceRefresh = false) {
       const collection = db.collection("keys_db");
       const doc = await collection.findOne({ _id: "main_keys_db" });
       if (doc) {
-        const result = {
-          keys: doc.keys || {},
-          authorized_users: doc.authorized_users || {},
-          admins: doc.admins || [],
-          owners: doc.owners || [],
-          total_credits_used: doc.total_credits_used || 0,
-          total_accounts_generated: doc.total_accounts_generated || 0
-        };
-        _dbCache = result;
+        const { merged, changed } = mergeRemoteWithSeed(doc, seed);
+        if (changed) {
+          await collection.updateOne({ _id: "main_keys_db" }, { $set: merged }, { upsert: true });
+        }
+        _dbCache = merged;
         _dbCacheAt = now;
-        return result;
+        return merged;
       } else {
-        const defaultDb = { keys: {}, authorized_users: {}, admins: [], owners: [], total_credits_used: 0, total_accounts_generated: 0 };
-        await collection.updateOne({ _id: "main_keys_db" }, { $set: defaultDb }, { upsert: true });
-        _dbCache = defaultDb;
+        await collection.updateOne({ _id: "main_keys_db" }, { $set: seed }, { upsert: true });
+        _dbCache = seed;
         _dbCacheAt = now;
-        return defaultDb;
+        return seed;
       }
     }
   } catch (err) {
@@ -459,23 +557,18 @@ async function loadKeysDb(forceRefresh = false) {
         const data = await res.json();
         if (data && data.result) {
           const parsed = JSON.parse(data.result);
-          const result = {
-            keys: parsed.keys || {},
-            authorized_users: parsed.authorized_users || {},
-            admins: parsed.admins || [],
-            owners: parsed.owners || [],
-            total_credits_used: parsed.total_credits_used || 0,
-            total_accounts_generated: parsed.total_accounts_generated || 0
-          };
-          _dbCache = result;
+          const { merged, changed } = mergeRemoteWithSeed(parsed, seed);
+          if (changed) {
+            await saveKeysDb(merged);
+          }
+          _dbCache = merged;
           _dbCacheAt = now;
-          return result;
+          return merged;
         } else {
-          const defaultDb = { keys: {}, authorized_users: {}, admins: [], owners: [], total_credits_used: 0, total_accounts_generated: 0 };
-          await saveKeysDb(defaultDb);
-          _dbCache = defaultDb;
+          await saveKeysDb(seed);
+          _dbCache = seed;
           _dbCacheAt = now;
-          return defaultDb;
+          return seed;
         }
       }
     } catch (err) {
@@ -483,52 +576,24 @@ async function loadKeysDb(forceRefresh = false) {
     }
   }
 
-  // 3. Fallback to Local Filesystem
+  // 3. Fallback to Local Filesystem (/data/keys_db.json, /tmp/keys_db.json, or repo keys_db.json)
   const filePath = getKeysFilePath();
   if (fs.existsSync(filePath)) {
     try {
       const data = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-      const result = {
-        keys: data.keys || {},
-        authorized_users: data.authorized_users || {},
-        admins: data.admins || [],
-        owners: data.owners || [],
-        total_credits_used: data.total_credits_used || 0,
-        total_accounts_generated: data.total_accounts_generated || 0
-      };
-      _dbCache = result;
+      const { merged } = mergeRemoteWithSeed(data, seed);
+      _dbCache = merged;
       _dbCacheAt = now;
-      return result;
+      return merged;
     } catch (e) {
-      console.error("[KEYS ERROR] Failed to parse keys.json", e);
+      console.error("[KEYS ERROR] Failed to parse keys_db.json", e);
     }
   }
 
-  // If on Vercel and file wasn't found in /tmp, try loading initial keys.json from read-only function dir
-  if (filePath !== KEYS_FILE && fs.existsSync(KEYS_FILE)) {
-    try {
-      const data = JSON.parse(fs.readFileSync(KEYS_FILE, "utf-8"));
-      const result = {
-        keys: data.keys || {},
-        authorized_users: data.authorized_users || {},
-        admins: data.admins || [],
-        owners: data.owners || [],
-        total_credits_used: data.total_credits_used || 0,
-        total_accounts_generated: data.total_accounts_generated || 0
-      };
-      _dbCache = result;
-      _dbCacheAt = now;
-      return result;
-    } catch (e) {
-      console.error("[KEYS ERROR] Failed to parse initial keys.json", e);
-    }
-  }
-
-  const defaultDb = { keys: {}, authorized_users: {}, admins: [], owners: [], total_credits_used: 0, total_accounts_generated: 0 };
-  await saveKeysDb(defaultDb);
-  _dbCache = defaultDb;
+  await saveKeysDb(seed);
+  _dbCache = seed;
   _dbCacheAt = now;
-  return defaultDb;
+  return seed;
 }
 
 // Helper to save keys database
@@ -536,13 +601,17 @@ async function saveKeysDb(db: any) {
   // Always invalidate cache on write
   invalidateDbCache();
 
-  const cleanDb = {
+  const cleanDb: any = {
     keys: db.keys || {},
     authorized_users: db.authorized_users || {},
     admins: db.admins || [],
     owners: db.owners || [],
+    revoked_keys: db.revoked_keys || [],
     total_credits_used: db.total_credits_used || 0,
-    total_accounts_generated: db.total_accounts_generated || 0
+    total_accounts_generated: db.total_accounts_generated || 0,
+    ...(db.custom_cars_string !== undefined ? { custom_cars_string: db.custom_cars_string } : {}),
+    ...(db.custom_blueprint_string !== undefined ? { custom_blueprint_string: db.custom_blueprint_string } : {}),
+    ...(db.saved_credentials !== undefined ? { saved_credentials: db.saved_credentials } : {}),
   };
 
   let savedToDb = false;
@@ -8675,7 +8744,78 @@ app.get(["/api/admin/keys", "/admin/keys"], authMiddleware, async (req, res) => 
     success: true,
     keys: normalizedKeys,
     total_credits_used: db.total_credits_used || 0,
-    total_accounts_generated: db.total_accounts_generated || 0
+    total_accounts_generated: db.total_accounts_generated || 0,
+    persistence: getDbPersistenceInfo(),
+  });
+});
+
+// Export full keys_db.json snapshot (keys + saved credentials) for backup or committing to git
+app.get(["/api/admin/keys-db/export", "/admin/keys-db/export"], authMiddleware, async (req, res) => {
+  const role = (req as any).role;
+  if (role !== "owner" && role !== "admin") {
+    return res.status(403).json({ success: false, message: "Forbidden. Admin access required." });
+  }
+  const [db, creds] = await Promise.all([loadKeysDb(true), getSavedCredentials().catch(() => null)]);
+  const snapshot = {
+    keys: db.keys || {},
+    authorized_users: db.authorized_users || {},
+    admins: db.admins || [],
+    owners: db.owners || [],
+    revoked_keys: db.revoked_keys || [],
+    total_credits_used: db.total_credits_used || 0,
+    total_accounts_generated: db.total_accounts_generated || 0,
+    saved_credentials: {
+      default_password: creds?.default_password || db.saved_credentials?.default_password || "CARXMING",
+      default_email_domain: creds?.default_email_domain || db.saved_credentials?.default_email_domain || "@carxming.com",
+    },
+  };
+  res.setHeader("Content-Disposition", 'attachment; filename="keys_db.json"');
+  res.json(snapshot);
+});
+
+// Import / Merge keys_db.json snapshot into live DB
+app.post(["/api/admin/keys-db/import", "/admin/keys-db/import"], authMiddleware, async (req, res) => {
+  const role = (req as any).role;
+  if (role !== "owner" && role !== "admin") {
+    return res.status(403).json({ success: false, message: "Forbidden. Admin access required." });
+  }
+  const payload = req.body?.data && typeof req.body.data === "object" ? req.body.data : req.body;
+  if (!payload || typeof payload !== "object" || (!payload.keys && !payload.saved_credentials)) {
+    return res.status(400).json({ success: false, message: "Valid keys_db.json object (with keys or saved_credentials) is required." });
+  }
+  const db = await loadKeysDb(true);
+  const revoked = new Set<string>(Array.isArray(db.revoked_keys) ? db.revoked_keys : []);
+  let importedCount = 0;
+  if (payload.keys && typeof payload.keys === "object") {
+    for (const [k, v] of Object.entries(payload.keys)) {
+      if (v && typeof v === "object") {
+        db.keys[k] = v;
+        revoked.delete(k);
+        importedCount++;
+      }
+    }
+  }
+  if (payload.authorized_users && typeof payload.authorized_users === "object") {
+    db.authorized_users = { ...(db.authorized_users || {}), ...payload.authorized_users };
+  }
+  db.revoked_keys = Array.from(revoked);
+  if (payload.saved_credentials?.default_password) {
+    await saveSavedCredentials({
+      default_password: payload.saved_credentials.default_password,
+      default_email_domain: payload.saved_credentials.default_email_domain,
+    });
+    db.saved_credentials = {
+      default_password: payload.saved_credentials.default_password,
+      default_email_domain: payload.saved_credentials.default_email_domain || "@carxming.com",
+    };
+  }
+  await saveKeysDb(db);
+  res.json({
+    success: true,
+    importedCount,
+    totalKeys: Object.keys(db.keys || {}).length,
+    message: `✅ Imported & merged ${importedCount} keys into live keys_db!`,
+    persistence: getDbPersistenceInfo(),
   });
 });
 
@@ -8786,6 +8926,9 @@ app.post(["/api/admin/generate-key", "/admin/generate-key"], authMiddleware, asy
     out_of_credits: false,
     enabled_features: featuresList
   };
+  if (Array.isArray(db.revoked_keys) && db.revoked_keys.includes(key)) {
+    db.revoked_keys = db.revoked_keys.filter((rk: string) => rk !== key);
+  }
 
   await saveKeysDb(db);
   console.log(`[KEY MINT] Created key ${key} (credits: Unlimited, duration: ${unit === 'unlim' ? 'Lifetime' : `${val}${unit}`})`);
@@ -8821,6 +8964,7 @@ app.post(["/api/admin/delete-key", "/admin/delete-key"], authMiddleware, async (
   });
 
   delete db.keys[key];
+  db.revoked_keys = Array.from(new Set([...(db.revoked_keys || []), key]));
   await saveKeysDb(db);
 
   res.json({ success: true, message: "Key successfully deleted." });
@@ -8912,6 +9056,7 @@ app.post(["/api/admin/bulk-delete-keys", "/admin/bulk-delete-keys"], authMiddlew
         delete db.authorized_users[u];
       });
       delete db.keys[k];
+      db.revoked_keys = Array.from(new Set([...(db.revoked_keys || []), k]));
       deletedCount++;
     }
   }

@@ -1,0 +1,46 @@
+{
+  "keys": {
+    "CARXMING-8RKY-W8V7-GFDT": {
+      "type": "user",
+      "created_at": 1798122925.695,
+      "expires_at": null,
+      "claimed_users": [
+        "6cc4a9b3-71e2-4c3a-a073-86dd553ca22a"
+      ],
+      "claimed_by": "6cc4a9b3-71e2-4c3a-a073-86dd553ca22a",
+      "max_claims": 1,
+      "duration": "lifetime",
+      "duration_unit": "unlim",
+      "duration_val": null,
+      "credits": -1,
+      "out_of_credits": false,
+      "enabled_features": [
+        "cash_gold",
+        "level_xp",
+        "unlock_clubs",
+        "get_all_cars",
+        "safe_repair",
+        "battlepass",
+        "streetpass_ep",
+        "bulk_generate",
+        "premium"
+      ]
+    }
+  },
+  "authorized_users": {
+    "6cc4a9b3-71e2-4c3a-a073-86dd553ca22a": {
+      "key": "CARXMING-8RKY-W8V7-GFDT",
+      "deviceToken": null,
+      "expires_at": null
+    }
+  },
+  "admins": [],
+  "owners": [],
+  "revoked_keys": [],
+  "total_credits_used": 344,
+  "total_accounts_generated": 48,
+  "saved_credentials": {
+    "default_password": "CARXMING",
+    "default_email_domain": "@carxming.com"
+  }
+}
