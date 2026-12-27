@@ -159,7 +159,12 @@ async function saveSavedCredentials(data: any) {
         default_password: updated.default_password,
         default_email_domain: updated.default_email_domain,
       };
-      await saveKeysDb(db);
+      const reason = data.default_password
+        ? "update default_password"
+        : data.default_email_domain
+        ? "update default_email_domain"
+        : undefined;
+      await saveKeysDb(db, reason ? { syncGitReason: reason } : undefined);
     } catch {}
     return { success: true, credentials: updated };
   } catch (e: any) {
@@ -401,15 +406,167 @@ function getMongoUri(): string | undefined {
   return process.env.MONGODB_URI || process.env.MONGO_URI || process.env.MONGO_URL || process.env.DATABASE_URL;
 }
 
+function getGitHubSyncConfig() {
+  const token = (process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "").trim();
+  const repo = (process.env.GITHUB_REPO || "carxmingg-png/maponly").trim();
+  const branch = (process.env.GITHUB_BRANCH || "main").trim();
+  const filePath = (process.env.GITHUB_KEYS_PATH || "keys_db.json").replace(/^\/+/, "").trim() || "keys_db.json";
+  return { enabled: Boolean(token && repo), token, repo, branch, filePath };
+}
+
+let _gitSyncQueue: Promise<any> = Promise.resolve();
+let _lastGitSync: {
+  lastSyncedAt: string | null;
+  lastStatus: "idle" | "synced" | "skipped" | "error";
+  lastCommitSha: string | null;
+  lastReason: string | null;
+  lastError: string | null;
+} = {
+  lastSyncedAt: null,
+  lastStatus: "idle",
+  lastCommitSha: null,
+  lastReason: null,
+  lastError: null,
+};
+
+async function syncKeysDbToGitHub(
+  reason: string,
+  snapshotOverride?: any
+): Promise<{ success: boolean; skipped?: boolean; commitSha?: string; message: string }> {
+  const cfg = getGitHubSyncConfig();
+  if (!cfg.enabled) {
+    _lastGitSync = {
+      ..._lastGitSync,
+      lastStatus: "skipped",
+      lastReason: reason,
+      lastError: "GITHUB_TOKEN not set",
+    };
+    return { success: false, skipped: true, message: "GITHUB_TOKEN is not configured." };
+  }
+
+  const runTask = async () => {
+    const db = snapshotOverride || (await loadKeysDb(true));
+    const creds = await getSavedCredentials().catch(() => null);
+    const snapshot = {
+      keys: db.keys || {},
+      authorized_users: db.authorized_users || {},
+      admins: db.admins || [],
+      owners: db.owners || [],
+      revoked_keys: db.revoked_keys || [],
+      total_credits_used: db.total_credits_used || 0,
+      total_accounts_generated: db.total_accounts_generated || 0,
+      ...(db.custom_cars_string !== undefined ? { custom_cars_string: db.custom_cars_string } : {}),
+      ...(db.custom_blueprint_string !== undefined ? { custom_blueprint_string: db.custom_blueprint_string } : {}),
+      saved_credentials: {
+        default_password: creds?.default_password || db.saved_credentials?.default_password || "CARXMING",
+        default_email_domain: creds?.default_email_domain || db.saved_credentials?.default_email_domain || "@carxming.com",
+      },
+    };
+    const jsonText = JSON.stringify(snapshot, null, 2) + "\n";
+    const encodedContent = Buffer.from(jsonText, "utf-8").toString("base64");
+    const apiBase = `https://api.github.com/repos/${cfg.repo}/contents/${cfg.filePath}`;
+    const ghHeaders: Record<string, string> = {
+      Authorization: `Bearer ${cfg.token}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "User-Agent": "CarXMing-KeysSync/1.0",
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      let existingSha: string | undefined;
+      try {
+        const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(cfg.branch)}`, { headers: ghHeaders });
+        if (getRes.ok) {
+          const getData: any = await getRes.json();
+          existingSha = getData?.sha;
+          if (getData?.content && typeof getData.content === "string") {
+            const remoteDecoded = Buffer.from(getData.content.replace(/\s+/g, ""), "base64").toString("utf-8");
+            if (remoteDecoded === jsonText) {
+              _lastGitSync = {
+                lastSyncedAt: new Date().toISOString(),
+                lastStatus: "synced",
+                lastCommitSha: getData?.sha || _lastGitSync.lastCommitSha,
+                lastReason: `${reason} (no diff)`,
+                lastError: null,
+              };
+              return { success: true, commitSha: getData?.sha, message: "keys_db.json already matches GitHub." };
+            }
+          }
+        } else if (getRes.status !== 404) {
+          const errText = await getRes.text().catch(() => "");
+          throw new Error(`GitHub GET failed (${getRes.status}): ${errText.slice(0, 180)}`);
+        }
+
+        const putBody: any = {
+          message: `[skip ci] Sync keys_db.json (${reason})`,
+          content: encodedContent,
+          branch: cfg.branch,
+        };
+        if (existingSha) putBody.sha = existingSha;
+
+        const putRes = await fetch(apiBase, {
+          method: "PUT",
+          headers: ghHeaders,
+          body: JSON.stringify(putBody),
+        });
+        if (putRes.status === 409 && attempt === 1) {
+          continue;
+        }
+        const putData: any = await putRes.json().catch(() => ({}));
+        if (!putRes.ok) {
+          throw new Error(putData?.message || `GitHub PUT failed (${putRes.status})`);
+        }
+        const commitSha = putData?.commit?.sha || null;
+        _lastGitSync = {
+          lastSyncedAt: new Date().toISOString(),
+          lastStatus: "synced",
+          lastCommitSha: commitSha,
+          lastReason: reason,
+          lastError: null,
+        };
+        console.log(`[GITHUB SYNC] Pushed ${cfg.filePath} -> ${cfg.repo}@${cfg.branch} (${commitSha?.slice(0, 7) || "ok"}) [${reason}]`);
+        return {
+          success: true,
+          commitSha,
+          message: `Synced keys_db.json to ${cfg.repo}@${cfg.branch} (${commitSha?.slice(0, 7) || "ok"}).`,
+        };
+      } catch (err: any) {
+        if (attempt === 2 || !String(err?.message || "").includes("409")) {
+          const msg = err?.message || "GitHub sync error";
+          _lastGitSync = {
+            ..._lastGitSync,
+            lastStatus: "error",
+            lastReason: reason,
+            lastError: msg,
+          };
+          console.error("[GITHUB SYNC ERROR]", msg);
+          return { success: false, message: msg };
+        }
+      }
+    }
+    return { success: false, message: "GitHub sync failed after retry." };
+  };
+
+  const next = _gitSyncQueue.then(runTask, runTask);
+  _gitSyncQueue = next.catch(() => {});
+  return next;
+}
+
 function getDbPersistenceInfo() {
   const hasMongo = Boolean(getMongoUri());
   const hasKv = Boolean(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
   const hasPersistentDisk = Boolean(fs.existsSync("/data") && !process.env.VERCEL);
+  const gh = getGitHubSyncConfig();
   return {
-    backend: hasMongo ? (mongoClient ? "mongodb" : "mongodb_configured") : hasKv ? "vercel_kv" : hasPersistentDisk ? "persistent_disk" : "keys_db_json",
-    persistentAcrossDeploys: hasMongo || hasKv || hasPersistentDisk,
+    backend: hasMongo ? (mongoClient ? "mongodb" : "mongodb_configured") : hasKv ? "vercel_kv" : hasPersistentDisk ? "persistent_disk" : gh.enabled ? "github_auto_sync" : "keys_db_json",
+    persistentAcrossDeploys: hasMongo || hasKv || hasPersistentDisk || gh.enabled,
     filePath: getKeysFilePath(),
     seededFileExists: fs.existsSync(KEYS_DB_FILE),
+    githubAutoSync: gh.enabled,
+    githubRepo: gh.repo,
+    githubBranch: gh.branch,
+    lastGitSync: _lastGitSync,
   };
 }
 
@@ -597,7 +754,7 @@ async function loadKeysDb(forceRefresh = false) {
 }
 
 // Helper to save keys database
-async function saveKeysDb(db: any) {
+async function saveKeysDb(db: any, opts?: { syncGitReason?: string }) {
   // Always invalidate cache on write
   invalidateDbCache();
 
@@ -666,6 +823,12 @@ async function saveKeysDb(db: any) {
     } else {
       console.log("[KEYS] Mirror to local filesystem skipped or read-only (expected on Vercel)");
     }
+  }
+
+  if (opts?.syncGitReason && getGitHubSyncConfig().enabled) {
+    syncKeysDbToGitHub(opts.syncGitReason, cleanDb).catch((err) => {
+      console.error("[GITHUB SYNC ASYNC ERROR]", err);
+    });
   }
 }
 
@@ -8425,6 +8588,7 @@ app.post(["/api/verify-license", "/verify-license", "/api/auth/verify", "/auth/v
   }
 
   // 🔒 HARD DEVICE LOCK: Make keys only valid for one device
+  let newlyBoundDevice = false;
   if (keyData.type !== "admin" && keyData.type !== "owner") {
     if (clientDevice) {
       if (keyData.bound_device_token && keyData.bound_device_token !== clientDevice) {
@@ -8436,6 +8600,7 @@ app.post(["/api/verify-license", "/verify-license", "/api/auth/verify", "/auth/v
       }
       if (!keyData.bound_device_token) {
         keyData.bound_device_token = clientDevice;
+        newlyBoundDevice = true;
       }
     }
   }
@@ -8458,7 +8623,7 @@ app.post(["/api/verify-license", "/verify-license", "/api/auth/verify", "/auth/v
     expires_at: keyData.expires_at
   };
 
-  await saveKeysDb(db);
+  await saveKeysDb(db, newlyBoundDevice ? { syncGitReason: `bind device ${cleanKey}` } : undefined);
 
   const credits = getKeyCredits(keyData);
   res.json({
@@ -8809,12 +8974,36 @@ app.post(["/api/admin/keys-db/import", "/admin/keys-db/import"], authMiddleware,
       default_email_domain: payload.saved_credentials.default_email_domain || "@carxming.com",
     };
   }
-  await saveKeysDb(db);
+  await saveKeysDb(db, { syncGitReason: `import ${importedCount} keys` });
   res.json({
     success: true,
     importedCount,
     totalKeys: Object.keys(db.keys || {}).length,
     message: `✅ Imported & merged ${importedCount} keys into live keys_db!`,
+    persistence: getDbPersistenceInfo(),
+  });
+});
+
+// Immediately commit & push keys_db.json to GitHub ([skip ci])
+app.post(["/api/admin/keys-db/sync-git", "/admin/keys-db/sync-git"], authMiddleware, async (req, res) => {
+  const role = (req as any).role;
+  if (role !== "owner" && role !== "admin") {
+    return res.status(403).json({ success: false, message: "Forbidden. Admin access required." });
+  }
+  const result = await syncKeysDbToGitHub("manual admin sync");
+  if (!result.success) {
+    return res.status(result.skipped ? 400 : 500).json({
+      success: false,
+      message: result.skipped
+        ? "Set GITHUB_TOKEN on Render (or .env) first to push keys_db.json straight to GitHub."
+        : result.message,
+      persistence: getDbPersistenceInfo(),
+    });
+  }
+  return res.json({
+    success: true,
+    commitSha: result.commitSha,
+    message: `✅ ${result.message}`,
     persistence: getDbPersistenceInfo(),
   });
 });
@@ -8930,7 +9119,7 @@ app.post(["/api/admin/generate-key", "/admin/generate-key"], authMiddleware, asy
     db.revoked_keys = db.revoked_keys.filter((rk: string) => rk !== key);
   }
 
-  await saveKeysDb(db);
+  await saveKeysDb(db, { syncGitReason: `create key ${key}` });
   console.log(`[KEY MINT] Created key ${key} (credits: Unlimited, duration: ${unit === 'unlim' ? 'Lifetime' : `${val}${unit}`})`);
   res.json({ success: true, key, data: db.keys[key], created_at: now, expires_at: expiresAt, duration: durationLabel });
 });
@@ -8965,7 +9154,7 @@ app.post(["/api/admin/delete-key", "/admin/delete-key"], authMiddleware, async (
 
   delete db.keys[key];
   db.revoked_keys = Array.from(new Set([...(db.revoked_keys || []), key]));
-  await saveKeysDb(db);
+  await saveKeysDb(db, { syncGitReason: `delete key ${key}` });
 
   res.json({ success: true, message: "Key successfully deleted." });
 });
@@ -9023,7 +9212,7 @@ app.post(["/api/admin/update-key", "/admin/update-key"], authMiddleware, async (
   }
 
   db.keys[key] = keyData;
-  await saveKeysDb(db);
+  await saveKeysDb(db, { syncGitReason: `update key ${key}` });
 
   res.json({ success: true, message: "Key successfully updated.", data: keyData });
 });
@@ -9061,7 +9250,7 @@ app.post(["/api/admin/bulk-delete-keys", "/admin/bulk-delete-keys"], authMiddlew
     }
   }
 
-  await saveKeysDb(db);
+  await saveKeysDb(db, deletedCount > 0 ? { syncGitReason: `bulk delete ${deletedCount} keys` } : undefined);
   res.json({ success: true, message: `Successfully deleted ${deletedCount} keys.` });
 });
 

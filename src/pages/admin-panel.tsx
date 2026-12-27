@@ -112,6 +112,7 @@ function KeysTab({ adminToken }: { adminToken: string }) {
   const [filterMode, setFilterMode] = useState<"all" | "active" | "claimed" | "expired" | "lifetime">("all");
   const [editingKey, setEditingKey] = useState<{ key: string; data: any } | null>(null);
   const [importingDb, setImportingDb] = useState(false);
+  const [syncingGit, setSyncingGit] = useState(false);
   const keysDbInputRef = useRef<HTMLInputElement | null>(null);
 
   // Key Prefix selection
@@ -233,6 +234,28 @@ function KeysTab({ adminToken }: { adminToken: string }) {
       toast({ title: "✅ Exported keys_db.json", description: "Place in repo root before git push or keep as backup." });
     } catch (e: any) {
       toast({ title: "Export Failed", description: e?.message || "Failed to download keys_db.json", variant: "destructive" });
+    }
+  };
+
+  const handleSyncKeysDbToGit = async () => {
+    setSyncingGit(true);
+    try {
+      const res = await fetch("/api/admin/keys-db/sync-git", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ adminToken }),
+      });
+      const out = await res.json();
+      if (!res.ok || !out.success) throw new Error(out.message || "Git sync failed");
+      toast({ title: "🚀 Synced keys_db.json to GitHub", description: out.message });
+      keysQuery.refetch();
+    } catch (e: any) {
+      toast({ title: "GitHub Sync", description: e?.message || "Set GITHUB_TOKEN on Render first.", variant: "destructive" });
+    } finally {
+      setSyncingGit(false);
     }
   };
 
@@ -742,20 +765,37 @@ function KeysTab({ adminToken }: { adminToken: string }) {
                 ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                 : "bg-amber-500/20 text-amber-300 border-amber-500/40"
             }`}>
-              {persistence?.backend === "mongodb" || persistence?.backend === "mongodb_configured"
+              {persistence?.githubAutoSync && (persistence?.backend === "mongodb" || persistence?.backend === "mongodb_configured")
+                ? `🟢 MONGODB + GITHUB AUTO-SYNC (${persistence.githubRepo || "repo"})`
+                : persistence?.githubAutoSync
+                ? `🟢 GITHUB AUTO-SYNC (${persistence.githubRepo || "repo"} · [skip ci])`
+                : persistence?.backend === "mongodb" || persistence?.backend === "mongodb_configured"
                 ? "🟢 MONGODB + keys_db.json SEED"
                 : persistence?.backend === "vercel_kv"
                 ? "🟢 VERCEL KV + keys_db.json SEED"
                 : persistence?.backend === "persistent_disk"
                 ? "🟢 PERSISTENT /data/keys_db.json"
-                : "🟡 GIT-SEEDED keys_db.json (Set MONGO_URI for live runtime sync)"}
+                : "🟡 LOCAL keys_db.json (Set GITHUB_TOKEN or MONGO_URI on Render)"}
             </span>
           </div>
           <p className="text-[11px] font-chakra text-zinc-400">
-            Keys &amp; default password load automatically from <code className="text-cyan-300">keys_db.json</code> on every deploy (and sync live to MongoDB via <code className="text-cyan-300">MONGO_URI</code> / <code className="text-cyan-300">MONGODB_URI</code>).
+            Keys &amp; default password load automatically from <code className="text-cyan-300">keys_db.json</code>. With <code className="text-emerald-300">GITHUB_TOKEN</code> set, every key create/edit/delete &amp; password update auto-commits straight to GitHub (<code className="text-cyan-300">[skip ci]</code>).
+            {persistence?.lastGitSync?.lastCommitSha && (
+              <span className="ml-1.5 text-emerald-300 font-mono">
+                · Last Git commit: {String(persistence.lastGitSync.lastCommitSha).slice(0, 7)}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            disabled={syncingGit}
+            onClick={handleSyncKeysDbToGit}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-chakra font-bold transition-all cursor-pointer disabled:opacity-40"
+          >
+            <Upload className="w-3.5 h-3.5" /> {syncingGit ? "Pushing to Git..." : "Push to Git"}
+          </button>
           <button
             type="button"
             onClick={handleExportKeysDb}
