@@ -832,6 +832,149 @@ async function saveKeysDb(db: any, opts?: { syncGitReason?: string }) {
   }
 }
 
+export const DEFAULT_FEATURES = [
+  "cash_gold",
+  "level_xp",
+  "unlock_clubs",
+  "get_all_cars",
+  "safe_repair",
+  "battlepass",
+  "streetpass_ep",
+  "bulk_generate",
+  "premium"
+];
+
+const SIGNED_KEY_B32_ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function getKeySigningSecret(): string {
+  return (process.env.KEY_SIGNING_SECRET || OWNER_KEY || "admin-mingfu").trim();
+}
+
+function encodeSignedB32(buf: Buffer): string {
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (let i = 0; i < buf.length; i++) {
+    value = (value << 8) | buf[i];
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      out += SIGNED_KEY_B32_ALPHA[(value >>> bits) & 31];
+    }
+  }
+  if (bits > 0) out += SIGNED_KEY_B32_ALPHA[(value << (5 - bits)) & 31];
+  return out;
+}
+
+function decodeSignedB32(str: string): Buffer | null {
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (const ch of str) {
+    const idx = SIGNED_KEY_B32_ALPHA.indexOf(ch);
+    if (idx === -1) return null;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((value >>> bits) & 0xff);
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+/** Generates a stateless HMAC-SHA256 signed license key (PREFIX-XXXXXX-XXXXXX-XXXXXX-XXXXXX) that stays valid across container rebuilds even with zero DB. */
+export function generateSignedLicenseKey(opts: {
+  prefix?: string;
+  keyType?: string;
+  expiresAt?: number | null;
+  maxClaims?: number;
+  features?: string[];
+} = {}): string {
+  const cleanPrefix = (opts.prefix || "CARXMING").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").replace(/[-_]+$/, "") || "CARXMING";
+  const claims = Math.min(127, Math.max(1, Number(opts.maxClaims || 1)));
+  const isAdmin = opts.keyType === "admin" || opts.keyType === "owner";
+  const expMin = opts.expiresAt && opts.expiresAt > 0 ? Math.min(0xffffffff, Math.max(1, Math.ceil(opts.expiresAt / 60))) : 0;
+
+  let featMask = 0;
+  const activeSet = new Set(Array.isArray(opts.features) ? opts.features : DEFAULT_FEATURES);
+  DEFAULT_FEATURES.forEach((feat, idx) => {
+    if (activeSet.has(feat) && idx < 16) featMask |= (1 << idx);
+  });
+
+  const payload = Buffer.alloc(10);
+  payload[0] = 0x01; // v1
+  payload[1] = (isAdmin ? 0x80 : 0x00) | (claims & 0x7f);
+  payload.writeUInt32BE(expMin >>> 0, 2);
+  payload.writeUInt16BE(featMask & 0xffff, 6);
+  const nonce = crypto.randomBytes(2);
+  payload[8] = nonce[0];
+  payload[9] = nonce[1];
+
+  const mac = crypto
+    .createHmac("sha256", getKeySigningSecret())
+    .update(`${cleanPrefix}:`)
+    .update(payload)
+    .digest()
+    .subarray(0, 5);
+
+  const b32 = encodeSignedB32(Buffer.concat([payload, mac])); // 15 bytes = 24 chars
+  return `${cleanPrefix}-${b32.slice(0, 6)}-${b32.slice(6, 12)}-${b32.slice(12, 18)}-${b32.slice(18, 24)}`;
+}
+
+/** Verifies an anti-reset signed license key and reconstructs its metadata without needing database state. */
+export function verifySignedLicenseKey(rawKey: string): {
+  valid: boolean;
+  type?: string;
+  maxClaims?: number;
+  expiresAt?: number | null;
+  features?: string[];
+} {
+  try {
+    const clean = String(rawKey || "").trim().toUpperCase();
+    const parts = clean.split("-");
+    if (parts.length < 5) return { valid: false };
+    const tokenParts = parts.slice(-4);
+    if (tokenParts.some((p) => p.length !== 6)) return { valid: false };
+    const prefixNorm = parts.slice(0, -4).join("-");
+    if (!prefixNorm) return { valid: false };
+
+    const rawBuf = decodeSignedB32(tokenParts.join(""));
+    if (!rawBuf || rawBuf.length !== 15) return { valid: false };
+    if (rawBuf[0] !== 0x01) return { valid: false };
+
+    const payload = rawBuf.subarray(0, 10);
+    const actualMac = rawBuf.subarray(10, 15);
+    const expectedMac = crypto
+      .createHmac("sha256", getKeySigningSecret())
+      .update(`${prefixNorm}:`)
+      .update(payload)
+      .digest()
+      .subarray(0, 5);
+
+    if (!crypto.timingSafeEqual(expectedMac, actualMac)) {
+      return { valid: false };
+    }
+
+    const metaByte = payload[1];
+    const isAdmin = (metaByte & 0x80) !== 0;
+    const maxClaims = Math.max(1, metaByte & 0x7f);
+    const expMin = payload.readUInt32BE(2);
+    const featMask = payload.readUInt16BE(6);
+    const features = DEFAULT_FEATURES.filter((_, idx) => (featMask & (1 << idx)) !== 0);
+
+    return {
+      valid: true,
+      type: isAdmin ? "admin" : "user",
+      maxClaims,
+      expiresAt: expMin > 0 ? expMin * 60 : null,
+      features,
+    };
+  } catch {
+    return { valid: false };
+  }
+}
+
 // Generate random license keys (format: PREFIX-XXXX-XXXX-XXXX)
 function generateLicenseKey(prefix = "CARXMING") {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -8508,18 +8651,7 @@ export function modifyProfile(
 }
 
 
-// Default features supported by RYOMENX STORE CONTROLLER keys
-const DEFAULT_FEATURES = [
-  "cash_gold",
-  "level_xp",
-  "unlock_clubs",
-  "get_all_cars",
-  "safe_repair",
-  "battlepass",
-  "streetpass_ep",
-  "bulk_generate",
-  "premium"
-];
+// DEFAULT_FEATURES declared above alongside generateSignedLicenseKey
 
 // Helper to check feature gates; injection credits are always infinite (-1)
 async function checkAndDeductCredit(licenseKey: string, role: string, feature: string, _creditCost = 1) {
@@ -8574,10 +8706,30 @@ app.post(["/api/verify-license", "/verify-license", "/api/auth/verify", "/auth/v
   }
 
   const db = await loadKeysDb();
+  const revokedSet = new Set<string>(Array.isArray(db.revoked_keys) ? db.revoked_keys : []);
 
-  // Check key
+  // Rehydrate anti-reset HMAC-signed license keys automatically if wiped from ephemeral disk
   if (!db.keys[cleanKey]) {
-    return res.status(401).json({ success: false, error: "Invalid key", message: "Invalid license key." });
+    if (revokedSet.has(cleanKey)) {
+      return res.status(401).json({ success: false, error: "Revoked key", message: "This license key has been revoked." });
+    }
+    const signed = verifySignedLicenseKey(cleanKey);
+    if (!signed.valid) {
+      return res.status(401).json({ success: false, error: "Invalid key", message: "Invalid license key." });
+    }
+    db.keys[cleanKey] = {
+      type: signed.type || "user",
+      created_at: Date.now() / 1000,
+      expires_at: signed.expiresAt ?? null,
+      claimed_users: [],
+      claimed_by: null,
+      max_claims: signed.maxClaims || 1,
+      duration: signed.expiresAt ? "timed" : "lifetime",
+      credits: -1,
+      out_of_credits: false,
+      stateless_signed: true,
+      enabled_features: signed.features || DEFAULT_FEATURES,
+    };
   }
 
   const keyData = db.keys[cleanKey];
@@ -9086,20 +9238,29 @@ app.post(["/api/admin/generate-key", "/admin/generate-key"], authMiddleware, asy
 
   const keyPrefix = req.body.prefix || req.body.key_prefix || req.body.keyPrefix || "CARXMING";
   const rawKeyName = custom_key || customKey;
-  let key = generateLicenseKey(keyPrefix);
-  if (rawKeyName && String(rawKeyName).trim()) {
-    const trimmedKey = String(rawKeyName).trim();
-    if (db.keys[trimmedKey]) {
-      return res.status(400).json({ success: false, message: `License key '${trimmedKey}' already exists. Please choose another name.` });
-    }
-    key = trimmedKey;
-  }
-
   const now = Date.now() / 1000;
   const expiresAt = durationSeconds ? now + durationSeconds : null;
   const featuresList = Array.isArray(enabled_features) ? enabled_features : (Array.isArray(features) ? features : DEFAULT_FEATURES);
   const claimsLimit = max_claims ? parseInt(max_claims, 10) : (maxClaims ? parseInt(maxClaims, 10) : 1);
   const durationLabel = unit === "unlim" ? "lifetime" : (unit === "d" ? `${val}d` : `${val}${unit}`);
+  const isCustomKey = Boolean(rawKeyName && String(rawKeyName).trim());
+
+  let key: string;
+  if (isCustomKey) {
+    const trimmedKey = String(rawKeyName).trim();
+    if (db.keys[trimmedKey]) {
+      return res.status(400).json({ success: false, message: `License key '${trimmedKey}' already exists. Please choose another name.` });
+    }
+    key = trimmedKey;
+  } else {
+    key = generateSignedLicenseKey({
+      prefix: keyPrefix,
+      keyType,
+      expiresAt,
+      maxClaims: claimsLimit,
+      features: featuresList,
+    });
+  }
 
   db.keys[key] = {
     type: keyType,
@@ -9113,6 +9274,7 @@ app.post(["/api/admin/generate-key", "/admin/generate-key"], authMiddleware, asy
     duration_val: val || null,
     credits: -1,
     out_of_credits: false,
+    stateless_signed: !isCustomKey,
     enabled_features: featuresList
   };
   if (Array.isArray(db.revoked_keys) && db.revoked_keys.includes(key)) {

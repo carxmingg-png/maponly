@@ -760,6 +760,9 @@ function KeysTab({ adminToken }: { adminToken: string }) {
             <span className="text-xs font-gaming font-bold text-white uppercase tracking-wider">
               KEYS &amp; PASSWORD PERSISTENCE (`keys_db.json`)
             </span>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
+              🛡️ ANTI-RESET SIGNED KEYS ON
+            </span>
             <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold ${
               persistence?.persistentAcrossDeploys
                 ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
@@ -775,14 +778,19 @@ function KeysTab({ adminToken }: { adminToken: string }) {
                 ? "🟢 VERCEL KV + keys_db.json SEED"
                 : persistence?.backend === "persistent_disk"
                 ? "🟢 PERSISTENT /data/keys_db.json"
-                : "🟡 LOCAL keys_db.json (Set GITHUB_TOKEN or MONGO_URI on Render)"}
+                : "🟡 NO DB / NO GITHUB_TOKEN (Signed keys still work!)"}
             </span>
           </div>
           <p className="text-[11px] font-chakra text-zinc-400">
-            Keys &amp; default password load automatically from <code className="text-cyan-300">keys_db.json</code>. With <code className="text-emerald-300">GITHUB_TOKEN</code> set, every key create/edit/delete &amp; password update auto-commits straight to GitHub (<code className="text-cyan-300">[skip ci]</code>).
+            All auto-generated keys are cryptographically signed so they keep working after website updates even without MongoDB or GitHub push. Connect <code className="text-cyan-300">MONGO_URI</code> on Render for full cloud storage.
             {persistence?.lastGitSync?.lastCommitSha && (
               <span className="ml-1.5 text-emerald-300 font-mono">
                 · Last Git commit: {String(persistence.lastGitSync.lastCommitSha).slice(0, 7)}
+              </span>
+            )}
+            {persistence?.lastGitSync?.lastStatus === "error" && persistence?.lastGitSync?.lastError && (
+              <span className="ml-1.5 text-red-400 font-mono">
+                · Git error: {persistence.lastGitSync.lastError}
               </span>
             )}
           </p>
@@ -917,6 +925,12 @@ function KeysTab({ adminToken }: { adminToken: string }) {
                 }`}>
                   {creditsCount}
                 </span>
+
+                {k.stateless_signed && (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold" title="Stateless signed key — works even after container wipe without DB">
+                    🛡️ ANTI-RESET
+                  </span>
+                )}
 
                 <span className={`text-[10px] font-chakra font-bold px-2 py-0.5 rounded-full ${
                   isExpired
